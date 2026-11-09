@@ -132,7 +132,10 @@ class TicketingBoxOfficeRulesTest extends TestCase
 
     public function test_weekend_prices_apply_only_on_thursday_and_friday(): void
     {
-        $variant = $this->variant([], 100_000);
+        // Both prices start a year back: the factory default ("yesterday") would
+        // post-date the pinned November dates once the real date moves past them.
+        $variant = TicketVariant::factory()->create();
+        TicketVariantPrice::factory()->create(['ticket_variant_id' => $variant->id, 'amount' => 100_000, 'effective_from' => now()->subYear()]);
         TicketVariantPrice::factory()->create([
             'ticket_variant_id' => $variant->id, 'amount' => 150_000, 'applies_to' => 'weekend',
             'effective_from' => now()->subYear(),

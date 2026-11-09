@@ -34,7 +34,12 @@ Linux 6.18, **PHP 8.3.6**, Node v22.22.0, Composer 2.8.12. The Laravel app **can
 | #250 `60d4a51` | PASS | PASS | |
 | #251 `f339a6f` | PASS | PASS | CI re-run needed after this package is added |
 
+| #251 `81a2847` (nightly **schedule** run, 2026-11-09) | **FAIL** | not seen | `TicketingBoxOfficeRulesTest › test_weekend_prices_apply_only_on_thursday_and_friday`: `Attempt to read property "amount" on null`. Cause: date-dependent test — it pins Nov 5/6/7 2026 but the base price came from the factory default `effective_from = now()->subDay()`, which post-dates the pinned dates once the real date passes Nov 7. Not caused by #251. Fixed by giving both prices `effective_from = now()->subYear()` in the test. 2,203 other tests passed. |
+
 (Head SHAs abbreviated from session notifications; verify in GitHub.)
+
+## Known date-dependent test hazards
+Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silently depend on the real date through factory defaults (`now()->subDay()` etc.). Seen twice: `AttendanceTest` (month boundary, PR #247) and `TicketingBoxOfficeRulesTest` (nightly run 2026-11-09). When writing such tests, give every price/date fixture an explicit, far-past start or pin the clock before creating fixtures. Other tests pin 2026-09/10 dates (e.g. under `tests/Feature/Seo/`) — NOT audited for the same hazard.
 
 ## Not run / gaps
 - **No local test execution** (PHP version). No browser/e2e tests. No tests of the real host (cron, deploy script, `.htaccess`, storage symlink).
