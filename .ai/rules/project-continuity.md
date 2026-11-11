@@ -16,3 +16,6 @@ Whenever a feature, fix, module, permission, route, scheduled job, migration, se
 - **مرکز آموزش** (the in-app training centre: `/system-guide`, file `resources/views/system-guide.blade.php`) - add or update the chapter/section for the feature, in Persian, in the same style as the existing chapters
 
 A change is not finished until both `project-continuity/` and the training centre are updated. Never put secrets in them.
+
+## Versions
+Version 1.0.0 is frozen at the branch `release/v1.0.0` (never push to, move or delete it). All new work is 1.1 (`VERSION` file). When the owner asks for a version's output, build a zip with `git archive` from that ref and send it (details: `project-continuity/INSTRUCTIONS.md` section 0b).

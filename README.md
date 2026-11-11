@@ -24,6 +24,11 @@
 
 (قانون کامل: `.ai/rules/project-continuity.md`.)
 
+## نسخه‌ها
+- **نسخهٔ ۱.۰.۰** = همهٔ کارها تا کامیت `0c93f43`؛ ثابت و تغییرناپذیر روی شاخهٔ `release/v1.0.0`.
+- **کار جاری = نسخهٔ ۱.۱** (فایل `VERSION`).
+- برای گرفتن خروجی یک نسخه: «ورژن ۱ را خروجی بده» (روش فنی در `project-continuity/INSTRUCTIONS.md` بخش 0b).
+
 ## فناوری در یک نگاه
 PHP 8.4 (CI روی 8.4 و 8.5) · Laravel 13 · Filament 5.8 · Vite 8 + Tailwind 4 · Spatie (permission، activitylog، medialibrary) · تست با PHPUnit 12 · صف و نشست و کش روی دیتابیس · فونت و کتابخانه‌ها همه روی خود سرور (بدون CDN).
 

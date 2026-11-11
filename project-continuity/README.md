@@ -24,5 +24,8 @@ A Persian-first (RTL, Jalali calendar) Laravel 13 + Filament v5 admin system tha
 
 Other docs that already exist (not replaced): root `README.md` (rewritten 2026-11-06 as a short Persian pointer to this package), `CLAUDE.md` / `AGENTS.md` (Laravel Boost guidelines), `.ai/rules/*` (project rules), and the in-app training centre («مرکز آموزش») at `resources/views/system-guide.blade.php` (served at `/system-guide`) — **update it together with this package after every added capability**.
 
+## Version
+Current work: **1.1** (`VERSION` file). **v1.0.0** is frozen at branch `release/v1.0.0` — see `INSTRUCTIONS.md` §0b for how to export it.
+
 ## Warning
 Everything here reflects `origin/main` at commit `cc599ca` (PR #250) plus the open PR #251 on the working branch. Evidence labels used throughout: `CONFIRMED` (seen in code/CI/this session), `INFERRED`, `UNKNOWN`, `NOT TESTED`, `NEEDS VERIFICATION`.
