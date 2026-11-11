@@ -31,5 +31,8 @@ Labels: CONFIRMED (code/session), UNKNOWN, NEEDS VERIFICATION. No secrets here.
 ## CI (GitHub Actions) — CONFIRMED
 `.github/workflows/tests.yml`: matrix PHP **8.4 and 8.5**, sqlite, imagick/tesseract extras for OCR tests; nightly schedule. Other workflows are Laravel boilerplate (`dependabot-auto-merge`, `issues`, `pull-requests`). History: Actions minutes were exhausted on the private repo (jobs failing in ~2 s with no logs); the owner made the repository **public** to get free minutes (current visibility UNKNOWN — see OPEN-QUESTIONS).
 
+## Releases (versions)
+`.github/workflows/release.yml` (manual: Actions → Release → Run workflow) builds `crm-vX.Y.Z.zip` (+ optional `…-with-vendor.zip`, + `SHA256SUMS.txt`), creates tag `vX.Y.Z` and a GitHub Release from a chosen ref (default `release/v1.0.0`). The repository default branch is `claude/install-ui-ux-pro-max-tqw3sv` (not `main`), so the workflow is visible once it is on that branch. The with-vendor zip is built without running Composer scripts and without rebuilding assets (`public/build` is taken as committed). NOT TESTED yet.
+
 ## Release/rollback
 No documented rollback. Practical path: revert the merge on `main`, then press «دیپلوی سرور». Migrations are not auto-reverted — UNKNOWN policy; never `migrate:rollback` blindly on production.
