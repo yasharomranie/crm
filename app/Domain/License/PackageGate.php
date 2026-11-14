@@ -32,7 +32,8 @@ class PackageGate
         'forceDelete' => 'delete',
     ];
 
-    private ?PackageTier $tier = null;
+    /** @var array{tier: PackageTier, modules: array<string, string>, actions: array<string, string>}|null */
+    private ?array $loaded = null;
 
     /** @var array<int|string, string>|null */
     private ?array $permissionNames = null;
@@ -42,18 +43,71 @@ class PackageGate
 
     public function currentTier(): PackageTier
     {
-        if ($this->tier !== null) {
-            return $this->tier;
+        return $this->setting()['tier'];
+    }
+
+    /**
+     * The installation's package plus the developer's changes to what each
+     * package includes, read once per request.
+     *
+     * @return array{tier: PackageTier, modules: array<string, string>, actions: array<string, string>}
+     */
+    private function setting(): array
+    {
+        if ($this->loaded !== null) {
+            return $this->loaded;
         }
 
         try {
-            $this->tier = LicenseSetting::current()->tier;
+            $setting = LicenseSetting::current();
+
+            $this->loaded = [
+                'tier' => $setting->tier,
+                'modules' => $setting->module_tiers ?? [],
+                'actions' => $setting->action_tiers ?? [],
+            ];
         } catch (Throwable) {
-            // The table does not exist yet (deploy in progress): behave like before packages.
-            $this->tier = PackageTier::from(config('license-packages.default_tier'));
+            // The table or its columns do not exist yet (deploy in progress): behave like before packages.
+            $this->loaded = [
+                'tier' => PackageTier::from(config('license-packages.default_tier')),
+                'modules' => [],
+                'actions' => [],
+            ];
         }
 
-        return $this->tier;
+        return $this->loaded;
+    }
+
+    /**
+     * The package every module needs right now: the developer's change if there
+     * is one, otherwise the default from config/license-packages.php.
+     *
+     * @return array<string, PackageTier>
+     */
+    public function effectiveModuleTiers(): array
+    {
+        $tiers = [];
+
+        foreach (array_keys(config('license-packages.modules', [])) as $module) {
+            $tiers[$module] = $this->moduleTier($module);
+        }
+
+        return $tiers;
+    }
+
+    public function actionTier(string $action): ?PackageTier
+    {
+        $value = $this->setting()['actions'][$action] ?? config("license-packages.action_tiers.{$action}");
+
+        return $value === null ? null : PackageTier::tryFrom($value);
+    }
+
+    private function moduleTier(string $module): PackageTier
+    {
+        $value = $this->setting()['modules'][$module]
+            ?? config("license-packages.modules.{$module}", config('license-packages.unlisted_tier'));
+
+        return PackageTier::tryFrom($value) ?? PackageTier::from(config('license-packages.unlisted_tier'));
     }
 
     /**
@@ -68,7 +122,7 @@ class PackageGate
 
     public function forget(): void
     {
-        $this->tier = null;
+        $this->loaded = null;
         $this->permissionNames = null;
     }
 
@@ -81,14 +135,14 @@ class PackageGate
     {
         [$module, $action] = array_pad(explode('.', $permission, 2), 2, '');
 
-        $required = PackageTier::from(config("license-packages.modules.{$module}", config('license-packages.unlisted_tier')));
+        $required = $this->moduleTier($module);
 
         $actionTier = config("access-control.resources.{$module}") !== null
-            ? config("license-packages.action_tiers.{$action}")
+            ? $this->actionTier($action)
             : null;
 
-        if ($actionTier !== null && PackageTier::from($actionTier)->rank() > $required->rank()) {
-            return PackageTier::from($actionTier);
+        if ($actionTier !== null && $actionTier->rank() > $required->rank()) {
+            return $actionTier;
         }
 
         return $required;

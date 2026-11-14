@@ -47,3 +47,7 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 - **Why:** owner wants one software with sellable packages controlled only by the developer. **Limits:** only Gate-based checks are covered so far; customer-facing routes, API, scheduled jobs and the guide scanner are not yet package-gated.
 - **Gate order matters (found by CI on the first push):** spatie/laravel-permission registers its own `Gate::before` at boot and grants any permission a role holds, which let a role keep a feature outside the package. The package check is therefore registered in `AppServiceProvider::register()` via `callAfterResolving(Gate)` so it runs **before** Spatie's callback. Do not move it back into `boot()`.
 
+## 2026-11-14 — Developer edits what each package includes
+- **Decision:** the defaults stay in `config/license-packages.php`; the developer's changes are stored in `license_settings.module_tiers` / `action_tiers` (JSON, **only differences from the config**, so later changes of the defaults still reach untouched modules). `PackageGate` reads them once per request (`effectiveModuleTiers()`, `actionTier()`). Page «بسته و مجوز»: one select per module (grouped like the role screen), the bulk-delete tier, a save button and «برگشت به پیش‌فرض» (clears both overrides).
+- Granularity is **per module** (+ the global `delete_any` rule). Per-permission overrides are not built; add `permission_tiers` the same way if the owner asks.
+

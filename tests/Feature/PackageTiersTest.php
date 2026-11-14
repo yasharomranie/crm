@@ -175,4 +175,62 @@ class PackageTiersTest extends TestCase
             ->test(ManageRoles::class)
             ->assertSuccessful();
     }
+
+    public function test_a_developer_change_to_a_module_overrides_the_default_tier(): void
+    {
+        $this->setTier(PackageTier::Bronze);
+        $this->assertFalse(app(PackageGate::class)->allows('hotel-reports.access'));
+
+        LicenseSetting::current()->update(['module_tiers' => ['hotel-reports' => 'bronze']]);
+        app(PackageGate::class)->forget();
+
+        $this->assertTrue(app(PackageGate::class)->allows('hotel-reports.access'));
+        $this->assertSame(PackageTier::Bronze, app(PackageGate::class)->effectiveModuleTiers()['hotel-reports']);
+        $this->assertSame(PackageTier::Gold, app(PackageGate::class)->effectiveModuleTiers()['ai-assistant']);
+    }
+
+    public function test_a_developer_change_to_the_bulk_delete_tier_is_used(): void
+    {
+        $this->setTier(PackageTier::Bronze);
+        $this->assertFalse(app(PackageGate::class)->allows('bookings.delete_any'));
+
+        LicenseSetting::current()->update(['action_tiers' => ['delete_any' => 'bronze']]);
+        app(PackageGate::class)->forget();
+
+        $this->assertTrue(app(PackageGate::class)->allows('bookings.delete_any'));
+    }
+
+    public function test_the_page_stores_only_what_differs_from_the_defaults_and_can_reset(): void
+    {
+        $developer = $this->userWithRole('developer');
+
+        Livewire::actingAs($developer)
+            ->test(LicensePackages::class)
+            ->fillForm(['tiers' => ['hotel-reports' => 'bronze', 'ai-assistants-hub' => 'silver']])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $setting = LicenseSetting::current();
+        $this->assertSame(['hotel-reports' => 'bronze', 'ai-assistants-hub' => 'silver'], $setting->module_tiers);
+        $this->assertNull($setting->action_tiers);
+
+        Livewire::actingAs($developer)
+            ->test(LicensePackages::class)
+            ->call('resetToDefaults');
+
+        $this->assertNull(LicenseSetting::current()->module_tiers);
+    }
+
+    public function test_the_role_screen_lock_follows_the_developers_changes(): void
+    {
+        $this->setTier(PackageTier::Bronze);
+        LicenseSetting::current()->update(['module_tiers' => ['hotel-reports' => 'bronze']]);
+        app(PackageGate::class)->forget();
+
+        $gate = app(PackageGate::class);
+
+        $this->assertTrue($gate->allows('hotel-reports.access'));
+        $this->assertSame('silver', $gate->requiredTier('guest-feedback.view_any')->value);
+    }
 }
+
