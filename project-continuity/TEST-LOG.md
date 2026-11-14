@@ -75,6 +75,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ## Flyout hover fix (branch work 2026-11-14, tenth step)
 - `PanelAppearanceTest` also asserts the flyout is appended to `<body>`. **CI result: pending.** Behaviour never seen in a browser.
 
+## Dashboard in the collapsed sidebar (branch work 2026-11-14, eleventh step)
+- `PanelAppearanceTest` asserts the rail CSS only hides items of groups with a rail icon. **CI result: pending.** Never seen in a browser.
+
 ## Not run / gaps
 - **No local test execution** (PHP version). No browser/e2e tests. No tests of the real host (cron, deploy script, `.htaccess`, storage symlink).
 - **ONNX model execution never ran in CI or the sandbox**; on-device recognition is verified only by the owner's phone test (owner reported it recognised an object). No numeric accuracy measurement.

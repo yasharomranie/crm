@@ -36,9 +36,10 @@
             height: 1.5rem;
         }
 
-        html.pm-rail .fi-sidebar-group-items,
-        html.pm-rail .fi-sidebar-group-btn,
-        html.pm-rail .fi-sidebar-group-label {
+        /* Only modules that got a rail icon lose their items; ungrouped pages (the dashboard) stay as they are. */
+        html.pm-rail .fi-sidebar-group.pm-rail-has .fi-sidebar-group-items,
+        html.pm-rail .fi-sidebar-group.pm-rail-has .fi-sidebar-group-btn,
+        html.pm-rail .fi-sidebar-group.pm-rail-has .fi-sidebar-group-label {
             display: none !important;
         }
 
@@ -237,6 +238,7 @@
                 flyout.addEventListener('mouseenter', () => clearTimeout(closeTimer));
                 flyout.addEventListener('mouseleave', scheduleClose);
 
+                group.classList.add('pm-rail-has');
                 group.prepend(holder);
             });
 
