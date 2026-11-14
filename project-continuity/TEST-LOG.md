@@ -53,6 +53,10 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ## Package on public surfaces (branch work 2026-11-14, third step)
 - `tests/Feature/PackageRoutesTest.php` added (customer app closed at bronze, developer passes, external API 403, public trip/lead 404, scheduled job filters). **CI result: pending — not recorded as passed yet.**
 
+## Per-permission exceptions (branch work 2026-11-14, fourth step)
+- 4 tests added to `PackageTiersTest` (exception higher / lower than module, beats bulk-delete rule, admin blocked in the Gate, page stores and resets). **CI result: pending — not recorded as passed yet.**
+- **Owner-verified 2026-11-14 (owner's message, no screenshot):** after deploying #255 the developer account login worked on the real server (migration + role path confirmed). Not verified: the «بسته و مجوز» page, bronze behaviour.
+
 ## Not run / gaps
 - **No local test execution** (PHP version). No browser/e2e tests. No tests of the real host (cron, deploy script, `.htaccess`, storage symlink).
 - **ONNX model execution never ran in CI or the sandbox**; on-device recognition is verified only by the owner's phone test (owner reported it recognised an object). No numeric accuracy measurement.

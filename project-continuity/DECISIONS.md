@@ -56,3 +56,7 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 - Scheduled jobs: `->when($packageIncludes('module'))` in `routes/console.php` for SEO (`seo-dashboard`), AI (`ai-assistants-hub`), trip reminders, gate anomalies, booking reminders, digital-project digest. Core jobs (queue, bookings holds, wallet, CRM) always run.
 - **Not covered:** `/pay/*`, `/checkin/*` (treated as core booking flow), print/download routes that already depend on staff permissions, Livewire widgets outside routes.
 
+## 2026-11-14 — Per-permission package exceptions
+- **Decision:** `license_settings.permission_tiers` (JSON, permission → tier). `PackageGate::requiredTier()` returns the exception first; it beats the module tier and the bulk-delete rule, and can be lower or higher than the module. The page «بسته و مجوز» has a section «استثناهای مجوز» (repeater: permission + tier); «برگشت به پیش‌فرض» clears module, action and permission overrides.
+- Order of precedence: permission exception → (module tier raised by the `delete_any` rule) → module tier → config default.
+

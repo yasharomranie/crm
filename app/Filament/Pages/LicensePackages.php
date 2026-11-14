@@ -8,6 +8,7 @@ use App\Enums\PackageTier;
 use App\Filament\Pages\Concerns\HasAccessControlledPage;
 use App\Models\LicenseSetting;
 use BackedEnum;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -19,7 +20,8 @@ use Filament\Support\Icons\Heroicon;
 
 /**
  * Where a developer picks the software package (برنزی / نقره‌ای / طلایی) this
- * installation has and decides which modules each package includes. Invisible and closed to everyone else, admins included.
+ * installation has and decides which modules (and, as exceptions, which single
+ * permissions) each package includes. Invisible and closed to everyone else, admins included.
  */
 class LicensePackages extends Page implements HasForms
 {
@@ -73,6 +75,10 @@ class LicensePackages extends Page implements HasForms
             'tier' => $gate->currentTier()->value,
             'delete_any_tier' => ($gate->actionTier('delete_any') ?? PackageTier::Bronze)->value,
             'tiers' => $tiers,
+            'exceptions' => collect($gate->permissionOverrides())
+                ->map(fn (PackageTier $tier, string $permission) => ['permission' => $permission, 'tier' => $tier->value])
+                ->values()
+                ->all(),
         ]);
     }
 
@@ -117,7 +123,51 @@ class LicensePackages extends Page implements HasForms
                             ->values()
                             ->all(),
                     ),
+                Section::make('استثناهای مجوز')
+                    ->description('برای یک مجوز مشخص، بسته‌ای متفاوت از بستهٔ ماژولش تعیین کنید. مثلاً ماژول «رزروها» برنزی است ولی «حذف» فقط از نقره‌ای به بالا. استثنا از تنظیم ماژول و قانون حذف گروهی قوی‌تر است.')
+                    ->collapsible()
+                    ->components([
+                        Repeater::make('exceptions')
+                            ->hiddenLabel()
+                            ->addActionLabel('افزودن استثنا')
+                            ->defaultItems(0)
+                            ->schema([
+                                Select::make('permission')
+                                    ->label('مجوز')
+                                    ->options(fn () => static::permissionOptions())
+                                    ->searchable()
+                                    ->required()
+                                    ->native(false)
+                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems(),
+                                Select::make('tier')
+                                    ->label('از کدام بسته به بالا باز باشد')
+                                    ->options(PackageTier::options())
+                                    ->required()
+                                    ->native(false),
+                            ])
+                            ->columns(2),
+                    ]),
             ]);
+    }
+
+    /**
+     * Every permission the role screen knows, labelled «group ← module ← action».
+     *
+     * @return array<string, string>
+     */
+    protected static function permissionOptions(): array
+    {
+        $options = [];
+
+        foreach (SyncAccessControlPermissions::groupedDefinitions() as $group => $modules) {
+            foreach ($modules as $module) {
+                foreach ($module['permissions'] as $permission => $label) {
+                    $options[$permission] = "{$group} ← {$module['label']} ← {$label}";
+                }
+            }
+        }
+
+        return $options;
     }
 
     /**
@@ -159,8 +209,17 @@ class LicensePackages extends Page implements HasForms
             ? ['delete_any' => $state['delete_any_tier']]
             : [];
 
+        $permissionOverrides = [];
+
+        foreach ($state['exceptions'] ?? [] as $row) {
+            if (filled($row['permission'] ?? null) && PackageTier::tryFrom($row['tier'] ?? '') !== null) {
+                $permissionOverrides[$row['permission']] = $row['tier'];
+            }
+        }
+
         LicenseSetting::current()->update([
             'tier' => $state['tier'],
+            'permission_tiers' => $permissionOverrides ?: null,
             'module_tiers' => $moduleOverrides ?: null,
             'action_tiers' => $actionOverrides ?: null,
         ]);
@@ -174,7 +233,7 @@ class LicensePackages extends Page implements HasForms
     {
         abort_unless(static::canAccess(), 403);
 
-        LicenseSetting::current()->update(['module_tiers' => null, 'action_tiers' => null]);
+        LicenseSetting::current()->update(['module_tiers' => null, 'action_tiers' => null, 'permission_tiers' => null]);
 
         $this->fillFormFromSetting();
 
