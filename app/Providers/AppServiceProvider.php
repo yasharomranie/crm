@@ -19,6 +19,7 @@ use App\Observers\DealObserver;
 use App\Observers\FormSubmissionObserver;
 use App\Policies\DynamicPermissionPolicy;
 use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -41,6 +42,28 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(PackageGate::class);
+
+        // Registered here, in the register phase, so this check runs BEFORE
+        // spatie/laravel-permission's own Gate callback (added at boot): that
+        // one grants any permission a role holds and would otherwise let a
+        // role keep a feature the installation's package does not include.
+        $this->callAfterResolving(GateContract::class, function (GateContract $gate) {
+            $gate->before(function (User $user, string $ability, array $arguments = []) {
+                // A developer is above every package and every role.
+                if ($user->isDeveloper()) {
+                    return true;
+                }
+
+                // A feature outside the installation's package is closed for
+                // everyone else, admins included.
+                $packageGate = app(PackageGate::class);
+                $permission = $packageGate->permissionFor($ability, $arguments);
+
+                return $permission !== null && ! $packageGate->allows($permission) ? false : null;
+            });
+        });
+
         // The container would otherwise build the gateway around an empty
         // settings model (no merchant id) instead of the saved singleton row.
         $this->app->bind(ZarinpalGateway::class, fn () => ZarinpalGateway::make());
@@ -242,23 +265,7 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerAccessControl(): void
     {
-        $this->app->singleton(PackageGate::class);
-
-        Gate::before(function (User $user, string $ability, array $arguments = []) {
-            // A developer is above every package and every role.
-            if ($user->isDeveloper()) {
-                return true;
-            }
-
-            // A feature outside the installation's package is closed for
-            // everyone else, admins included.
-            $packageGate = app(PackageGate::class);
-            $permission = $packageGate->permissionFor($ability, $arguments);
-
-            if ($permission !== null && ! $packageGate->allows($permission)) {
-                return false;
-            }
-
+        Gate::before(function (User $user, string $ability) {
             if ($user->hasRole('admin')) {
                 return true;
             }

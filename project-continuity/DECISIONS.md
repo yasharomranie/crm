@@ -45,4 +45,5 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 - Only developers see/change the tier (page «بسته و مجوز», `LicensePackages`, registered with `developer_only` so it is not offered on the role screen). The role screen shows permissions above the package as disabled with «(نیازمند بستهٔ X)».
 - «مدیر کل» = the existing `admin` role (restricted by the package); no separate role built.
 - **Why:** owner wants one software with sellable packages controlled only by the developer. **Limits:** only Gate-based checks are covered so far; customer-facing routes, API, scheduled jobs and the guide scanner are not yet package-gated.
+- **Gate order matters (found by CI on the first push):** spatie/laravel-permission registers its own `Gate::before` at boot and grants any permission a role holds, which let a role keep a feature outside the package. The package check is therefore registered in `AppServiceProvider::register()` via `callAfterResolving(Gate)` so it runs **before** Spatie's callback. Do not move it back into `boot()`.
 
