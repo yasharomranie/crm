@@ -214,6 +214,11 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::BODY_END,
                 fn () => view('filament.partials.sidebar-accordion'),
             )
+            // The collapsed sidebar shows one icon per module (see PanelAppearance).
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
+                fn () => view('filament.partials.sidebar-rail'),
+            )
             // The floating AI assistant mascot - see AiAssistantWidget for
             // why this has to be mounted panel-wide via a render hook
             // rather than as a normal page: it needs to follow the user
