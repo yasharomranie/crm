@@ -232,5 +232,63 @@ class PackageTiersTest extends TestCase
         $this->assertTrue($gate->allows('hotel-reports.access'));
         $this->assertSame('silver', $gate->requiredTier('guest-feedback.view_any')->value);
     }
+
+    public function test_a_single_permission_can_need_a_higher_package_than_its_module(): void
+    {
+        $this->setTier(PackageTier::Bronze);
+        $this->assertTrue(app(PackageGate::class)->allows('bookings.delete'));
+
+        LicenseSetting::current()->update(['permission_tiers' => ['bookings.delete' => 'silver']]);
+        app(PackageGate::class)->forget();
+
+        $gate = app(PackageGate::class);
+        $this->assertFalse($gate->allows('bookings.delete'));
+        $this->assertTrue($gate->allows('bookings.view_any'));
+        $this->assertSame(PackageTier::Silver, $gate->requiredTier('bookings.delete'));
+    }
+
+    public function test_a_single_permission_can_be_opened_below_its_module_and_beats_the_bulk_delete_rule(): void
+    {
+        $this->setTier(PackageTier::Bronze);
+
+        LicenseSetting::current()->update(['permission_tiers' => ['hotel-reports.access' => 'bronze', 'bookings.delete_any' => 'bronze']]);
+        app(PackageGate::class)->forget();
+
+        $gate = app(PackageGate::class);
+        $this->assertTrue($gate->allows('hotel-reports.access'));
+        $this->assertTrue($gate->allows('bookings.delete_any'));
+        $this->assertFalse($gate->allows('guest-feedback.view_any'));
+    }
+
+    public function test_an_admin_is_blocked_by_a_permission_exception_in_the_gate(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $this->setTier(PackageTier::Bronze);
+        $this->assertTrue(Gate::forUser($admin)->allows('delete', Booking::factory()->make()));
+
+        LicenseSetting::current()->update(['permission_tiers' => ['bookings.delete' => 'silver']]);
+        app(PackageGate::class)->forget();
+
+        $this->assertFalse(Gate::forUser($admin)->allows('delete', Booking::factory()->make()));
+    }
+
+    public function test_the_page_stores_permission_exceptions_and_reset_clears_them(): void
+    {
+        $developer = $this->userWithRole('developer');
+
+        Livewire::actingAs($developer)
+            ->test(LicensePackages::class)
+            ->fillForm(['exceptions' => [['permission' => 'bookings.delete', 'tier' => 'silver']]])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(['bookings.delete' => 'silver'], LicenseSetting::current()->permission_tiers);
+
+        Livewire::actingAs($developer)
+            ->test(LicensePackages::class)
+            ->call('resetToDefaults');
+
+        $this->assertNull(LicenseSetting::current()->permission_tiers);
+    }
 }
 

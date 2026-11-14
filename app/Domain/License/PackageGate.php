@@ -32,7 +32,7 @@ class PackageGate
         'forceDelete' => 'delete',
     ];
 
-    /** @var array{tier: PackageTier, modules: array<string, string>, actions: array<string, string>}|null */
+    /** @var array{tier: PackageTier, modules: array<string, string>, actions: array<string, string>, permissions: array<string, string>}|null */
     private ?array $loaded = null;
 
     /** @var array<int|string, string>|null */
@@ -50,7 +50,7 @@ class PackageGate
      * The installation's package plus the developer's changes to what each
      * package includes, read once per request.
      *
-     * @return array{tier: PackageTier, modules: array<string, string>, actions: array<string, string>}
+     * @return array{tier: PackageTier, modules: array<string, string>, actions: array<string, string>, permissions: array<string, string>}
      */
     private function setting(): array
     {
@@ -65,6 +65,7 @@ class PackageGate
                 'tier' => $setting->tier,
                 'modules' => $setting->module_tiers ?? [],
                 'actions' => $setting->action_tiers ?? [],
+                'permissions' => $setting->permission_tiers ?? [],
             ];
         } catch (Throwable) {
             // The table or its columns do not exist yet (deploy in progress): behave like before packages.
@@ -72,6 +73,7 @@ class PackageGate
                 'tier' => PackageTier::from(config('license-packages.default_tier')),
                 'modules' => [],
                 'actions' => [],
+                'permissions' => [],
             ];
         }
 
@@ -140,8 +142,35 @@ class PackageGate
         return $this->currentTier()->covers($this->moduleTier($module));
     }
 
+    /**
+     * The developer's exceptions for single permissions («bookings.delete»
+     * needs silver although «bookings» is bronze), permission => tier.
+     *
+     * @return array<string, PackageTier>
+     */
+    public function permissionOverrides(): array
+    {
+        $overrides = [];
+
+        foreach ($this->setting()['permissions'] as $permission => $value) {
+            $tier = PackageTier::tryFrom($value);
+
+            if ($tier !== null) {
+                $overrides[$permission] = $tier;
+            }
+        }
+
+        return $overrides;
+    }
+
     public function requiredTier(string $permission): PackageTier
     {
+        $override = $this->permissionOverrides()[$permission] ?? null;
+
+        if ($override !== null) {
+            return $override;
+        }
+
         [$module, $action] = array_pad(explode('.', $permission, 2), 2, '');
 
         $required = $this->moduleTier($module);
