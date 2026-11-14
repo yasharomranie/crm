@@ -60,3 +60,9 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 - **Decision:** `license_settings.permission_tiers` (JSON, permission → tier). `PackageGate::requiredTier()` returns the exception first; it beats the module tier and the bulk-delete rule, and can be lower or higher than the module. The page «بسته و مجوز» has a section «استثناهای مجوز» (repeater: permission + tier); «برگشت به پیش‌فرض» clears module, action and permission overrides.
 - Order of precedence: permission exception → (module tier raised by the `delete_any` rule) → module tier → config default.
 
+## 2026-11-14 — Modern admin theme (switchable)
+- **Decision:** the modern look is **one plain stylesheet** `public/css/panel-modern.css` (no Vite build, no CDN, no new fonts; Vazirmatn stays) injected by a `PanelsRenderHook::HEAD_END` hook (`filament.partials.modern-theme`) only when `panel_appearance_settings.use_modern_theme` is on. **Default off** — deploying changes nothing. Page «ظاهر پنل» (`PanelAppearance`, module `panel-appearance`, bronze) flips it for everyone without a deploy; `?classic=1` in any panel URL forces the classic look (escape hatch if the CSS ever breaks the layout).
+- **Look:** indigo/violet/cyan accent (overrides Filament's `--primary-*` variables), aurora gradient background, glass topbar/sidebar/cards, gradient hairline on stat cards, rounded corners, hover lift, focus rings, dark mode, `prefers-reduced-motion`.
+- **Rollback levels:** (1) switch off on the page / `?classic=1`; (2) revert the PR; (3) restore release `v1.0.0`.
+- **Caveat:** written without seeing the panel rendered (sandbox cannot boot the app); selectors are Filament v5 `fi-*` classes from memory of the docs — expect small tweaks after the owner's first look. Edit only `public/css/panel-modern.css` (cache-busted by file time).
+

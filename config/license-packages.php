@@ -68,6 +68,7 @@ return [
         'production-deploy' => PackageTier::Bronze->value,
         'cashier' => PackageTier::Bronze->value,
         'license-packages' => PackageTier::Bronze->value,
+        'panel-appearance' => PackageTier::Bronze->value,
         // نقره‌ای
         'form-templates' => PackageTier::Silver->value,
         'form-submissions' => PackageTier::Silver->value,

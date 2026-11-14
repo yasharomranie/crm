@@ -1,0 +1,256 @@
+/*
+ * ظاهر مدرن پنل مدیریت (فقط وقتی «ظاهر پنل» روشن باشد بارگذاری می‌شود).
+ * هیچ چیز در ساختار یا رفتار پنل را عوض نمی‌کند؛ فقط رنگ، سایه، گوشه‌ها و جلوه‌ها.
+ * کنار گذاشتن: خاموش کردن کلید در «زیرساخت سازمانی ← ظاهر پنل» (یا ?classic=1 در نشانی).
+ * بدون فونت و کتابخانهٔ بیرونی؛ فونت Vazirmatn همان فونت خود پنل است.
+ */
+
+:root {
+    --pm-violet: #8b5cf6;
+    --pm-cyan: #22d3ee;
+    --pm-ink: #0f172a;
+    --pm-radius: 1rem;
+    --pm-radius-sm: 0.75rem;
+    --pm-glass: rgba(255, 255, 255, 0.72);
+    --pm-glass-border: rgba(99, 102, 241, 0.14);
+    --pm-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -8px rgba(79, 70, 229, 0.16);
+    --pm-shadow-hover: 0 2px 4px rgba(15, 23, 42, 0.05), 0 16px 36px -10px rgba(79, 70, 229, 0.28);
+    --pm-aurora:
+        radial-gradient(60rem 32rem at 100% -10%, rgba(139, 92, 246, 0.16), transparent 60%),
+        radial-gradient(48rem 28rem at 0% 0%, rgba(34, 211, 238, 0.14), transparent 60%),
+        linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+
+    /* رنگ اصلی: نیلی (به‌جای کهربایی) */
+    --primary-50: #eef2ff;
+    --primary-100: #e0e7ff;
+    --primary-200: #c7d2fe;
+    --primary-300: #a5b4fc;
+    --primary-400: #818cf8;
+    --primary-500: #6366f1;
+    --primary-600: #4f46e5;
+    --primary-700: #4338ca;
+    --primary-800: #3730a3;
+    --primary-900: #312e81;
+    --primary-950: #1e1b4b;
+}
+
+.dark {
+    --pm-glass: rgba(15, 23, 42, 0.62);
+    --pm-glass-border: rgba(129, 140, 248, 0.2);
+    --pm-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+    --pm-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.35), 0 18px 40px -12px rgba(99, 102, 241, 0.35);
+    --pm-aurora:
+        radial-gradient(60rem 32rem at 100% -10%, rgba(139, 92, 246, 0.22), transparent 60%),
+        radial-gradient(48rem 28rem at 0% 0%, rgba(34, 211, 238, 0.12), transparent 60%),
+        linear-gradient(180deg, #0b1020 0%, #0a0f1d 100%);
+}
+
+/* ---------- پس‌زمینهٔ شفق ---------- */
+.fi-body,
+.fi-layout,
+.fi-main-ctn {
+    background: var(--pm-aurora) fixed;
+}
+
+/* ---------- نوار بالا و منوی کناری: شیشه‌ای ---------- */
+.fi-topbar,
+.fi-topbar-ctn {
+    background: var(--pm-glass) !important;
+    -webkit-backdrop-filter: saturate(1.6) blur(14px);
+    backdrop-filter: saturate(1.6) blur(14px);
+    border-block-end: 1px solid var(--pm-glass-border);
+    box-shadow: none !important;
+}
+
+.fi-sidebar,
+.fi-sidebar-header {
+    background: var(--pm-glass) !important;
+    -webkit-backdrop-filter: saturate(1.6) blur(14px);
+    backdrop-filter: saturate(1.6) blur(14px);
+    border-inline-end: 1px solid var(--pm-glass-border);
+    box-shadow: none !important;
+}
+
+.fi-sidebar-group-label {
+    letter-spacing: 0.01em;
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+.fi-sidebar-item-btn {
+    border-radius: var(--pm-radius-sm);
+    transition: background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.fi-sidebar-item-btn:hover {
+    background: rgba(99, 102, 241, 0.08);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn,
+.fi-sidebar-item.fi-active .fi-sidebar-item-btn {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(139, 92, 246, 0.12)) !important;
+    box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.28), 0 6px 18px -8px rgba(99, 102, 241, 0.55);
+}
+
+.fi-sidebar-item.fi-active .fi-sidebar-item-label {
+    font-weight: 700;
+}
+
+/* ---------- کارت‌ها و بخش‌ها ---------- */
+.fi-section,
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat,
+.fi-wi-chart,
+.fi-fo-repeater-item {
+    border-radius: var(--pm-radius) !important;
+    border: 1px solid var(--pm-glass-border) !important;
+    background: var(--pm-glass) !important;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow: var(--pm-shadow) !important;
+    --tw-ring-shadow: 0 0 #0000;
+}
+
+.fi-wi-stats-overview-stat {
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.fi-wi-stats-overview-stat::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--primary-500), var(--pm-violet), var(--pm-cyan));
+    opacity: 0.9;
+}
+
+.fi-wi-stats-overview-stat:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--pm-shadow-hover) !important;
+}
+
+.fi-wi-stats-overview-stat-value {
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+/* ---------- عنوان صفحه ---------- */
+.fi-header-heading {
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    background: linear-gradient(90deg, var(--pm-ink), var(--primary-600) 60%, var(--pm-violet));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.dark .fi-header-heading {
+    background: linear-gradient(90deg, #f8fafc, #a5b4fc 60%, #c4b5fd);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+/* ---------- دکمه‌ها ---------- */
+.fi-btn {
+    border-radius: var(--pm-radius-sm) !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.fi-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px -10px rgba(79, 70, 229, 0.6);
+}
+
+.fi-btn:active {
+    transform: translateY(0);
+}
+
+/* ---------- فیلدها ---------- */
+.fi-input-wrp {
+    border-radius: var(--pm-radius-sm) !important;
+    transition: box-shadow 0.15s ease;
+}
+
+.fi-input-wrp:focus-within {
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25) !important;
+}
+
+/* ---------- جدول‌ها ---------- */
+.fi-ta-header-cell {
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+.fi-ta-row {
+    transition: background-color 0.15s ease;
+}
+
+.fi-ta-row:hover {
+    background: rgba(99, 102, 241, 0.05);
+}
+
+/* ---------- برچسب‌ها و پنجره‌ها ---------- */
+.fi-badge {
+    border-radius: 999px !important;
+    font-weight: 600;
+}
+
+.fi-modal-window {
+    border-radius: 1.25rem !important;
+    border: 1px solid var(--pm-glass-border);
+    box-shadow: 0 24px 64px -16px rgba(30, 27, 75, 0.45) !important;
+}
+
+.fi-modal-close-overlay {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+/* ---------- صفحهٔ ورود ---------- */
+.fi-simple-layout {
+    background: var(--pm-aurora) fixed;
+}
+
+.fi-simple-main {
+    border-radius: 1.5rem !important;
+    border: 1px solid var(--pm-glass-border);
+    background: var(--pm-glass) !important;
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    box-shadow: var(--pm-shadow-hover) !important;
+}
+
+/* ---------- نوار اسکرول ظریف ---------- */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(99, 102, 241, 0.35) transparent;
+}
+
+/* ---------- کاهش حرکت ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .fi-wi-stats-overview-stat,
+    .fi-btn,
+    .fi-sidebar-item-btn,
+    .fi-ta-row {
+        transition: none !important;
+    }
+
+    .fi-wi-stats-overview-stat:hover,
+    .fi-btn:hover {
+        transform: none;
+    }
+}
+
+/* ---------- چاپ: ظاهر ساده ---------- */
+@media print {
+    .fi-body,
+    .fi-layout,
+    .fi-main-ctn,
+    .fi-simple-layout {
+        background: #fff !important;
+    }
+}

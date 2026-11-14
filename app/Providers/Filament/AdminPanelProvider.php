@@ -198,6 +198,12 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::CONTENT_START,
                 fn () => view('filament.partials.page-help'),
             )
+            // The modern look: one extra stylesheet, only when «ظاهر پنل» is
+            // switched on (or never with ?classic=1). See PanelAppearance.
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn () => view('filament.partials.modern-theme'),
+            )
             // The floating AI assistant mascot - see AiAssistantWidget for
             // why this has to be mounted panel-wide via a render hook
             // rather than as a normal page: it needs to follow the user

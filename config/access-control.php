@@ -25,6 +25,7 @@ use App\Filament\Pages\Messenger;
 use App\Filament\Pages\MyAttendance;
 use App\Filament\Pages\NightAuditPage;
 use App\Filament\Pages\OccupancyCalendarPage;
+use App\Filament\Pages\PanelAppearance;
 use App\Filament\Pages\PaymentGatewaySettings;
 use App\Filament\Pages\PeriodicFormReport;
 use App\Filament\Pages\ProductionDeploy;
@@ -247,6 +248,7 @@ return [
                 'act' => 'اقدام (ایجاد تسک و موارد مشابه)',
             ],
         ],
+        'panel-appearance' => ['page' => PanelAppearance::class, 'label' => 'ظاهر پنل', 'group' => 'زیرساخت سازمانی'],
         'test-data-tools' => ['page' => TestDataTools::class, 'label' => 'دادهٔ آزمایشی', 'group' => 'زیرساخت سازمانی'],
         'server-error-log' => ['page' => ServerErrorLog::class, 'label' => 'گزارش خطاهای سرور', 'group' => 'زیرساخت سازمانی'],
         // فقط برنامه‌نویس؛ در صفحهٔ نقش‌ها نشان داده نمی‌شود («developer_only»).
