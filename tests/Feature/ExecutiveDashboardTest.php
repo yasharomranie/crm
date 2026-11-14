@@ -102,15 +102,38 @@ class ExecutiveDashboardTest extends TestCase
             ->assertSeeLivewire(\App\Filament\Widgets\GanjnamehStatsOverview::class);
     }
 
-    public function test_the_charting_library_is_served_from_this_site_not_a_cdn(): void
+    public function test_the_charting_library_and_script_are_served_from_this_site_not_a_cdn(): void
     {
         $this->assertFileExists(public_path('vendor/echarts/echarts.min.js'));
         $this->assertFileExists(public_path('vendor/echarts/LICENSE'));
+        $this->assertFileExists(public_path('js/executive-dashboard.js'));
 
-        $view = (string) file_get_contents(resource_path('views/filament/widgets/executive-dashboard.blade.php'));
+        $loader = view('filament.partials.executive-dashboard-loader')->render();
 
-        $this->assertStringContainsString("asset('vendor/echarts/echarts.min.js')", $view);
-        $this->assertStringNotContainsString('https://', $view);
-        $this->assertStringNotContainsString('cdn', strtolower($view));
+        $this->assertStringContainsString('js/executive-dashboard.js', $loader);
+        $this->assertStringContainsString('vendor/echarts/echarts.min.js', $loader);
+
+        $script = (string) file_get_contents(public_path('js/executive-dashboard.js'));
+        $widget = (string) file_get_contents(resource_path('views/filament/widgets/executive-dashboard.blade.php'));
+
+        foreach ([$script, $widget] as $source) {
+            $this->assertStringNotContainsString('https://', $source);
+            $this->assertStringNotContainsString('cdn', strtolower($source));
+        }
+    }
+
+    public function test_the_loader_script_follows_the_dashboard_switch(): void
+    {
+        PanelAppearanceSetting::current()->update(['modern_dashboard' => false]);
+
+        $this->assertStringNotContainsString('executive-dashboard.js', view('filament.partials.executive-dashboard-loader')->render());
+    }
+
+    public function test_the_widget_hands_its_data_to_the_script_and_has_a_visible_error_box(): void
+    {
+        Livewire::actingAs(User::factory()->create())
+            ->test(ExecutiveDashboardWidget::class)
+            ->assertSeeHtml('data-snapshot=')
+            ->assertSeeHtml('data-role="error"');
     }
 }
