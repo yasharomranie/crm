@@ -105,5 +105,17 @@ class PanelAppearanceTest extends TestCase
         $this->app['request']->query->set('classic', '1');
         $this->assertStringNotContainsString('pm-rail', view('filament.partials.sidebar-rail')->render());
     }
+
+    public function test_every_sidebar_module_has_its_own_rail_icon_that_renders(): void
+    {
+        $groups = array_keys(\App\Console\Commands\SyncAccessControlPermissions::groupedDefinitions());
+
+        $missing = array_values(array_diff($groups, array_keys(\App\Filament\Support\NavigationGroupIcons::ICONS)));
+        $this->assertSame([], $missing, 'These modules have no rail icon in NavigationGroupIcons: '.implode(', ', $missing));
+
+        foreach (\App\Filament\Support\NavigationGroupIcons::svgs() as $label => $svg) {
+            $this->assertStringContainsString('<svg', $svg, "The rail icon of {$label} did not render");
+        }
+    }
 }
 
