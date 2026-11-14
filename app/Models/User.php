@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Domain\System\DeveloperAccountProvisioner;
 use App\Enums\AttendanceStatus;
 use App\Exceptions\AttendanceException;
 use Carbon\Carbon;
@@ -26,7 +27,10 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements FilamentUser, HasAvatar
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasPushSubscriptions, HasRoles, Notifiable;
+    use HasFactory, HasPushSubscriptions, Notifiable;
+    use HasRoles {
+        hasRole as protected hasRoleViaTrait;
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -41,6 +45,27 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
         ];
+    }
+
+    public function isDeveloper(): bool
+    {
+        return $this->hasRoleViaTrait(DeveloperAccountProvisioner::ROLE);
+    }
+
+    /**
+     * The «برنامه‌نویس» role sits above «admin»: wherever the code asks for
+     * the admin role (Gate::before, documents, workflows, ...), a developer
+     * counts as one too.
+     *
+     * @param  mixed  $roles
+     */
+    public function hasRole($roles, ?string $guard = null): bool
+    {
+        if ($roles === 'admin' && $this->hasRoleViaTrait(DeveloperAccountProvisioner::ROLE, $guard)) {
+            return true;
+        }
+
+        return $this->hasRoleViaTrait($roles, $guard);
     }
 
     public function canAccessPanel(Panel $panel): bool

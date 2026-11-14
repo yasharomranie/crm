@@ -41,6 +41,9 @@ Linux 6.18, **PHP 8.3.6**, Node v22.22.0, Composer 2.8.12. The Laravel app **can
 ## Known date-dependent test hazards
 Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silently depend on the real date through factory defaults (`now()->subDay()` etc.). Seen twice: `AttendanceTest` (month boundary, PR #247) and `TicketingBoxOfficeRulesTest` (nightly run 2026-11-09). When writing such tests, give every price/date fixture an explicit, far-past start or pin the clock before creating fixtures. Other tests pin 2026-09/10 dates (e.g. under `tests/Feature/Seo/`) — NOT audited for the same hazard.
 
+## Developer account (branch work 2026-11-14)
+- `tests/Feature/DeveloperAccountTest.php` added (provisioning, idempotency, existing account, developer passes Gate, admin is not developer, hiding from non-developers, migration no-op under tests). **CI result: pending until the PR's checks are read — not yet recorded as passed.**
+
 ## Not run / gaps
 - **No local test execution** (PHP version). No browser/e2e tests. No tests of the real host (cron, deploy script, `.htaccess`, storage symlink).
 - **ONNX model execution never ran in CI or the sandbox**; on-device recognition is verified only by the owner's phone test (owner reported it recognised an object). No numeric accuracy measurement.
