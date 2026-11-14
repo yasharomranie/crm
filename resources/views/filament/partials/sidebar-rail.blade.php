@@ -56,8 +56,8 @@
             padding: 0 0.5rem;
         }
 
-        html.pm-rail .pm-rail-group:hover .pm-rail-flyout,
-        html.pm-rail .pm-rail-group:focus-within .pm-rail-flyout {
+        /* The flyout lives on <body> (a sidebar with a transform or blur would offset a fixed child) and is opened by the script. */
+        html.pm-rail .pm-rail-flyout.pm-open {
             display: block;
         }
 
@@ -138,6 +138,16 @@
                 ?? element.querySelector('.fi-sidebar-group-label')?.textContent
                 ?? '').trim();
 
+            let closeTimer = null;
+
+            const closeAll = (except = null) => {
+                document.querySelectorAll('.pm-rail-flyout.pm-open').forEach((open) => {
+                    if (open !== except) {
+                        open.classList.remove('pm-open');
+                    }
+                });
+            };
+
             // One icon button per module, built once; shown only while the rail is on.
             document.querySelectorAll('.fi-sidebar-group').forEach((group) => {
                 const label = labelOf(group);
@@ -193,25 +203,39 @@
                 });
 
                 flyout.append(box);
-                holder.append(flyout);
+                document.body.append(flyout);
 
-                // Placed beside the icon (it must not be clipped by the sidebar's own scrolling).
-                holder.addEventListener('mouseenter', () => {
+                // Opening/closing with a short delay, so the mouse can travel from the icon to the flyout.
+                const open = () => {
+                    clearTimeout(closeTimer);
+                    closeAll(flyout);
+
                     const rect = holder.getBoundingClientRect();
                     const rtl = getComputedStyle(document.documentElement).direction === 'rtl';
 
                     flyout.style.top = `${rect.top}px`;
                     flyout.style.left = rtl ? 'auto' : `${rect.right}px`;
                     flyout.style.right = rtl ? `${window.innerWidth - rect.left}px` : 'auto';
+                    flyout.classList.add('pm-open');
 
-                    requestAnimationFrame(() => {
-                        const overflow = flyout.getBoundingClientRect().bottom - window.innerHeight + 8;
+                    const overflow = flyout.getBoundingClientRect().bottom - window.innerHeight + 8;
 
-                        if (overflow > 0) {
-                            flyout.style.top = `${Math.max(8, rect.top - overflow)}px`;
-                        }
-                    });
-                });
+                    if (overflow > 0) {
+                        flyout.style.top = `${Math.max(8, rect.top - overflow)}px`;
+                    }
+                };
+
+                const scheduleClose = () => {
+                    clearTimeout(closeTimer);
+                    closeTimer = setTimeout(() => flyout.classList.remove('pm-open'), 180);
+                };
+
+                holder.addEventListener('mouseenter', open);
+                holder.addEventListener('focusin', open);
+                holder.addEventListener('mouseleave', scheduleClose);
+                holder.addEventListener('focusout', scheduleClose);
+                flyout.addEventListener('mouseenter', () => clearTimeout(closeTimer));
+                flyout.addEventListener('mouseleave', scheduleClose);
 
                 group.prepend(holder);
             });
@@ -220,10 +244,12 @@
 
             const apply = () => {
                 document.documentElement.classList.toggle('pm-rail', desktop.matches && store.isOpen === false);
+                closeAll();
             };
 
             window.Alpine.effect(apply);
             desktop.addEventListener('change', apply);
+            window.addEventListener('resize', () => closeAll());
         });
     </script>
 @endif
