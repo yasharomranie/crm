@@ -50,7 +50,7 @@ A change is not "done" until both this package and the training centre are updat
 ## 4. Access control (RBAC) [VERIFIED]
 - Source of truth `config/access-control.php`: `resources` (model modules → list/view/create/update/delete/…) and `pages` (single `{module}.access`, optional extra actions).
 - **Every new Filament resource/page must be registered** there; `tests/Feature/AccessControlCoverageTest.php` fails otherwise.
-- **Every new module must also get a package tier** in `config/license-packages.php` (`modules` → bronze/silver/gold); `tests/Feature/PackageTiersTest.php` fails otherwise. A feature outside the installation's package is closed for everyone except developers (`PackageGate`, enforced in `Gate::before`).
+- **Every new module must also get a package tier** in `config/license-packages.php` (`modules` → bronze/silver/gold); `tests/Feature/PackageTiersTest.php` fails otherwise. A feature outside the installation's package is closed for everyone except developers (`PackageGate`, enforced in `Gate::before`). A new **public route / API route / scheduled job** must also get `->middleware('package:<module>')` / `->when($packageIncludes('<module>'))` for its module.
 - `Gate::before` gives **users with no role full access** and `admin` role full access (documented backward-compat). To test "forbidden", give the user a role with no permission (not "no role").
 - Permissions rows are created by `access-control:sync`; the deploy button does **not** run it. Mitigations: the roles page calls `createMissingPermissions()` on open and a daily schedule `access-control-sync` (03:30 Tehran) exists.
 

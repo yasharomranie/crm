@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Domain\License\PackageGate;
 use App\Http\Controllers\CustomerAppController;
 use App\Models\WebAppDomainSetting;
 use Closure;
@@ -37,7 +38,8 @@ class ServeCustomerAppOnCustomDomain
             $isActive = false;
         }
 
-        if (! $isActive) {
+        // A package without the customer app serves nothing at the custom domain either.
+        if (! $isActive || ! app(PackageGate::class)->allowsModule('web-app-sections')) {
             return $next($request);
         }
 

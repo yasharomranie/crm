@@ -131,6 +131,15 @@ class PackageGate
         return $this->currentTier()->covers($this->requiredTier($permission));
     }
 
+    /**
+     * Whether the installation's package includes a module as a whole (used
+     * for public pages, the API and scheduled jobs, which have no user to ask).
+     */
+    public function allowsModule(string $module): bool
+    {
+        return $this->currentTier()->covers($this->moduleTier($module));
+    }
+
     public function requiredTier(string $permission): PackageTier
     {
         [$module, $action] = array_pad(explode('.', $permission, 2), 2, '');

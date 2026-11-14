@@ -28,8 +28,8 @@ use Illuminate\Support\Facades\Route;
 | POST is every actual incoming-message notification after that.
 |
 */
-Route::get('/v1/whatsapp/webhook', [WhatsAppWebhookController::class, 'verify']);
-Route::post('/v1/whatsapp/webhook', [WhatsAppWebhookController::class, 'receive']);
+Route::get('/v1/whatsapp/webhook', [WhatsAppWebhookController::class, 'verify'])->middleware('package:whatsapp-settings');
+Route::post('/v1/whatsapp/webhook', [WhatsAppWebhookController::class, 'receive'])->middleware('package:whatsapp-settings');
 
 /*
 |--------------------------------------------------------------------------
@@ -44,7 +44,7 @@ Route::post('/v1/whatsapp/webhook', [WhatsAppWebhookController::class, 'receive'
 | does.
 |
 */
-Route::prefix('v1/external')->middleware('external-api.auth')->group(function () {
+Route::prefix('v1/external')->middleware(['package:external-api-clients', 'external-api.auth'])->group(function () {
     Route::get('/products', [ProductController::class, 'index'])
         ->middleware('external-api.can:product.read');
     Route::get('/ticket-variants', [TicketVariantController::class, 'index'])
@@ -84,7 +84,7 @@ Route::prefix('v1/external')->middleware('external-api.auth')->group(function ()
 | (see App\Http\Middleware\AuthenticateWpConnector).
 |
 */
-Route::prefix('v1/wp-connector')->group(function () {
+Route::prefix('v1/wp-connector')->middleware('package:seo-wp-fleet')->group(function () {
     Route::post('/pair', [WpConnectorController::class, 'pair'])->middleware('throttle:wp-connector-pair');
 
     Route::get('/package', [WpConnectorController::class, 'package'])->middleware('signed')->name('wp-connector.package');

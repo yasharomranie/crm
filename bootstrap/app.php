@@ -3,6 +3,7 @@
 use App\Http\Middleware\AuthenticateExternalApiClient;
 use App\Http\Middleware\AuthenticateWpConnector;
 use App\Http\Middleware\EnsureExternalApiClientCan;
+use App\Http\Middleware\EnsurePackageIncludes;
 use App\Http\Middleware\ServeCustomerAppOnCustomDomain;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'external-api.auth' => AuthenticateExternalApiClient::class,
             'external-api.can' => EnsureExternalApiClientCan::class,
             'wp-connector.auth' => AuthenticateWpConnector::class,
+            'package' => EnsurePackageIncludes::class,
         ]);
 
         // Must run before routing resolves "/" to the default welcome
