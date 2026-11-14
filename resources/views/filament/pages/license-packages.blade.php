@@ -8,8 +8,14 @@
             @endforeach
         </div>
 
-        <x-filament::button type="submit">
-            ذخیره بسته
-        </x-filament::button>
+        <div class="flex flex-wrap gap-3">
+            <x-filament::button type="submit">
+                ذخیره
+            </x-filament::button>
+
+            <x-filament::button type="button" color="gray" wire:click="resetToDefaults" wire:confirm="تغییرات شما در محتوای بسته‌ها پاک می‌شود و پیش‌فرض برمی‌گردد. ادامه می‌دهید؟">
+                برگشت محتوای بسته‌ها به پیش‌فرض
+            </x-filament::button>
+        </div>
     </form>
 </x-filament-panels::page>

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Console\Commands\SyncAccessControlPermissions;
 use App\Domain\License\PackageGate;
 use App\Enums\PackageTier;
 use App\Filament\Pages\Concerns\HasAccessControlledPage;
@@ -12,12 +13,13 @@ use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 
 /**
  * Where a developer picks the software package (برنزی / نقره‌ای / طلایی) this
- * installation has. Invisible and closed to everyone else, admins included.
+ * installation has and decides which modules each package includes. Invisible and closed to everyone else, admins included.
  */
 class LicensePackages extends Page implements HasForms
 {
@@ -51,7 +53,27 @@ class LicensePackages extends Page implements HasForms
 
     public function mount(): void
     {
-        $this->form->fill(['tier' => LicenseSetting::current()->tier->value]);
+        $this->fillFormFromSetting();
+    }
+
+    protected function fillFormFromSetting(): void
+    {
+        app(PackageGate::class)->forget();
+
+        $gate = app(PackageGate::class);
+        $tiers = [];
+
+        foreach (SyncAccessControlPermissions::groupedDefinitions() as $modules) {
+            foreach (array_keys($modules) as $module) {
+                $tiers[$module] = ($gate->effectiveModuleTiers()[$module] ?? PackageTier::Gold)->value;
+            }
+        }
+
+        $this->form->fill([
+            'tier' => $gate->currentTier()->value,
+            'delete_any_tier' => ($gate->actionTier('delete_any') ?? PackageTier::Bronze)->value,
+            'tiers' => $tiers,
+        ]);
     }
 
     public function form(Schema $schema): Schema
@@ -59,27 +81,58 @@ class LicensePackages extends Page implements HasForms
         return $schema
             ->statePath('data')
             ->components([
-                Select::make('tier')
-                    ->label('بستهٔ این نصب')
-                    ->options(PackageTier::options())
-                    ->helperText('امکان‌هایی که در بسته نباشند برای همه (حتی مدیر) بسته می‌شوند. فقط برنامه‌نویس این را می‌بیند و تغییر می‌دهد.')
-                    ->required()
-                    ->native(false),
+                Section::make('بستهٔ این نصب')
+                    ->components([
+                        Select::make('tier')
+                            ->label('بستهٔ این نصب')
+                            ->options(PackageTier::options())
+                            ->helperText('امکان‌هایی که در بسته نباشند برای همه (حتی مدیر) بسته می‌شوند. فقط برنامه‌نویس این را می‌بیند و تغییر می‌دهد.')
+                            ->required()
+                            ->native(false),
+                        Select::make('delete_any_tier')
+                            ->label('حذف گروهی از کدام بسته به بالا باز باشد؟')
+                            ->options(PackageTier::options())
+                            ->required()
+                            ->native(false),
+                    ])
+                    ->columns(2),
+                Section::make('محتوای هر بسته')
+                    ->description('برای هر ماژول مشخص کنید از کدام بسته به بالا باز شود. مثلاً «نقره‌ای» یعنی بستهٔ نقره‌ای و طلایی آن را دارند و برنزی ندارد.')
+                    ->components(
+                        collect(SyncAccessControlPermissions::groupedDefinitions())
+                            ->map(fn (array $modules, string $group) => Section::make($group)
+                                ->collapsible()
+                                ->collapsed()
+                                ->columns(2)
+                                ->components(
+                                    collect($modules)
+                                        ->map(fn (array $module, string $slug) => Select::make("tiers.{$slug}")
+                                            ->label($module['label'])
+                                            ->options(PackageTier::options())
+                                            ->required()
+                                            ->native(false))
+                                        ->values()
+                                        ->all(),
+                                ))
+                            ->values()
+                            ->all(),
+                    ),
             ]);
     }
 
     /**
-     * How many modules each package opens, for the summary under the form.
+     * How many modules each package opens right now, for the summary.
      *
      * @return array<string, int>
      */
     public function moduleCounts(): array
     {
+        $effective = app(PackageGate::class)->effectiveModuleTiers();
         $counts = [];
 
         foreach (PackageTier::cases() as $tier) {
-            $counts[$tier->label()] = collect(config('license-packages.modules', []))
-                ->filter(fn (string $required) => $tier->covers(PackageTier::from($required)))
+            $counts[$tier->label()] = collect($effective)
+                ->filter(fn (PackageTier $required) => $tier->covers($required))
                 ->count();
         }
 
@@ -90,9 +143,41 @@ class LicensePackages extends Page implements HasForms
     {
         abort_unless(static::canAccess(), 403);
 
-        LicenseSetting::current()->update(['tier' => $this->form->getState()['tier']]);
-        app(PackageGate::class)->forget();
+        $state = $this->form->getState();
 
-        Notification::make()->title('بستهٔ نصب ذخیره شد.')->success()->send();
+        // Only what differs from config/license-packages.php is stored, so a
+        // later change to the defaults still reaches modules nobody touched.
+        $moduleOverrides = [];
+
+        foreach ($state['tiers'] ?? [] as $module => $tier) {
+            if (PackageTier::tryFrom($tier) !== null && $tier !== config("license-packages.modules.{$module}")) {
+                $moduleOverrides[$module] = $tier;
+            }
+        }
+
+        $actionOverrides = $state['delete_any_tier'] !== config('license-packages.action_tiers.delete_any', PackageTier::Bronze->value)
+            ? ['delete_any' => $state['delete_any_tier']]
+            : [];
+
+        LicenseSetting::current()->update([
+            'tier' => $state['tier'],
+            'module_tiers' => $moduleOverrides ?: null,
+            'action_tiers' => $actionOverrides ?: null,
+        ]);
+
+        $this->fillFormFromSetting();
+
+        Notification::make()->title('بسته و محتوای بسته‌ها ذخیره شد.')->success()->send();
+    }
+
+    public function resetToDefaults(): void
+    {
+        abort_unless(static::canAccess(), 403);
+
+        LicenseSetting::current()->update(['module_tiers' => null, 'action_tiers' => null]);
+
+        $this->fillFormFromSetting();
+
+        Notification::make()->title('محتوای بسته‌ها به پیش‌فرض برگشت.')->success()->send();
     }
 }
