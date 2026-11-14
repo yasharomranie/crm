@@ -98,6 +98,7 @@ class PanelAppearanceTest extends TestCase
     {
         $this->assertStringContainsString('pm-rail', view('filament.partials.sidebar-rail')->render());
         $this->assertStringContainsString('pm-rail-flyout', view('filament.partials.sidebar-rail')->render());
+        $this->assertStringContainsString('document.body.append(flyout)', view('filament.partials.sidebar-rail')->render());
 
         PanelAppearanceSetting::current()->update(['sidebar_collapsible' => false]);
         $this->assertStringNotContainsString('pm-rail', view('filament.partials.sidebar-rail')->render());
