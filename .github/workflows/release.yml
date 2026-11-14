@@ -1,0 +1,103 @@
+name: Release
+
+# Manual, owner-triggered: Actions → Release → Run workflow.
+# Builds the zip(s) of a frozen ref (for example branch release/v1.0.0), creates
+# the git tag vX.Y.Z and a GitHub Release with the files attached. Nothing
+# runs automatically; the tag is created by GitHub, not pushed from outside.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number, digits only (for example 1.0.0)'
+        required: true
+        default: '1.0.0'
+      ref:
+        description: 'Branch, tag or commit to build (for example release/v1.0.0)'
+        required: true
+        default: 'release/v1.0.0'
+      with_vendor:
+        description: 'Also build a ready-to-upload zip that includes vendor/ (composer install --no-dev)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check the inputs
+        env:
+          VERSION: ${{ inputs.version }}
+          REF: ${{ inputs.ref }}
+        run: |
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version must look like 1.0.0"; exit 1
+          fi
+          if ! printf '%s' "$REF" | grep -Eq '^[A-Za-z0-9._/-]+$'; then
+            echo "::error::Ref contains unexpected characters"; exit 1
+          fi
+
+      - name: Checkout the ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Refuse to overwrite an existing release
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${VERSION}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release v${VERSION} already exists. Versions are never overwritten."; exit 1
+          fi
+
+      - name: Build the source zip
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p out
+          git archive --format=zip --prefix="crm-v${VERSION}/" -o "out/crm-v${VERSION}.zip" HEAD
+          git rev-parse HEAD > out/commit.txt
+
+      - name: Setup PHP (only for the zip with vendor/)
+        if: ${{ inputs.with_vendor }}
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: dom, curl, libxml, mbstring, zip, pdo, sqlite, pdo_sqlite, imagick
+          coverage: none
+
+      - name: Build the zip that includes vendor/
+        if: ${{ inputs.with_vendor }}
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          rm -rf build-src && mkdir build-src
+          git archive --format=tar HEAD | tar -x -C build-src
+          cd build-src
+          composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader --no-scripts
+          cd ..
+          mv build-src "crm-v${VERSION}-with-vendor"
+          zip -qr "out/crm-v${VERSION}-with-vendor.zip" "crm-v${VERSION}-with-vendor"
+
+      - name: Checksums
+        working-directory: out
+        run: sha256sum ./*.zip | tee SHA256SUMS.txt
+
+      - name: Create the tag and the release
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          COMMIT="$(cat out/commit.txt)"
+          gh release create "v${VERSION}" out/*.zip out/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$COMMIT" \
+            --title "Version ${VERSION}" \
+            --notes "Version ${VERSION} - built from commit ${COMMIT}. The plain zip holds the source only; the with-vendor zip (when present) also holds vendor/ for direct upload. SHA-256 checksums are attached."
