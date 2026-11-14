@@ -71,3 +71,8 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 - Read through `PanelAppearanceSetting::flag()` (one query per request, falls back to «on» if the column is missing during a deploy). `?classic=1` also skips the script.
 - **Caveat:** the script relies on Filament's `fi-sidebar-group` / `fi-sidebar-item.fi-active` classes and the `sidebar` Alpine store; written without seeing the panel rendered. If it does nothing, Filament's own `collapsed()` still applies.
 
+## 2026-11-14 — Collapsed sidebar shows one icon per module
+- **Decision:** when the desktop sidebar is collapsed to the icon rail, only **one icon per module (navigation group)** is shown, in menu order — the group's **first page's icon**, titled with the module's name — instead of every page's icon. Implemented in `filament.partials.sidebar-rail` (BODY_END): a small script sets `html.pm-rail` from Filament's Alpine `sidebar` store (`isOpen === false` on a ≥1024px screen); CSS forces groups visually open and hides every item but the first (and sub-groups). Follows the `sidebar_collapsible` switch; `?classic=1` skips it.
+- Filament forbids group icons together with item icons, so a distinct icon per module needs a larger change (give every group its own icon and drop item icons, or inject SVGs) — not done.
+- **Caveat:** written blind (no browser); relies on `fi-sidebar-group`, `fi-sidebar-group-items`, `fi-sidebar-item` classes and the store's `isOpen`.
+
