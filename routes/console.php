@@ -10,6 +10,7 @@ use App\Domain\Crm\TicketSlaBreachService;
 use App\Domain\Crm\WalletExpiryService;
 use App\Domain\DigitalProjects\DigitalProjectAlertService;
 use App\Domain\Hospitality\MorningDigest;
+use App\Domain\License\PackageGate;
 use App\Domain\Ticketing\GateAnomalyDetector;
 use App\Domain\TripPlanner\TripPlanFollowUp;
 use App\Jobs\AnalyzeWpSiteJob;
@@ -31,6 +32,10 @@ Artisan::command('inspire', function () {
 // proc_open" in production and never ran. A callback event needs no
 // subprocess. tests/Feature/ScheduleHostCompatibilityTest.php guards this.
 $artisan = fn (string $command) => fn (): bool => Artisan::call($command) === 0;
+
+// A job whose module is outside the installation's software package does not
+// run (the developer sets what each package includes on «بسته و مجوز»).
+$packageIncludes = fn (string $module) => fn (): bool => app(PackageGate::class)->allowsModule($module);
 
 // Generates today's task instance for every active recurring checklist
 // template (e.g. "چک‌لیست نظافت اتاق") shortly after midnight, Tehran time.
@@ -104,6 +109,7 @@ Schedule::call(fn () => app(LeadScorer::class)->refreshOpenDeals())
 // financial data) once it is past the retention period.
 Schedule::call(fn () => app(AssistantRetention::class)->pruneToolOutput())
     ->name('assistant-tool-output-retention')
+    ->when($packageIncludes('ai-assistants-hub'))
     ->dailyAt('03:15')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -112,6 +118,7 @@ Schedule::call(fn () => app(AssistantRetention::class)->pruneToolOutput())
 // over-budget project, a breached support SLA) to whoever may use it.
 Schedule::call(fn () => app(AssistantAlertDigestService::class)->notifyDailyDigest())
     ->name('assistant-alert-digest')
+    ->when($packageIncludes('ai-assistants-hub'))
     ->dailyAt('08:30')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -129,6 +136,7 @@ Schedule::call(fn () => app(MorningDigest::class)->notifyStaff())
 // (a copied QR code, most likely).
 Schedule::call(fn () => app(GateAnomalyDetector::class)->notifyAdmins())
     ->name('gate-anomaly-alerts')
+    ->when($packageIncludes('gate-scanner'))
     ->everyFiveMinutes()
     ->withoutOverlapping();
 
@@ -136,6 +144,7 @@ Schedule::call(fn () => app(GateAnomalyDetector::class)->notifyAdmins())
 // trip planner settings).
 Schedule::call(fn () => app(TripPlanFollowUp::class)->sendDayBeforeReminders())
     ->name('trip-plan-reminders')
+    ->when($packageIncludes('trip-planner-settings'))
     ->dailyAt('09:00')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -160,6 +169,7 @@ Schedule::call($artisan('access-control:sync'))
 // journal line for a week, a passed review date or an overdue action.
 Schedule::call(fn () => app(DigitalProjectAlertService::class)->notifyAttentionNeeded())
     ->name('digital-projects-attention-digest')
+    ->when($packageIncludes('digital-projects'))
     ->dailyAt('09:15')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -171,6 +181,7 @@ Schedule::call(fn () => app(DigitalProjectAlertService::class)->notifyAttentionN
 // SyncSearchConsoleDataJob خودش idempotent است، پس اجرای روزانه ریسکی ندارد.
 Schedule::call($artisan('seo:sync-search-console'))
     ->name('seo:sync-search-console')
+    ->when($packageIncludes('seo-dashboard'))
     ->dailyAt('01:00')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -179,6 +190,7 @@ Schedule::call($artisan('seo:sync-search-console'))
 // Search Console. کارها با فاصله در صف می‌روند تا با ۱۰۰ سایت فشار نیاید.
 Schedule::call($artisan('seo:sync-google-analytics'))
     ->name('seo:sync-google-analytics')
+    ->when($packageIncludes('seo-dashboard'))
     ->dailyAt('02:00')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -189,6 +201,7 @@ Schedule::call($artisan('seo:sync-google-analytics'))
 // underlying warehouse itself only updates when someone triggers a sync.
 Schedule::call($artisan('seo:evaluate-opportunity-outcomes'))
     ->name('seo:evaluate-opportunity-outcomes')
+    ->when($packageIncludes('seo-dashboard'))
     ->dailyAt('02:00')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -200,6 +213,7 @@ Schedule::call($artisan('seo:evaluate-opportunity-outcomes'))
 // API key/quota.
 Schedule::call($artisan('seo:check-tracked-keyword-ranks'))
     ->name('seo:check-tracked-keyword-ranks')
+    ->when($packageIncludes('seo-dashboard'))
     ->dailyAt('06:00')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -209,6 +223,7 @@ Schedule::call($artisan('seo:check-tracked-keyword-ranks'))
 // تأثیر را روی سایت واقعی مشتری داشته باشد.
 Schedule::call($artisan('seo:run-technical-audits'))
     ->name('seo:run-technical-audits')
+    ->when($packageIncludes('seo-dashboard'))
     ->weeklyOn(5, '03:00')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -217,6 +232,7 @@ Schedule::call($artisan('seo:run-technical-audits'))
 // زودتر، چون هنوز داده‌ی ماه در حال گذر کامل نیست.
 Schedule::call($artisan('seo:generate-periodic-reports'))
     ->name('seo:generate-periodic-reports')
+    ->when($packageIncludes('seo-dashboard'))
     ->monthlyOn(1, '04:00')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -225,6 +241,7 @@ Schedule::call($artisan('seo:generate-periodic-reports'))
 // فقط تغییرِ تازه (قطع‌شدن، وصل‌شدن، نزدیک‌شدن انقضا) هشدار می‌دهد.
 Schedule::call($artisan('seo:check-site-health'))
     ->name('seo:check-site-health')
+    ->when($packageIncludes('seo-dashboard'))
     ->everyFifteenMinutes()
     ->withoutOverlapping();
 
@@ -233,6 +250,7 @@ Schedule::call($artisan('seo:check-site-health'))
 // همگام‌سازی هفتگیِ آدیت تکنیکال، تا کمترین بار را روی سایت مشتری بگذارد.
 Schedule::call($artisan('seo:sync-sitemaps'))
     ->name('seo:sync-sitemaps')
+    ->when($packageIncludes('seo-dashboard'))
     ->dailyAt('05:00')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -242,6 +260,7 @@ Schedule::call($artisan('seo:sync-sitemaps'))
 // هفتگی، شنبه سحر، تا با کرال هفتگیِ آدیت تکنیکال (جمعه) هم‌زمان نشود.
 Schedule::call($artisan('seo:analyze-competitor-gaps'))
     ->name('seo:analyze-competitor-gaps')
+    ->when($packageIncludes('seo-dashboard'))
     ->weeklyOn(6, '03:00')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -252,6 +271,7 @@ Schedule::call($artisan('seo:analyze-competitor-gaps'))
 // ارائه‌دهندهٔ هوش مصنوعی، پس هزینه‌ای به سهمیهٔ مشترک چت تحمیل نمی‌کند.
 Schedule::call($artisan('ai-assistants:check-watched-sources'))
     ->name('ai-assistants:check-watched-sources')
+    ->when($packageIncludes('ai-assistants-hub'))
     ->dailyAt('04:30')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -263,6 +283,7 @@ Schedule::call($artisan('ai-assistants:check-watched-sources'))
 // Management-assistant reports a manager asked to receive every day.
 Schedule::call($artisan('ai-assistant:run-scheduled-reports'))
     ->name('ai-assistant:run-scheduled-reports')
+    ->when($packageIncludes('ai-assistants-hub'))
     ->everyFifteenMinutes()
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -270,12 +291,14 @@ Schedule::call($artisan('ai-assistant:run-scheduled-reports'))
 // Recurring operations-room missions whose daily/weekly/monthly time has arrived.
 Schedule::call($artisan('ai-missions:run-due'))
     ->name('ai-missions:run-due')
+    ->when($packageIncludes('ai-assistants-hub'))
     ->everyFiveMinutes()
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
 
 Schedule::call($artisan('ai-assistants:run-scheduled-prompts'))
     ->name('ai-assistants:run-scheduled-prompts')
+    ->when($packageIncludes('ai-assistants-hub'))
     ->everyFifteenMinutes()
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -288,6 +311,7 @@ Schedule::call(function () {
         ->each(fn (SeoWpSite $site, int $index) => AnalyzeWpSiteJob::dispatch($site->id)->delay(now()->addSeconds($index * 20)));
 })
     ->name('seo-wp-analyze')
+    ->when($packageIncludes('seo-dashboard'))
     ->dailyAt('07:30')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -296,6 +320,7 @@ Schedule::call(function () {
 // (only when enabled in «پیام‌های رزرو»); each booking is reminded once.
 Schedule::call(fn () => app(BookingMessenger::class)->sendDueArrivalReminders())
     ->name('booking-arrival-reminders')
+    ->when($packageIncludes('booking-message-settings'))
     ->dailyAt('09:30')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
@@ -304,6 +329,7 @@ Schedule::call(fn () => app(BookingMessenger::class)->sendDueArrivalReminders())
 // (only when enabled in «پیام‌های رزرو»); each booking is asked once.
 Schedule::call(fn () => app(BookingMessenger::class)->sendDueBalanceReminders())
     ->name('booking-balance-reminders')
+    ->when($packageIncludes('booking-message-settings'))
     ->dailyAt('09:45')
     ->timezone('Asia/Tehran')
     ->withoutOverlapping();
