@@ -44,6 +44,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ## Developer account (branch work 2026-11-14)
 - `tests/Feature/DeveloperAccountTest.php` added (provisioning, idempotency, existing account, developer passes Gate, admin is not developer, hiding from non-developers, migration no-op under tests). **CI result: pending until the PR's checks are read — not yet recorded as passed.**
 
+## Packages (branch work 2026-11-14)
+- `tests/Feature/PackageTiersTest.php` added (explicit tier per module, default gold, bronze/silver behaviour, action tier, admin blocked, policy checks, role permission above package, developer bypass, developer-only page, role screen at bronze). **CI result: pending — not recorded as passed yet.**
+
 ## Not run / gaps
 - **No local test execution** (PHP version). No browser/e2e tests. No tests of the real host (cron, deploy script, `.htaccess`, storage symlink).
 - **ONNX model execution never ran in CI or the sandbox**; on-device recognition is verified only by the owner's phone test (owner reported it recognised an object). No numeric accuracy measurement.

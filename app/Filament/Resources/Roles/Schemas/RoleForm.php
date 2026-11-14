@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Roles\Schemas;
 
 use App\Console\Commands\SyncAccessControlPermissions;
+use App\Domain\License\PackageGate;
 use App\Filament\Support\FieldHelp;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\TextInput;
@@ -64,9 +65,19 @@ class RoleForm
                 titleAttribute: 'name',
                 modifyQueryUsing: fn (Builder $query) => $query->where('name', 'like', "{$slug}.%"),
             )
-            ->getOptionLabelFromRecordUsing(
-                fn (Permission $record) => $module['permissions'][$record->name] ?? $record->name,
-            )
+            ->getOptionLabelFromRecordUsing(function (Permission $record) use ($module) {
+                $label = $module['permissions'][$record->name] ?? $record->name;
+                $packageGate = app(PackageGate::class);
+
+                return $packageGate->allows($record->name)
+                    ? $label
+                    : $label.' (نیازمند بستهٔ '.$packageGate->requiredTier($record->name)->label().')';
+            })
+            ->disableOptionWhen(function (string|int $value): bool {
+                $name = app(PackageGate::class)->permissionName($value);
+
+                return $name !== null && ! app(PackageGate::class)->allows($name);
+            })
             ->bulkToggleable()
             ->columns(2)
             ->hintAction(FieldHelp::make('roles.permissions_group'));

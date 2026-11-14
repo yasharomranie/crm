@@ -95,3 +95,6 @@ AI provider (OpenAI-compatible), Google Search Console/Analytics/PageSpeed/OAuth
 ## Roles above admin (added 2026-11-14)
 `developer` («برنامه‌نویس») role: full access like `admin` plus invisibility to non-developers (see DECISIONS 2026-11-14). Created by migration `2026_11_20_100000_create_developer_account` via `DeveloperAccountProvisioner`. Planned next: package tiers (bronze/silver/gold) and «مدیر کل» — plan only, not built.
 
+## Packages (added 2026-11-14)
+`config/license-packages.php` (tier per module) + `license_settings` row + `PackageGate` + `Gate::before` + page «بسته و مجوز» (developer-only). See DECISIONS 2026-11-14 «Software packages». New modules must be listed in the config (test-enforced).
+

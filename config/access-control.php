@@ -20,6 +20,7 @@ use App\Filament\Pages\DuplicateGuests;
 use App\Filament\Pages\GateScanner;
 use App\Filament\Pages\GuideSettings;
 use App\Filament\Pages\HotelReports;
+use App\Filament\Pages\LicensePackages;
 use App\Filament\Pages\Messenger;
 use App\Filament\Pages\MyAttendance;
 use App\Filament\Pages\NightAuditPage;
@@ -248,6 +249,8 @@ return [
         ],
         'test-data-tools' => ['page' => TestDataTools::class, 'label' => 'دادهٔ آزمایشی', 'group' => 'زیرساخت سازمانی'],
         'server-error-log' => ['page' => ServerErrorLog::class, 'label' => 'گزارش خطاهای سرور', 'group' => 'زیرساخت سازمانی'],
+        // فقط برنامه‌نویس؛ در صفحهٔ نقش‌ها نشان داده نمی‌شود («developer_only»).
+        'license-packages' => ['page' => LicensePackages::class, 'label' => 'بسته و مجوز', 'group' => 'زیرساخت سازمانی', 'developer_only' => true],
         'guide-settings' => ['page' => GuideSettings::class, 'label' => 'تنظیمات راهنمای هوشمند', 'group' => 'راهنمای هوشمند گردشگری'],
         'digital-project-weekly-entry' => ['page' => DigitalProjectWeeklyEntry::class, 'label' => 'ورود سریع آمار هفتگی پروژه‌های دیجیتال', 'group' => 'پروژه‌های دیجیتال'],
         'messenger' => ['page' => Messenger::class, 'label' => 'پیام‌رسان', 'group' => 'ارتباطات داخلی'],

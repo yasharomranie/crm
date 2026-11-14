@@ -144,6 +144,11 @@ class SyncAccessControlPermissions extends Command
         }
 
         foreach (config('access-control.pages', []) as $module => $definition) {
+            // Developer-only pages are not something a role can be given.
+            if ($definition['developer_only'] ?? false) {
+                continue;
+            }
+
             $grouped[$definition['group']][$module] = [
                 'label' => $definition['label'],
                 'permissions' => collect($definition['actions'] ?? self::PAGE_ACTIONS)

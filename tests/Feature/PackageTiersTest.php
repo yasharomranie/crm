@@ -1,0 +1,178 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Console\Commands\SyncAccessControlPermissions;
+use App\Domain\License\PackageGate;
+use App\Enums\PackageTier;
+use App\Filament\Pages\LicensePackages;
+use App\Filament\Resources\Roles\Pages\ManageRoles;
+use App\Models\Booking;
+use App\Models\LicenseSetting;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class PackageTiersTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->artisan('access-control:sync');
+    }
+
+    private function setTier(PackageTier $tier): void
+    {
+        LicenseSetting::current()->update(['tier' => $tier]);
+        app(PackageGate::class)->forget();
+    }
+
+    private function userWithRole(string $role): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::findOrCreate($role, 'web'));
+
+        return $user;
+    }
+
+    public function test_every_access_module_has_an_explicit_package_tier(): void
+    {
+        $modules = array_merge(
+            array_keys(config('access-control.resources')),
+            array_keys(config('access-control.pages')),
+        );
+
+        $missing = array_values(array_diff($modules, array_keys(config('license-packages.modules'))));
+
+        $this->assertSame([], $missing, 'These modules have no tier in config/license-packages.php: '.implode(', ', $missing));
+
+        foreach (config('license-packages.modules') as $module => $tier) {
+            $this->assertNotNull(PackageTier::tryFrom($tier), "{$module} has an unknown tier");
+        }
+    }
+
+    public function test_a_fresh_installation_has_the_full_package(): void
+    {
+        $this->assertSame(PackageTier::Gold, LicenseSetting::current()->tier);
+        $this->assertTrue(app(PackageGate::class)->allows('ai-assistant.access'));
+    }
+
+    public function test_higher_packages_include_the_lower_ones(): void
+    {
+        $this->assertTrue(PackageTier::Gold->covers(PackageTier::Bronze));
+        $this->assertTrue(PackageTier::Silver->covers(PackageTier::Silver));
+        $this->assertFalse(PackageTier::Bronze->covers(PackageTier::Silver));
+    }
+
+    public function test_bronze_opens_the_core_but_not_silver_or_gold_features(): void
+    {
+        $this->setTier(PackageTier::Bronze);
+        $gate = app(PackageGate::class);
+
+        $this->assertTrue($gate->allows('bookings.view_any'));
+        $this->assertTrue($gate->allows('bookings.create'));
+        $this->assertFalse($gate->allows('hotel-reports.access'));
+        $this->assertFalse($gate->allows('ai-assistant.access'));
+    }
+
+    public function test_an_action_can_need_a_higher_package_than_its_module(): void
+    {
+        $this->setTier(PackageTier::Bronze);
+
+        $this->assertTrue(app(PackageGate::class)->allows('bookings.delete'));
+        $this->assertFalse(app(PackageGate::class)->allows('bookings.delete_any'));
+
+        $this->setTier(PackageTier::Silver);
+
+        $this->assertTrue(app(PackageGate::class)->allows('bookings.delete_any'));
+    }
+
+    public function test_an_admin_is_blocked_from_a_feature_outside_the_package(): void
+    {
+        $admin = $this->userWithRole('admin');
+
+        $this->setTier(PackageTier::Gold);
+        $this->assertTrue($admin->can('ai-assistant.access'));
+
+        $this->setTier(PackageTier::Bronze);
+        $this->assertFalse($admin->can('ai-assistant.access'));
+        $this->assertTrue($admin->can('bookings.view_any'));
+    }
+
+    public function test_the_package_also_closes_policy_checks_on_models(): void
+    {
+        $admin = $this->userWithRole('admin');
+
+        $this->setTier(PackageTier::Bronze);
+        $this->assertTrue(Gate::forUser($admin)->allows('viewAny', Booking::class));
+        $this->assertFalse(Gate::forUser($admin)->allows('deleteAny', Booking::class));
+
+        $this->setTier(PackageTier::Silver);
+        $this->assertTrue(Gate::forUser($admin)->allows('deleteAny', Booking::class));
+    }
+
+    public function test_a_role_permission_above_the_package_stops_working(): void
+    {
+        $user = $this->userWithRole('reception');
+        Role::findByName('reception', 'web')->givePermissionTo(['ai-assistant.access', 'bookings.view_any']);
+
+        $this->setTier(PackageTier::Bronze);
+
+        $this->assertFalse($user->can('ai-assistant.access'));
+        $this->assertTrue($user->can('bookings.view_any'));
+    }
+
+    public function test_a_developer_ignores_the_package(): void
+    {
+        $developer = $this->userWithRole('developer');
+
+        $this->setTier(PackageTier::Bronze);
+
+        $this->assertTrue($developer->can('ai-assistant.access'));
+        $this->assertTrue(Gate::forUser($developer)->allows('deleteAny', Booking::class));
+    }
+
+    public function test_only_a_developer_can_open_the_package_page_and_change_the_package(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $developer = $this->userWithRole('developer');
+
+        $this->actingAs($admin);
+        $this->assertFalse(LicensePackages::canAccess());
+
+        $this->actingAs($developer);
+        $this->assertTrue(LicensePackages::canAccess());
+
+        Livewire::actingAs($developer)
+            ->test(LicensePackages::class)
+            ->fillForm(['tier' => 'silver'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(PackageTier::Silver, LicenseSetting::current()->tier);
+    }
+
+    public function test_the_package_page_is_not_offered_on_the_role_screen(): void
+    {
+        $modules = collect(SyncAccessControlPermissions::groupedDefinitions())->flatMap(fn (array $group) => array_keys($group));
+
+        $this->assertFalse($modules->contains('license-packages'));
+        $this->assertTrue(Permission::where('name', 'license-packages.access')->exists());
+    }
+
+    public function test_the_role_screen_opens_with_a_package_lower_than_gold(): void
+    {
+        $this->setTier(PackageTier::Bronze);
+
+        Livewire::actingAs($this->userWithRole('admin'))
+            ->test(ManageRoles::class)
+            ->assertSuccessful();
+    }
+}

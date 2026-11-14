@@ -40,3 +40,10 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 - **Why a migration:** host has no terminal; deploy runs `migrate --force`.
 - **Not done yet (plan only, see OPEN-QUESTIONS Q17):** tiers/packages and the «مدیر کل» restrictions.
 
+## 2026-11-14 — Software packages (برنزی / نقره‌ای / طلایی)
+- **Decision:** every module (key of `config/access-control.php`) has a minimum tier in `config/license-packages.php`; `action_tiers` can raise single actions (`delete_any` → silver). The installation's tier is a singleton row `license_settings` (`LicenseSetting::current()`, default **gold** so existing installs lose nothing). `App\Domain\License\PackageGate` answers `allows($permission)`; `Gate::before` returns **false** for any module permission outside the package — for admins too — and **true** for developers. Policy abilities (`viewAny` on a model) are mapped back to the module permission through the `resources` model map, because admins would otherwise bypass at the outer check.
+- Only developers see/change the tier (page «بسته و مجوز», `LicensePackages`, registered with `developer_only` so it is not offered on the role screen). The role screen shows permissions above the package as disabled with «(نیازمند بستهٔ X)».
+- «مدیر کل» = the existing `admin` role (restricted by the package); no separate role built.
+- **Why:** owner wants one software with sellable packages controlled only by the developer. **Limits:** only Gate-based checks are covered so far; customer-facing routes, API, scheduled jobs and the guide scanner are not yet package-gated.
+- **Gate order matters (found by CI on the first push):** spatie/laravel-permission registers its own `Gate::before` at boot and grants any permission a role holds, which let a role keep a feature outside the package. The package check is therefore registered in `AppServiceProvider::register()` via `callAfterResolving(Gate)` so it runs **before** Spatie's callback. Do not move it back into `boot()`.
+
