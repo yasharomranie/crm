@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Domain\License\PackageGate;
 use App\Domain\Payments\ZarinpalGateway;
 use App\Http\Middleware\EnsureIdempotentLivewireUpdate;
 use App\Livewire\AiAssistantWidget;
@@ -241,7 +242,23 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerAccessControl(): void
     {
-        Gate::before(function (User $user, string $ability) {
+        $this->app->singleton(PackageGate::class);
+
+        Gate::before(function (User $user, string $ability, array $arguments = []) {
+            // A developer is above every package and every role.
+            if ($user->isDeveloper()) {
+                return true;
+            }
+
+            // A feature outside the installation's package is closed for
+            // everyone else, admins included.
+            $packageGate = app(PackageGate::class);
+            $permission = $packageGate->permissionFor($ability, $arguments);
+
+            if ($permission !== null && ! $packageGate->allows($permission)) {
+                return false;
+            }
+
             if ($user->hasRole('admin')) {
                 return true;
             }
