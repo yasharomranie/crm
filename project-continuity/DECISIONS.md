@@ -81,3 +81,7 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 - **New module group = new icon:** `PanelAppearanceTest` fails if a group in `config/access-control.php` has no entry in `NavigationGroupIcons::ICONS` (or an icon name does not render).
 - Supersedes the 2026-11-14 «Collapsed sidebar shows one icon per module» entry (which showed the first page's icon).
 
+## 2026-11-14 — Hover flyout on the collapsed sidebar
+- **Decision (owner: "when the mouse is over a module in the closed menu, its sub-menus must open"):** in rail mode each module icon opens a **flyout** with the module's pages on hover (title = module name, each page with its own icon, active page highlighted). The flyout is built once by the `sidebar-rail` script from the open sidebar's items (cloned `a`/icon/label), shown with CSS `:hover`/`:focus-within`, `position: fixed` and placed beside the icon on `mouseenter` (RTL aware, clamped to the viewport) so the sidebar's own scrolling cannot clip it. The 0.5rem transparent padding on the flyout keeps hover continuous between icon and flyout. The earlier native `title` tooltip was dropped.
+- Never seen in a browser; owner can turn the whole rail behaviour off with «منوی کناری قابل جمع‌شدن باشد».
+
