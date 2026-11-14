@@ -40,8 +40,8 @@ class RoleTable
                 EditAction::make()
                     ->modalWidth('5xl'),
                 DeleteAction::make()
-                    ->disabled(fn (Role $record) => $record->name === 'admin')
-                    ->tooltip(fn (Role $record) => $record->name === 'admin' ? 'نقش مدیر کل قابل حذف نیست' : null),
+                    ->disabled(fn (Role $record) => in_array($record->name, ['admin', 'developer'], true))
+                    ->tooltip(fn (Role $record) => in_array($record->name, ['admin', 'developer'], true) ? 'این نقش قابل حذف نیست' : null),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

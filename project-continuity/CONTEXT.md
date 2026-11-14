@@ -91,3 +91,7 @@ AI provider (OpenAI-compatible), Google Search Console/Analytics/PageSpeed/OAuth
 
 ## 12. Glossary
 **رک اتاق** live room board · **ورود و خروج امروز** today's arrivals/departures · **بستن روز** night audit · **اتاق خارج از سرویس / RoomBlock** blocked room (may be «تا اطلاع بعدی» = no end date) · **دیپلوی سرور** panel button that triggers production deploy · **مرج کن** the owner's command to merge a PR · **تصاویر مرجع** guide reference photos · **embedding/اثر انگشت** numeric fingerprint of an image · **آزمون دقت** in-browser accuracy test · **گیشه** ticket counter · **وب‌اپ مشتریان** customer PWA.
+
+## Roles above admin (added 2026-11-14)
+`developer` («برنامه‌نویس») role: full access like `admin` plus invisibility to non-developers (see DECISIONS 2026-11-14). Created by migration `2026_11_20_100000_create_developer_account` via `DeveloperAccountProvisioner`. Planned next: package tiers (bronze/silver/gold) and «مدیر کل» — plan only, not built.
+

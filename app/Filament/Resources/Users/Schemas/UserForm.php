@@ -61,7 +61,14 @@ class UserForm
                     ->hintAction(FieldHelp::make('users.work_shift_id')),
                 Select::make('roles')
                     ->label('نقش‌ها')
-                    ->relationship('roles', 'name')
+                    ->relationship(
+                        'roles',
+                        'name',
+                        fn ($query) => $query->when(
+                            ! auth()->user()?->isDeveloper(),
+                            fn ($roles) => $roles->where('name', '!=', 'developer'),
+                        ),
+                    )
                     ->multiple()
                     ->searchable()
                     ->preload()
