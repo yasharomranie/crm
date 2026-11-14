@@ -81,6 +81,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ## Executive dashboard (branch work 2026-11-14, twelfth step)
 - `tests/Feature/ExecutiveDashboardTest.php` added (full-access user gets all six figures + charts, role without permissions gets none, bronze package drops silver modules even for admin, widget renders/refreshes/follows the switch, dashboard swaps old widgets, library self-hosted). **CI result: pending.** The charts have **never been seen rendered** by the AI.
 
+## Dashboard script fix (branch work 2026-11-14, thirteenth step)
+- Owner screenshot after deploying #264: banner + cards rendered, **no charts, clock stuck, no count-up** (script never ran). Fixed by moving the code to `public/js/executive-dashboard.js` (see DECISIONS). `ExecutiveDashboardTest` extended (loader follows the switch, `data-snapshot` and error box present, no CDN). `node --check` of the script passed in the sandbox. **CI result: pending.** Still not seen in a browser.
+
 ## Not run / gaps
 - **No local test execution** (PHP version). No browser/e2e tests. No tests of the real host (cron, deploy script, `.htaccess`, storage symlink).
 - **ONNX model execution never ran in CI or the sandbox**; on-device recognition is verified only by the owner's phone test (owner reported it recognised an object). No numeric accuracy measurement.

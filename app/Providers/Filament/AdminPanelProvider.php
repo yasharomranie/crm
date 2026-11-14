@@ -214,6 +214,11 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::BODY_END,
                 fn () => view('filament.partials.sidebar-accordion'),
             )
+            // The animated dashboard's script (ECharts is fetched from this site only when the page has the dashboard).
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
+                fn () => view('filament.partials.executive-dashboard-loader'),
+            )
             // The collapsed sidebar shows one icon per module (see PanelAppearance).
             ->renderHook(
                 PanelsRenderHook::BODY_END,
