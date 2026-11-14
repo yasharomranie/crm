@@ -98,3 +98,6 @@ AI provider (OpenAI-compatible), Google Search Console/Analytics/PageSpeed/OAuth
 ## Packages (added 2026-11-14)
 `config/license-packages.php` (tier per module) + `license_settings` row + `PackageGate` + `Gate::before` + page «بسته و مجوز» (developer-only). See DECISIONS 2026-11-14 «Software packages». New modules must be listed in the config (test-enforced).
 
+## Executive dashboard (added 2026-11-14)
+`ExecutiveDashboardWidget` + `ExecutiveSnapshot` + `public/vendor/echarts/` (ECharts 6.1.0, Apache-2.0). Toggle `modern_dashboard` in `panel_appearance_settings`. See DECISIONS 2026-11-14 «Animated live management dashboard». **Do not swap in ApexCharts ≥ 5 without a licence check (OEM).**
+

@@ -78,6 +78,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ## Dashboard in the collapsed sidebar (branch work 2026-11-14, eleventh step)
 - `PanelAppearanceTest` asserts the rail CSS only hides items of groups with a rail icon. **CI result: pending.** Never seen in a browser.
 
+## Executive dashboard (branch work 2026-11-14, twelfth step)
+- `tests/Feature/ExecutiveDashboardTest.php` added (full-access user gets all six figures + charts, role without permissions gets none, bronze package drops silver modules even for admin, widget renders/refreshes/follows the switch, dashboard swaps old widgets, library self-hosted). **CI result: pending.** The charts have **never been seen rendered** by the AI.
+
 ## Not run / gaps
 - **No local test execution** (PHP version). No browser/e2e tests. No tests of the real host (cron, deploy script, `.htaccess`, storage symlink).
 - **ONNX model execution never ran in CI or the sandbox**; on-device recognition is verified only by the owner's phone test (owner reported it recognised an object). No numeric accuracy measurement.
