@@ -60,6 +60,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ## Modern theme (branch work 2026-11-14, fifth step)
 - `tests/Feature/PanelAppearanceTest.php` added (off by default, stylesheet link on/off, `?classic=1`, no external URL in the CSS, page saves the switch). **CI result: pending.** The CSS itself has **never been seen rendered** by the AI.
 
+## Sidebar options (branch work 2026-11-14, sixth step)
+- 3 tests added to `PanelAppearanceTest` (defaults on / off, accordion script follows the switch and `?classic=1`, page saves the toggles). **CI result: pending.** The sidebar behaviour itself has **never been seen in a browser** by the AI.
+
 ## Not run / gaps
 - **No local test execution** (PHP version). No browser/e2e tests. No tests of the real host (cron, deploy script, `.htaccess`, storage symlink).
 - **ONNX model execution never ran in CI or the sandbox**; on-device recognition is verified only by the owner's phone test (owner reported it recognised an object). No numeric accuracy measurement.

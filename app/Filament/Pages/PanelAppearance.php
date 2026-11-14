@@ -45,7 +45,7 @@ class PanelAppearance extends Page implements HasForms
 
     public function mount(): void
     {
-        $this->form->fill(['use_modern_theme' => PanelAppearanceSetting::current()->use_modern_theme]);
+        $this->form->fill(PanelAppearanceSetting::current()->only(['use_modern_theme', 'sidebar_collapsible', 'sidebar_accordion']));
     }
 
     public function form(Schema $schema): Schema
@@ -56,6 +56,12 @@ class PanelAppearance extends Page implements HasForms
                 Toggle::make('use_modern_theme')
                     ->label('ظاهر جدید (مدرن) فعال باشد')
                     ->helperText('خاموش یعنی ظاهر قبلی پنل. این کلید برای همهٔ کاربران است و هر زمان خاموشش کنید همان لحظه ظاهر قبلی برمی‌گردد، بدون دیپلوی.'),
+                Toggle::make('sidebar_collapsible')
+                    ->label('منوی کناری قابل جمع‌شدن باشد')
+                    ->helperText('روی رایانه، منو با یک دکمه به ستونی از آیکن‌ها جمع می‌شود و صفحه جای بیشتری می‌گیرد.'),
+                Toggle::make('sidebar_accordion')
+                    ->label('فقط ماژول فعال باز باشد')
+                    ->helperText('زیرمنوی ماژولی که در آن هستید باز می‌ماند و بقیه بسته‌اند؛ با باز کردن یک ماژول، قبلی خودکار بسته می‌شود.'),
             ]);
     }
 
