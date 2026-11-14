@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Resources\AiProviders\AiProviderResource;
 use App\Filament\Support\LocalViteFontProvider;
+use App\Models\PanelAppearanceSetting;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -29,6 +30,9 @@ class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
+        // «ظاهر پنل»: only the active module's group stays open (see PanelAppearance).
+        $collapseGroups = fn (): bool => PanelAppearanceSetting::flag('sidebar_accordion');
+
         return $panel
             ->default()
             ->id('admin')
@@ -44,6 +48,7 @@ class AdminPanelProvider extends PanelProvider
             // Self-hosted, not Filament's default Bunny Fonts CDN - see
             // LocalViteFontProvider's own doc comment for why.
             ->font('Vazirmatn', provider: LocalViteFontProvider::class)
+            ->sidebarCollapsibleOnDesktop(fn (): bool => PanelAppearanceSetting::flag('sidebar_collapsible'))
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->colors([
                 'primary' => Color::Amber,
@@ -77,19 +82,19 @@ class AdminPanelProvider extends PanelProvider
                 // The AI assistant is the flagship module - all-of-system
                 // reporting/insight - so it leads the sidebar regardless of
                 // the order its resources/pages happen to be discovered in.
-                NavigationGroup::make('دستیار هوشمند مدیریتی'),
-                NavigationGroup::make('حقوقی و قرارداد'),
-                NavigationGroup::make('زیرساخت سازمانی'),
-                NavigationGroup::make('فرم‌ساز و گردش‌کار'),
-                NavigationGroup::make('وظایف و پروژه‌ها'),
-                NavigationGroup::make('اقامتی و هتلداری'),
-                NavigationGroup::make('CRM و مشتریان'),
-                NavigationGroup::make('مدیریت اسناد'),
-                NavigationGroup::make('ارتباطات داخلی'),
-                NavigationGroup::make('حضور و غیاب'),
-                NavigationGroup::make('وب‌اپ مشتریان'),
-                NavigationGroup::make('پروژه‌های دیجیتال'),
-                NavigationGroup::make('مرکز سئو'),
+                NavigationGroup::make('دستیار هوشمند مدیریتی')->collapsed($collapseGroups),
+                NavigationGroup::make('حقوقی و قرارداد')->collapsed($collapseGroups),
+                NavigationGroup::make('زیرساخت سازمانی')->collapsed($collapseGroups),
+                NavigationGroup::make('فرم‌ساز و گردش‌کار')->collapsed($collapseGroups),
+                NavigationGroup::make('وظایف و پروژه‌ها')->collapsed($collapseGroups),
+                NavigationGroup::make('اقامتی و هتلداری')->collapsed($collapseGroups),
+                NavigationGroup::make('CRM و مشتریان')->collapsed($collapseGroups),
+                NavigationGroup::make('مدیریت اسناد')->collapsed($collapseGroups),
+                NavigationGroup::make('ارتباطات داخلی')->collapsed($collapseGroups),
+                NavigationGroup::make('حضور و غیاب')->collapsed($collapseGroups),
+                NavigationGroup::make('وب‌اپ مشتریان')->collapsed($collapseGroups),
+                NavigationGroup::make('پروژه‌های دیجیتال')->collapsed($collapseGroups),
+                NavigationGroup::make('مرکز سئو')->collapsed($collapseGroups),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
@@ -203,6 +208,11 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn () => view('filament.partials.modern-theme'),
+            )
+            // Only the active module's sidebar group stays open (see PanelAppearance).
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
+                fn () => view('filament.partials.sidebar-accordion'),
             )
             // The floating AI assistant mascot - see AiAssistantWidget for
             // why this has to be mounted panel-wide via a render hook

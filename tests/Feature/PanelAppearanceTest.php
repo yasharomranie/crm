@@ -56,4 +56,42 @@ class PanelAppearanceTest extends TestCase
 
         $this->assertFalse(PanelAppearanceSetting::current()->use_modern_theme);
     }
+
+    public function test_the_sidebar_options_are_on_by_default_and_can_be_switched_off(): void
+    {
+        $this->assertTrue(PanelAppearanceSetting::flag('sidebar_collapsible'));
+        $this->assertTrue(PanelAppearanceSetting::flag('sidebar_accordion'));
+
+        PanelAppearanceSetting::current()->update(['sidebar_collapsible' => false, 'sidebar_accordion' => false]);
+
+        $this->assertFalse(PanelAppearanceSetting::flag('sidebar_collapsible'));
+        $this->assertFalse(PanelAppearanceSetting::flag('sidebar_accordion'));
+    }
+
+    public function test_the_accordion_script_follows_the_switch_and_the_classic_escape(): void
+    {
+        $this->assertStringContainsString('alpine:initialized', view('filament.partials.sidebar-accordion')->render());
+
+        PanelAppearanceSetting::current()->update(['sidebar_accordion' => false]);
+        $this->assertStringNotContainsString('alpine:initialized', view('filament.partials.sidebar-accordion')->render());
+
+        PanelAppearanceSetting::current()->update(['sidebar_accordion' => true]);
+        $this->app['request']->query->set('classic', '1');
+        $this->assertStringNotContainsString('alpine:initialized', view('filament.partials.sidebar-accordion')->render());
+    }
+
+    public function test_the_page_saves_the_sidebar_switches(): void
+    {
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)
+            ->test(PanelAppearance::class)
+            ->fillForm(['sidebar_collapsible' => false, 'sidebar_accordion' => false])
+            ->call('save');
+
+        $setting = PanelAppearanceSetting::current();
+        $this->assertFalse($setting->sidebar_collapsible);
+        $this->assertFalse($setting->sidebar_accordion);
+    }
 }
+

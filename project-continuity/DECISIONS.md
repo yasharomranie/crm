@@ -66,3 +66,8 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 - **Rollback levels:** (1) switch off on the page / `?classic=1`; (2) revert the PR; (3) restore release `v1.0.0`.
 - **Caveat:** written without seeing the panel rendered (sandbox cannot boot the app); selectors are Filament v5 `fi-*` classes from memory of the docs — expect small tweaks after the owner's first look. Edit only `public/css/panel-modern.css` (cache-busted by file time).
 
+## 2026-11-14 — Sidebar: collapsible + only the active group open
+- **Decision:** two more switches on «ظاهر پنل» (columns `sidebar_collapsible`, `sidebar_accordion`, **default on**, independent of the modern theme): (1) Filament's `sidebarCollapsibleOnDesktop()` (icon rail on desktop); (2) navigation groups `->collapsed()` plus a small script (`filament.partials.sidebar-accordion`, BODY_END, on `alpine:initialized`) that sets Filament's Alpine `sidebar` store so only the group holding the active item is open, and closes the others whenever a group is opened. The script overrides the persisted (localStorage) group state on each page load on purpose.
+- Read through `PanelAppearanceSetting::flag()` (one query per request, falls back to «on» if the column is missing during a deploy). `?classic=1` also skips the script.
+- **Caveat:** the script relies on Filament's `fi-sidebar-group` / `fi-sidebar-item.fi-active` classes and the `sidebar` Alpine store; written without seeing the panel rendered. If it does nothing, Filament's own `collapsed()` still applies.
+
