@@ -76,3 +76,8 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 - Filament forbids group icons together with item icons, so a distinct icon per module needs a larger change (give every group its own icon and drop item icons, or inject SVGs) — not done.
 - **Caveat:** written blind (no browser); relies on `fi-sidebar-group`, `fi-sidebar-group-items`, `fi-sidebar-item` classes and the store's `isOpen`.
 
+## 2026-11-14 — Own icon per module in the collapsed sidebar (replaces «first page's icon»)
+- **Decision (owner asked: one icon per module, module name on hover):** `App\Filament\Support\NavigationGroupIcons::ICONS` maps every sidebar group to a Heroicon (outline); `filament.partials.sidebar-rail` injects one icon button per group (script builds `.pm-rail-group`, linking to the group's first page, `title` = module name) and, in rail mode (`html.pm-rail`), hides the groups' items. Pages keep their own icons in the normal (open) sidebar, so Filament's «group icon vs item icons» restriction is not hit.
+- **New module group = new icon:** `PanelAppearanceTest` fails if a group in `config/access-control.php` has no entry in `NavigationGroupIcons::ICONS` (or an icon name does not render).
+- Supersedes the 2026-11-14 «Collapsed sidebar shows one icon per module» entry (which showed the first page's icon).
+

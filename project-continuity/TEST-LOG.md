@@ -66,6 +66,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ## Collapsed sidebar rail (branch work 2026-11-14, seventh step)
 - 1 test added to `PanelAppearanceTest` (rail style follows the switch and `?classic=1`). **CI result: pending.** Never seen in a browser; owner reported on 2026-11-14 that in collapsed mode items were not shown in order and asked for module icons only.
 
+## Own rail icon per module (branch work 2026-11-14, eighth step)
+- 1 test added to `PanelAppearanceTest` (every group has a rail icon and each icon renders to an `<svg>`). **CI result: pending.** Never seen in a browser.
+
 ## Not run / gaps
 - **No local test execution** (PHP version). No browser/e2e tests. No tests of the real host (cron, deploy script, `.htaccess`, storage symlink).
 - **ONNX model execution never ran in CI or the sandbox**; on-device recognition is verified only by the owner's phone test (owner reported it recognised an object). No numeric accuracy measurement.
