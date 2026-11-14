@@ -2,10 +2,13 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Widgets\BookingStatusChart;
 use App\Filament\Widgets\DealSourceChart;
 use App\Filament\Widgets\DealWinLossTrendChart;
 use App\Filament\Widgets\DigitalProjectQuickLogWidget;
 use App\Filament\Widgets\DigitalProjectsStatsWidget;
+use App\Filament\Widgets\GanjnamehStatsOverview;
+use App\Filament\Widgets\RevenueTrendChart;
 use App\Filament\Widgets\SalesFunnelChart;
 use App\Filament\Widgets\SalesPipelineStatsOverview;
 use App\Filament\Widgets\SeoKeywordProfileStatsWidget;
@@ -13,6 +16,7 @@ use App\Filament\Widgets\SeoOverviewStatsWidget;
 use App\Filament\Widgets\SeoUpcomingContentWidget;
 use App\Filament\Widgets\StaleDealsWidget;
 use App\Filament\Widgets\TopSalesRepsWidget;
+use App\Models\PanelAppearanceSetting;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -59,6 +63,13 @@ class Dashboard extends BaseDashboard
         DigitalProjectQuickLogWidget::class,
     ];
 
+    /** Replaced by the animated management dashboard (ExecutiveDashboardWidget) while it is switched on. */
+    private const REPLACED_BY_EXECUTIVE_DASHBOARD = [
+        GanjnamehStatsOverview::class,
+        RevenueTrendChart::class,
+        BookingStatusChart::class,
+    ];
+
     public function getWidgets(): array
     {
         return array_values(array_diff(
@@ -66,6 +77,7 @@ class Dashboard extends BaseDashboard
             self::SALES_PIPELINE_ONLY_WIDGETS,
             self::SEO_PAGE_ONLY_WIDGETS,
             self::DIGITAL_PROJECT_ONLY_WIDGETS,
+            PanelAppearanceSetting::flag('modern_dashboard') ? self::REPLACED_BY_EXECUTIVE_DASHBOARD : [],
         ));
     }
 

@@ -15,7 +15,7 @@ class PanelAppearanceSetting extends Model
 {
     private const REQUEST_KEY = 'panel-appearance-setting';
 
-    protected $fillable = ['use_modern_theme', 'sidebar_collapsible', 'sidebar_accordion'];
+    protected $fillable = ['use_modern_theme', 'sidebar_collapsible', 'sidebar_accordion', 'modern_dashboard'];
 
     protected function casts(): array
     {
@@ -23,6 +23,7 @@ class PanelAppearanceSetting extends Model
             'use_modern_theme' => 'boolean',
             'sidebar_collapsible' => 'boolean',
             'sidebar_accordion' => 'boolean',
+            'modern_dashboard' => 'boolean',
         ];
     }
 
@@ -53,7 +54,7 @@ class PanelAppearanceSetting extends Model
 
     public static function current(): self
     {
-        $setting = static::query()->firstOrCreate(['id' => 1], ['use_modern_theme' => false, 'sidebar_collapsible' => true, 'sidebar_accordion' => true]);
+        $setting = static::query()->firstOrCreate(['id' => 1], ['use_modern_theme' => false, 'sidebar_collapsible' => true, 'sidebar_accordion' => true, 'modern_dashboard' => true]);
 
         return $setting->wasRecentlyCreated ? $setting->refresh() : $setting;
     }
