@@ -97,6 +97,7 @@ class PanelAppearanceTest extends TestCase
     public function test_the_collapsed_sidebar_style_follows_the_collapsible_switch_and_the_classic_escape(): void
     {
         $this->assertStringContainsString('pm-rail', view('filament.partials.sidebar-rail')->render());
+        $this->assertStringContainsString('pm-rail-flyout', view('filament.partials.sidebar-rail')->render());
 
         PanelAppearanceSetting::current()->update(['sidebar_collapsible' => false]);
         $this->assertStringNotContainsString('pm-rail', view('filament.partials.sidebar-rail')->render());
