@@ -4,7 +4,10 @@ namespace App\Filament\Support;
 
 use App\Enums\FormFieldType;
 use App\Enums\TableColumnType;
+use App\Models\Contractor;
 use App\Models\FormField;
+use App\Support\IranianIdentity;
+use Closure;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Field;
@@ -60,6 +63,7 @@ class DynamicFormFieldBuilder
             // column per entry in table_columns, rather than the
             // stacked card layout a plain Repeater defaults to.
             FormFieldType::Table => static::buildTableRepeater($field),
+            FormFieldType::Contractor => static::buildContractorSelect($field),
         };
 
         return $component
@@ -67,6 +71,37 @@ class DynamicFormFieldBuilder
             ->required((bool) $field->is_required)
             ->rules($field->validation_rules ?? [])
             ->columnSpanFull();
+    }
+
+    /**
+     * "انتخاب پیمانکار": a searchable pick from the contractor registry,
+     * limited to the active contractors of the form's own company (taken
+     * from the template's department) plus the shared ones. The state is the
+     * contractor's id; valueColumns() turns it into id + a snapshot of its
+     * details when the form is saved.
+     */
+    private static function buildContractorSelect(FormField $field): Select
+    {
+        $companyId = $field->formTemplate?->department?->company_id;
+        $available = fn () => Contractor::query()->active()->availableTo($companyId ? (int) $companyId : null);
+
+        return Select::make($field->field_key)
+            ->searchable()
+            ->native(false)
+            ->options(fn (): array => $available()->orderBy('name')->limit(50)->pluck('name', 'id')->all())
+            ->getSearchResultsUsing(fn (string $search): array => $available()
+                ->where(fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('national_id', 'like', '%'.(IranianIdentity::digits($search) ?? $search).'%'))
+                ->orderBy('name')
+                ->limit(50)
+                ->pluck('name', 'id')
+                ->all())
+            ->getOptionLabelUsing(fn ($value): ?string => Contractor::withTrashed()->find($value)?->name)
+            ->rules([fn (): Closure => function (string $attribute, mixed $value, Closure $fail) use ($available): void {
+                if (filled($value) && ! $available()->whereKey($value)->exists()) {
+                    $fail('این پیمانکار دیگر در فهرست پیمانکاران این شرکت در دسترس نیست.');
+                }
+            }])
+            ->placeholder('جستجوی نام یا شناسهٔ ملی پیمانکار...');
     }
 
     /**
@@ -103,6 +138,16 @@ class DynamicFormFieldBuilder
     }
 
     /**
+     * @return array<string, mixed>|null
+     */
+    private static function contractorValue(mixed $submitted): ?array
+    {
+        $contractor = filled($submitted) ? Contractor::withTrashed()->find((int) $submitted) : null;
+
+        return $contractor ? ['id' => $contractor->id] + $contractor->snapshot() : null;
+    }
+
+    /**
      * Splits one submitted value into the correctly typed column(s) for a
      * FormSubmissionValue row - the mirror image of make() above.
      *
@@ -123,6 +168,8 @@ class DynamicFormFieldBuilder
             // document, print/word exports, the detail view) expects to
             // foreach() over.
             FormFieldType::Table => ['value_json' => array_values($submitted ?? [])],
+            // The contractor's id plus a copy of its details as they are right now: a later edit of the contractor must never rewrite a form that was already submitted.
+            FormFieldType::Contractor => ['value_json' => static::contractorValue($submitted)],
             default => ['value_text' => $submitted],
         };
     }
