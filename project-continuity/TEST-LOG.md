@@ -94,6 +94,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ## Form-submission visibility fix (branch work 2026-11-18)
 - Added `tests/Feature/FormSubmissionVisibilityTest.php`; changed `PeriodicFormReportTest`, `AiAssistantFormWorkflowToolsTest` (`view_all`). **Not run locally** (no `vendor/` in the sandbox, so neither `php artisan test` nor `pint` could run) — CI result to be recorded once the PR checks finish.
 
+## Form drafts + autosave (branch work 2026-11-18)
+- Added `tests/Feature/FormSubmissionDraftTest.php` (save without validation, update-not-duplicate, autosave empty/unchanged/changed, resume + submit converts the same record, other user's draft not reopenable, privacy from admins, tabs, delete, round trip of number/date/checkbox/GPS/table). **Not run locally** (no `vendor/`; `composer install` timed out at the proxy) — CI result to be recorded once the PR checks finish.
+
 ## Procedure for recording future results
 1. After pushing, read the `PHP 8.4` / `PHP 8.5` check runs for the exact head SHA.
 2. Add a row under "CI evidence": PR, short SHA, result per PHP version, failing test names + one-line cause + fix.

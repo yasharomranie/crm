@@ -373,8 +373,37 @@ class FormSubmission extends Model
         return $user->hasRole('admin') || $user->can('form-submissions.view_all');
     }
 
+    /**
+     * A saved-but-not-yet-submitted draft ("ذخیره پیش‌نویس"): Draft status
+     * with no submitted_at - see App\Domain\Forms\FormSubmissionDraft.
+     */
+    public function isUnsubmittedDraft(): bool
+    {
+        return $this->status === FormSubmissionStatus::Draft && $this->submitted_at === null;
+    }
+
+    public function scopeUnsubmittedDrafts(Builder $query): Builder
+    {
+        return $query->where('status', FormSubmissionStatus::Draft->value)->whereNull('submitted_at');
+    }
+
+    /**
+     * Everything except unsubmitted drafts - what the "همه" and "ارسالی‌های
+     * من" tabs list.
+     */
+    public function scopeSubmitted(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->where('status', '!=', FormSubmissionStatus::Draft->value)->orWhereNotNull('submitted_at'));
+    }
+
     public function isVisibleTo(User $user): bool
     {
+        // A draft is private to whoever is writing it - not even
+        // admins/"view_all" holders see it until it is actually submitted.
+        if ($this->isUnsubmittedDraft()) {
+            return (int) $this->submitted_by === (int) $user->id;
+        }
+
         if (static::canSeeAll($user)) {
             return true;
         }
@@ -395,6 +424,11 @@ class FormSubmission extends Model
      */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
+        // Other people's unsubmitted drafts are never visible, to anyone.
+        $query->where(fn (Builder $q) => $q->where('status', '!=', FormSubmissionStatus::Draft->value)
+            ->orWhereNotNull('submitted_at')
+            ->orWhere('submitted_by', $user->id));
+
         if (static::canSeeAll($user)) {
             return $query;
         }
