@@ -122,12 +122,19 @@ class GanjnamehStatsOverview extends StatsOverviewWidget
 
     private function pendingApprovalsStat(): Stat
     {
-        $pending = FormSubmission::where('status', FormSubmissionStatus::PendingApproval)->count();
+        $user = auth()->user();
+
+        $pending = FormSubmission::query()
+            ->visibleTo($user)
+            ->where('status', FormSubmissionStatus::PendingApproval)
+            ->count();
 
         // Same SLA-breach stand-in as the AI assistant's own tool: updated_at
         // is bumped exactly when a workflow instance advances to a new step.
         $breached = WorkflowInstance::query()
             ->where('status', WorkflowInstanceStatus::InProgress)
+            ->where('subject_type', FormSubmission::class)
+            ->whereIn('subject_id', FormSubmission::query()->visibleTo($user)->select('id'))
             ->with('currentStep')
             ->get()
             ->filter(fn (WorkflowInstance $instance) => $instance->currentStep?->sla_hours

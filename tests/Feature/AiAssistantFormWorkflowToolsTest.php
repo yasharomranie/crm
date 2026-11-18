@@ -52,6 +52,7 @@ class AiAssistantFormWorkflowToolsTest extends TestCase
             'ai-assistant.access', 'ai-assistant.report', 'ai-assistant.act',
             'form-templates.create', 'form-templates.update',
             'workflow-definitions.create', 'workflow-definitions.update',
+            'form-submissions.view_all',
         ])->orWhere('name', 'like', '%.view_any')->orWhere('name', 'tasks.create')->get());
 
         $user = User::factory()->create(['name' => 'مدیر آزمایشی']);

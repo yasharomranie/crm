@@ -97,8 +97,8 @@ class SyncAccessControlPermissions extends Command
     {
         $names = [];
 
-        foreach (array_keys(config('access-control.resources', [])) as $module) {
-            foreach (array_keys(self::RESOURCE_ACTIONS) as $action) {
+        foreach (config('access-control.resources', []) as $module => $definition) {
+            foreach (array_keys(self::RESOURCE_ACTIONS + ($definition['extra_actions'] ?? [])) as $action) {
                 $names[] = "{$module}.{$action}";
             }
         }
@@ -137,7 +137,7 @@ class SyncAccessControlPermissions extends Command
         foreach (config('access-control.resources', []) as $module => $definition) {
             $grouped[$definition['group']][$module] = [
                 'label' => $definition['label'],
-                'permissions' => collect(self::RESOURCE_ACTIONS)
+                'permissions' => collect(self::RESOURCE_ACTIONS + ($definition['extra_actions'] ?? []))
                     ->mapWithKeys(fn (string $label, string $action) => ["{$module}.{$action}" => $label])
                     ->all(),
             ];
