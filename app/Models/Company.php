@@ -35,6 +35,11 @@ class Company extends Model
         return $this->hasMany(Contract::class);
     }
 
+    public function contractors(): HasMany
+    {
+        return $this->hasMany(Contractor::class);
+    }
+
     public function departments(): HasMany
     {
         return $this->hasMany(Department::class);

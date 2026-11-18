@@ -97,6 +97,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ## Form drafts + autosave (branch work 2026-11-18)
 - Added `tests/Feature/FormSubmissionDraftTest.php` (save without validation, update-not-duplicate, autosave empty/unchanged/changed, resume + submit converts the same record, other user's draft not reopenable, privacy from admins, tabs, delete, round trip of number/date/checkbox/GPS/table). **Not run locally** (no `vendor/`; `composer install` timed out at the proxy) — CI result to be recorded once the PR checks finish.
 
+## Contractors registry (branch work 2026-11-18, phase 1)
+- Added `tests/Feature/ContractorTest.php`. The pure-PHP helpers were run directly in the sandbox: `IranianIdentity` — national code `0499370899` valid / `…98` invalid, IBAN `IR062960000000100324200001` valid / `…02` invalid, name-key and digit folding as expected (this caught two swapped sample values in the first draft of the test). The Livewire/Filament tests were **not run locally** (no `vendor/`) — CI result to be recorded once the PR checks finish.
+
 ## Procedure for recording future results
 1. After pushing, read the `PHP 8.4` / `PHP 8.5` check runs for the exact head SHA.
 2. Add a row under "CI evidence": PR, short SHA, result per PHP version, failing test names + one-line cause + fix.
