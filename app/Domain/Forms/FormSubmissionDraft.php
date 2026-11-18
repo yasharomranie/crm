@@ -194,6 +194,7 @@ class FormSubmissionDraft
             FormFieldType::File => $row->file_path,
             FormFieldType::Table => is_array($row->value_json) ? $row->value_json : [],
             FormFieldType::Contractor => is_array($row->value_json) ? ($row->value_json['id'] ?? null) : null,
+            FormFieldType::TaskTable => is_array($row->value_json) ? $row->value_json : [],
             default => $row->value_text,
         };
     }

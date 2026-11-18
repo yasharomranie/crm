@@ -230,6 +230,8 @@
                             <a href="https://www.google.com/maps?q={{ $value->value['lat'] }},{{ $value->value['lng'] }}">مشاهده روی نقشه</a>
                         @elseif ($field->field_type->value === 'contractor' && is_array($value->value))
                             @include('form-submissions.partials.contractor', ['snapshot' => $value->value])
+                        @elseif ($field->field_type->value === 'task_table' && is_array($value->value))
+                            @include('form-submissions.partials.task-table', ['rows' => $value->value])
                         @elseif ($field->field_type->value === 'file')
                             @if ($imageDataUri = $value->fileAsDataUri())
                                 <img src="{{ $imageDataUri }}" alt="پیوست فایل" style="max-width:320px;display:block;margin-bottom:4px;"><br>
