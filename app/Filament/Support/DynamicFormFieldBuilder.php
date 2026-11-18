@@ -137,7 +137,7 @@ class DynamicFormFieldBuilder
                         }
                     }]),
                 DatePicker::make('due_date')->label('مهلت')->jalali()->displayFormat('Y/m/d'),
-                Select::make('priority')->label('اولویت')->options(TaskPriority::class)->default(TaskPriority::Neither)->native(false),
+                Select::make('priority')->label('اولویت')->options(TaskPriority::class)->default(TaskPriority::Neither->value)->native(false),
                 TextInput::make('note')->label('توضیح')->maxLength(1000)->columnSpanFull(),
             ])
             ->columns(3)

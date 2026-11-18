@@ -42,12 +42,23 @@ class TaskTableRows
                 'title' => $title,
                 'assigned_to' => filled($row['assigned_to'] ?? null) ? (int) $row['assigned_to'] : null,
                 'due_date' => filled($row['due_date'] ?? null) ? substr((string) $row['due_date'], 0, 10) : null,
-                'priority' => TaskPriority::tryFrom((string) ($row['priority'] ?? ''))?->value ?? TaskPriority::Neither->value,
+                'priority' => static::priorityValue($row['priority'] ?? null),
                 'note' => filled($row['note'] ?? null) ? trim((string) $row['note']) : null,
             ];
         }
 
         return $clean;
+    }
+
+    /**
+     * A priority as its string value - the form's Select hands over the enum
+     * itself, a draft or API hands over the string.
+     */
+    private static function priorityValue(mixed $priority): string
+    {
+        $value = $priority instanceof \BackedEnum ? $priority->value : (string) $priority;
+
+        return TaskPriority::tryFrom($value)?->value ?? TaskPriority::Neither->value;
     }
 
     /**
