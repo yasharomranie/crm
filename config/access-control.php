@@ -65,6 +65,7 @@ use App\Models\ChargeItem;
 use App\Models\Company;
 use App\Models\Contract;
 use App\Models\ContractCategory;
+use App\Models\Contractor;
 use App\Models\Deal;
 use App\Models\DealAutomationRule;
 use App\Models\Department;
@@ -192,6 +193,7 @@ return [
         'ai-scheduled-reports' => ['model' => AiScheduledReport::class, 'label' => 'گزارش‌های زمان‌بندی‌شدهٔ دستیار', 'group' => 'دستیار هوشمند مدیریتی'],
 
         'contracts' => ['model' => Contract::class, 'label' => 'آرشیو قراردادها', 'group' => 'حقوقی و قرارداد'],
+        'contractors' => ['model' => Contractor::class, 'label' => 'پیمانکاران', 'group' => 'حقوقی و قرارداد'],
         'contract-categories' => ['model' => ContractCategory::class, 'label' => 'دسته‌های قرارداد', 'group' => 'حقوقی و قرارداد'],
 
         'events' => ['model' => Event::class, 'label' => 'رویدادها', 'group' => 'ارتباطات داخلی'],

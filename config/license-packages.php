@@ -55,6 +55,7 @@ return [
         'deals' => PackageTier::Bronze->value,
         'guest-tickets' => PackageTier::Bronze->value,
         'contracts' => PackageTier::Bronze->value,
+        'contractors' => PackageTier::Silver->value,
         'contract-categories' => PackageTier::Bronze->value,
         'events' => PackageTier::Bronze->value,
         'test-data-tools' => PackageTier::Bronze->value,
