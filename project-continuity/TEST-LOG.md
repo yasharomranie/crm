@@ -91,6 +91,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 - Visual checks of pages were never done by the AI.
 - Coverage gaps worth closing: guide scanner logic (rank/margin) as a JS unit test; deploy flow; dashboard widget permissions.
 
+## Form-submission visibility fix (branch work 2026-11-18)
+- Added `tests/Feature/FormSubmissionVisibilityTest.php`; changed `PeriodicFormReportTest`, `AiAssistantFormWorkflowToolsTest` (`view_all`). **Not run locally** (no `vendor/` in the sandbox, so neither `php artisan test` nor `pint` could run) — CI result to be recorded once the PR checks finish.
+
 ## Procedure for recording future results
 1. After pushing, read the `PHP 8.4` / `PHP 8.5` check runs for the exact head SHA.
 2. Add a row under "CI evidence": PR, short SHA, result per PHP version, failing test names + one-line cause + fix.

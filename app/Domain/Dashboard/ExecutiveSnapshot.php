@@ -60,7 +60,7 @@ class ExecutiveSnapshot
         }
 
         if ($user->can('form-submissions.view_any')) {
-            $kpis[] = $this->approvalsKpi();
+            $kpis[] = $this->approvalsKpi($user);
         }
 
         if ($user->can('tasks.view_any')) {
@@ -239,9 +239,12 @@ class ExecutiveSnapshot
     /**
      * @return array<string, mixed>
      */
-    private function approvalsKpi(): array
+    private function approvalsKpi(User $user): array
     {
-        $pending = FormSubmission::where('status', FormSubmissionStatus::PendingApproval)->count();
+        $pending = FormSubmission::query()
+            ->visibleTo($user)
+            ->where('status', FormSubmissionStatus::PendingApproval)
+            ->count();
 
         return [
             'key' => 'approvals',

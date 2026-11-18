@@ -57,7 +57,7 @@ class PeriodicFormReport extends Page
 
     /**
      * Only someone who can already see other people's submissions
-     * (admin, or the "form-submissions.view_any" permission) may point
+     * (admin, or the "form-submissions.view_all" permission) may point
      * this report at anyone but themselves - enforced again in
      * resolvedUserId(), not just hidden in the UI, since $userId is a
      * public Livewire property a client request could otherwise tamper
@@ -65,7 +65,7 @@ class PeriodicFormReport extends Page
      */
     public function canSelectOtherUsers(): bool
     {
-        return auth()->user()->hasRole('admin') || auth()->user()->can('form-submissions.view_any');
+        return FormSubmission::canSeeAll(auth()->user());
     }
 
     public function getUserOptions(): Collection

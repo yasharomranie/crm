@@ -4246,16 +4246,43 @@ trait HasAiAssistantEngine
             ->all();
     }
 
+    /**
+     * Every form-submission read the assistant makes goes through here, so
+     * it can never show someone more than the form inbox itself would
+     * (their own, ones they acted on or must act on - or everything for
+     * admins and holders of "form-submissions.view_all").
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<FormSubmission>
+     */
+    private function visibleFormSubmissions(): \Illuminate\Database\Eloquent\Builder
+    {
+        return FormSubmission::query()->visibleTo(Auth::user());
+    }
+
+    /**
+     * Narrows a WorkflowInstance query to instances whose subject is a
+     * form submission the current user may see.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<WorkflowInstance>  $query
+     * @return \Illuminate\Database\Eloquent\Builder<WorkflowInstance>
+     */
+    private function onlyVisibleSubmissionInstances(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query
+            ->where('subject_type', FormSubmission::class)
+            ->whereIn('subject_id', $this->visibleFormSubmissions()->select('id'));
+    }
+
     private function formSubmissionsSummary(): array
     {
-        $pendingByTemplate = FormSubmission::query()
+        $pendingByTemplate = $this->visibleFormSubmissions()
             ->where('status', FormSubmissionStatus::PendingApproval)
             ->with('formTemplate')
             ->get()
             ->groupBy(fn (FormSubmission $submission) => $submission->formTemplate->title)
             ->map(fn (Collection $group) => $group->count());
 
-        $thisMonthByStatus = FormSubmission::query()
+        $thisMonthByStatus = $this->visibleFormSubmissions()
             ->whereIn('status', [FormSubmissionStatus::Approved, FormSubmissionStatus::Rejected])
             ->whereMonth('submitted_at', now()->month)
             ->whereYear('submitted_at', now()->year)
@@ -4268,7 +4295,7 @@ trait HasAiAssistantEngine
         // there's no dedicated "entered current step at" column, but
         // updated_at is bumped by the very same act() call that advances
         // current_step_id, so it's an accurate stand-in.
-        $slaBreached = WorkflowInstance::query()
+        $slaBreached = $this->onlyVisibleSubmissionInstances(WorkflowInstance::query())
             ->where('status', WorkflowInstanceStatus::InProgress)
             ->with('currentStep')
             ->get()
@@ -4332,7 +4359,7 @@ trait HasAiAssistantEngine
         }
 
         $compliance = $users->map(function (User $user) use ($template, $startDate, $endDate, $expectedDates) {
-            $submittedDates = FormSubmission::query()
+            $submittedDates = $this->visibleFormSubmissions()
                 ->where('form_template_id', $template->id)
                 ->where('submitted_by', $user->id)
                 ->whereBetween('submitted_at', [$startDate, $endDate])
@@ -4858,8 +4885,7 @@ trait HasAiAssistantEngine
      */
     private function workflowActionDurations(?string $workflowName = null): Collection
     {
-        $instances = WorkflowInstance::query()
-            ->where('subject_type', FormSubmission::class)
+        $instances = $this->onlyVisibleSubmissionInstances(WorkflowInstance::query())
             ->when($workflowName, fn ($query) => $query->whereHas(
                 'workflowDefinition',
                 fn ($q) => $q->where('name', 'like', "%{$workflowName}%"),
@@ -5025,7 +5051,7 @@ trait HasAiAssistantEngine
         $comparison = [];
 
         foreach ($ranges as $label => [$start, $end]) {
-            $base = FormSubmission::query()->whereBetween('submitted_at', [$start, $end]);
+            $base = $this->visibleFormSubmissions()->whereBetween('submitted_at', [$start, $end]);
 
             if ($formName !== '') {
                 $base->whereHas('formTemplate', fn ($q) => $q->where('title', 'like', "%{$formName}%"));
@@ -5060,7 +5086,7 @@ trait HasAiAssistantEngine
             ];
         }
 
-        $query = FormSubmission::query()->where('form_template_id', $template->id)->with('submitter');
+        $query = $this->visibleFormSubmissions()->where('form_template_id', $template->id)->with('submitter');
 
         $status = FormSubmissionStatus::tryFrom((string) ($arguments['status'] ?? ''));
 
@@ -5211,7 +5237,7 @@ trait HasAiAssistantEngine
         $id = $arguments['submission_id'] ?? null;
 
         $submission = $id
-            ? FormSubmission::query()
+            ? $this->visibleFormSubmissions()
                 ->with(['formTemplate', 'submitter', 'values.formField' => fn ($q) => $q->withTrashed()])
                 ->find($id)
             : null;
@@ -5228,6 +5254,7 @@ trait HasAiAssistantEngine
                 $stats = FormSubmissionValue::query()
                     ->where('form_field_id', $value->form_field_id)
                     ->whereHas('formSubmission', fn ($q) => $q
+                        ->visibleTo(Auth::user())
                         ->where('form_template_id', $submission->form_template_id)
                         ->where('id', '!=', $submission->id)
                         ->whereIn('status', [FormSubmissionStatus::Approved, FormSubmissionStatus::Rejected]))
@@ -5258,9 +5285,8 @@ trait HasAiAssistantEngine
 
     private function atRiskSlaSubmissionsTool(): array
     {
-        $items = WorkflowInstance::query()
+        $items = $this->onlyVisibleSubmissionInstances(WorkflowInstance::query())
             ->where('status', WorkflowInstanceStatus::InProgress)
-            ->where('subject_type', FormSubmission::class)
             ->with(['currentStep', 'subject.formTemplate'])
             ->get()
             ->map(function (WorkflowInstance $instance) {
@@ -5316,9 +5342,8 @@ trait HasAiAssistantEngine
         $approverNameFilter = trim((string) ($arguments['approver_name'] ?? ''));
         $limit = max(1, min(50, (int) ($arguments['limit'] ?? 20)));
 
-        $items = WorkflowInstance::query()
+        $items = $this->onlyVisibleSubmissionInstances(WorkflowInstance::query())
             ->where('status', WorkflowInstanceStatus::InProgress)
-            ->where('subject_type', FormSubmission::class)
             ->with(['currentStep', 'subject.formTemplate', 'subject.submitter', 'subject.department'])
             ->get()
             ->map(function (WorkflowInstance $instance) {

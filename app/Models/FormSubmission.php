@@ -362,9 +362,20 @@ class FormSubmission extends Model
         return '<table style="width:100%;border-collapse:collapse;"><thead><tr>'.$headerCells.'</tr></thead><tbody>'.$bodyRows.'</tbody></table>';
     }
 
+    /**
+     * Whether this user may see every user's submissions: admins (which
+     * includes the developer) and roles given the dedicated
+     * "form-submissions.view_all" permission. "view_any" alone only opens
+     * the list page - it must never widen what the list contains.
+     */
+    public static function canSeeAll(User $user): bool
+    {
+        return $user->hasRole('admin') || $user->can('form-submissions.view_all');
+    }
+
     public function isVisibleTo(User $user): bool
     {
-        if ($user->hasRole('admin') || $user->can('form-submissions.view_any')) {
+        if (static::canSeeAll($user)) {
             return true;
         }
 
@@ -379,12 +390,12 @@ class FormSubmission extends Model
     /**
      * Scopes a listing to: my own submissions, submissions I've acted (or
      * can currently act) on, or everything if I hold the elevated
-     * "view_any" permission - the same three cases isVisibleTo() checks,
+     * "view_all" permission - the same three cases isVisibleTo() checks,
      * expressed in SQL instead of loading every row.
      */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
-        if ($user->hasRole('admin') || $user->can('form-submissions.view_any')) {
+        if (static::canSeeAll($user)) {
             return $query;
         }
 
