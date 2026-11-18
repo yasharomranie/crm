@@ -19,7 +19,7 @@ class Task extends Model
     use HasFactory, HasTags;
 
     protected $fillable = [
-        'title', 'description', 'task_type', 'source_id', 'source_type',
+        'title', 'description', 'task_type', 'source_id', 'source_type', 'source_key',
         'parent_task_id', 'assigned_to', 'assigned_by', 'department_id',
         'priority', 'status', 'due_at', 'completed_at', 'reminder_sent_at',
     ];

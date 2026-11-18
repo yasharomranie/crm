@@ -108,6 +108,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 
 - **Caught by CI (PR phase 3, 6 `SystemGuideTest` failures, PHP 8.5 run):** the training-centre paragraph about `{{contractor.name}}` tags was written inside a Blade view, where `{{ … }}` is an echo — «syntax error, unexpected identifier». Fixed by wrapping that paragraph in `@verbatim … @endverbatim`. Rule for next time: any literal `{{` in `system-guide.blade.php` needs `@verbatim`.
 
+## Task-table field (branch work 2026-11-18, phases 1-2)
+- Added `tests/Feature/TaskTableFieldTest.php` (type exists, `tasks.source_key` + unique index, old tasks unaffected, clean rows with stable row ids, validation of title/active assignee, empty table, draft round trip incl. half-filled row, print + merged document). **Not run locally** (no `vendor/`) — CI result to be recorded once the PR checks finish.
+
 ## Procedure for recording future results
 1. After pushing, read the `PHP 8.4` / `PHP 8.5` check runs for the exact head SHA.
 2. Add a row under "CI evidence": PR, short SHA, result per PHP version, failing test names + one-line cause + fix.

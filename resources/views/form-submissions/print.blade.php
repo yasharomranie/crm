@@ -381,6 +381,8 @@
                                 @endif
                             @elseif ($field->field_type->value === 'contractor' && is_array($value->value))
                                 @include('form-submissions.partials.contractor', ['snapshot' => $value->value])
+                            @elseif ($field->field_type->value === 'task_table' && is_array($value->value))
+                                @include('form-submissions.partials.task-table', ['rows' => $value->value])
                             @elseif ($field->field_type->value === 'file')
                                 پیوست ثبت شده
                             @elseif ($field->field_type->value === 'table' && is_array($value->value))

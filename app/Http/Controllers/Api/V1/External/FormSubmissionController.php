@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
  */
 class FormSubmissionController extends Controller
 {
-    private const UNSUPPORTED_TYPES = [FormFieldType::File, FormFieldType::Signature, FormFieldType::Gps, FormFieldType::Table, FormFieldType::Contractor];
+    private const UNSUPPORTED_TYPES = [FormFieldType::File, FormFieldType::Signature, FormFieldType::Gps, FormFieldType::Table, FormFieldType::Contractor, FormFieldType::TaskTable];
 
     public function store(Request $request, int $formTemplateId): JsonResponse
     {

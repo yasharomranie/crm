@@ -18,6 +18,7 @@ enum FormFieldType: string implements HasLabel
     case Gps = 'gps';
     case Table = 'table';
     case Contractor = 'contractor';
+    case TaskTable = 'task_table';
 
     public function getLabel(): string
     {
@@ -34,6 +35,7 @@ enum FormFieldType: string implements HasLabel
             self::Gps => 'موقعیت مکانی (GPS)',
             self::Table => 'جدول (ردیف‌های تکرارشونده)',
             self::Contractor => 'انتخاب پیمانکار (از فهرست پیمانکاران)',
+            self::TaskTable => 'جدول وظیفه‌ساز (دستورکار)',
         };
     }
 
@@ -44,7 +46,7 @@ enum FormFieldType: string implements HasLabel
     public function storesAsJson(): bool
     {
         return match ($this) {
-            self::Checkbox, self::Gps, self::Table, self::Contractor => true,
+            self::Checkbox, self::Gps, self::Table, self::Contractor, self::TaskTable => true,
             default => false,
         };
     }

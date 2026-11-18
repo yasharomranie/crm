@@ -5226,10 +5226,31 @@ trait HasAiAssistantEngine
                     FormFieldType::Signature => $value->value ? '[امضا ثبت شده]' : null,
                     FormFieldType::File => $value->value ? '[فایل پیوست شده]' : null,
                     FormFieldType::Contractor => is_array($value->value) ? $value->value : null,
+                    FormFieldType::TaskTable => is_array($value->value) ? $this->taskTableAnswers($value->value) : null,
                     default => $value->value,
                 },
             ])
             ->all();
+    }
+
+    /**
+     * A «جدول وظیفه‌ساز» answer for the model: each action item with its
+     * assignee's name (a bare user id means nothing to it).
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return list<array{title: mixed, assignee: string|null, due_date: mixed, priority: mixed, note: mixed}>
+     */
+    private function taskTableAnswers(array $rows): array
+    {
+        $names = \App\Domain\Forms\TaskTableRows::assigneeNames($rows);
+
+        return array_map(fn (array $row) => [
+            'title' => $row['title'] ?? null,
+            'assignee' => $names[$row['assigned_to'] ?? 0] ?? null,
+            'due_date' => $row['due_date'] ?? null,
+            'priority' => $row['priority'] ?? null,
+            'note' => $row['note'] ?? null,
+        ], array_values($rows));
     }
 
     /**
