@@ -22,6 +22,33 @@ class Contractor extends Model
     /** @use HasFactory<ContractorFactory> */
     use HasFactory, SoftDeletes;
 
+    /**
+     * The details a form's document text ("متن سند") can pull from a picked
+     * contractor, as {{field_key.property}} - property => Persian label.
+     *
+     * @var array<string, string>
+     */
+    public const MERGE_PROPERTIES = [
+        'name' => 'نام',
+        'legal_type' => 'نوع (حقیقی/حقوقی)',
+        'national_id' => 'شناسهٔ ملی / کد ملی',
+        'economic_code' => 'کد اقتصادی',
+        'registration_number' => 'شمارهٔ ثبت',
+        'representative_name' => 'نمایندهٔ قانونی',
+        'representative_role' => 'سمت نماینده',
+        'phone' => 'تلفن',
+        'address' => 'نشانی',
+        'iban' => 'شبا',
+    ];
+
+    /**
+     * Properties that are numbers, shown in Persian digits like every other
+     * number in a merged document.
+     *
+     * @var list<string>
+     */
+    public const DIGIT_PROPERTIES = ['national_id', 'economic_code', 'registration_number', 'phone'];
+
     protected $fillable = [
         'company_id', 'legal_type', 'name', 'national_id', 'economic_code', 'registration_number',
         'phone', 'address', 'representative_name', 'representative_role', 'iban', 'notes',
