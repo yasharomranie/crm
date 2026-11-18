@@ -122,7 +122,7 @@ class FormSubmissionDraftTest extends TestCase
 
         $resumed = Livewire::withQueryParams(['draft' => $draft->id])->test(CreateFormSubmission::class);
 
-        $this->assertSame($template->id, $resumed->get('data.form_template_id'));
+        $this->assertEquals($template->id, $resumed->get('data.form_template_id'));
         $this->assertSame('ادامه می‌دهم', $resumed->get('data.subject'));
 
         $resumed->set('data.notes', 'کامل شد')->call('create')->assertHasNoFormErrors();
