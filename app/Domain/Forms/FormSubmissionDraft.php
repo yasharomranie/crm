@@ -193,6 +193,7 @@ class FormSubmissionDraft
             FormFieldType::Gps => is_array($row->value_json) ? json_encode($row->value_json) : null,
             FormFieldType::File => $row->file_path,
             FormFieldType::Table => is_array($row->value_json) ? $row->value_json : [],
+            FormFieldType::Contractor => is_array($row->value_json) ? ($row->value_json['id'] ?? null) : null,
             default => $row->value_text,
         };
     }

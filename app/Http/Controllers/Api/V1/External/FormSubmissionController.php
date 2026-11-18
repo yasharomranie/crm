@@ -19,14 +19,14 @@ use Illuminate\Support\Facades\DB;
  * the exact same submit() (workflow-start-or-auto-approve) as one filled
  * out inside the panel, so approval routing, the sales/legal workflow
  * engine, and archiving into مدیریت اسناد all behave identically either
- * way. File/Signature/GPS/Table fields aren't accepted here (they need
+ * way. File/Signature/GPS/Table/Contractor fields aren't accepted here (they need
  * richer client-side capture than a plain JSON body can carry) - a
  * template that requires one of those can't be filled through this
  * endpoint.
  */
 class FormSubmissionController extends Controller
 {
-    private const UNSUPPORTED_TYPES = [FormFieldType::File, FormFieldType::Signature, FormFieldType::Gps, FormFieldType::Table];
+    private const UNSUPPORTED_TYPES = [FormFieldType::File, FormFieldType::Signature, FormFieldType::Gps, FormFieldType::Table, FormFieldType::Contractor];
 
     public function store(Request $request, int $formTemplateId): JsonResponse
     {

@@ -310,6 +310,7 @@ class FormSubmission extends Model
             FormFieldType::Gps => $this->renderGpsPlaceholder($value),
             FormFieldType::File => $this->renderFilePlaceholder($submittedValue),
             FormFieldType::Table => is_array($value) ? $this->renderTablePlaceholder($field, $value) : '..........',
+            FormFieldType::Contractor => is_array($value) && filled($value['name'] ?? null) ? e($value['name']).(filled($value['national_id'] ?? null) ? ' (شناسهٔ ملی: '.e(Number::toPersian((string) $value['national_id'])).')' : '') : '..........',
             default => nl2br(e(Number::toPersian((string) $value))),
         };
     }

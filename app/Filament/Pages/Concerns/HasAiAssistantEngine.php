@@ -5110,6 +5110,8 @@ trait HasAiAssistantEngine
             $column = match ($field->field_type) {
                 FormFieldType::Number => 'value_number',
                 FormFieldType::DateJalali => 'value_date',
+                // A contractor answer is stored as JSON; its name is what a person searches by.
+                FormFieldType::Contractor => 'value_json->name',
                 default => 'value_text',
             };
 
@@ -5223,6 +5225,7 @@ trait HasAiAssistantEngine
                 'value' => match ($value->formField?->field_type) {
                     FormFieldType::Signature => $value->value ? '[امضا ثبت شده]' : null,
                     FormFieldType::File => $value->value ? '[فایل پیوست شده]' : null,
+                    FormFieldType::Contractor => is_array($value->value) ? $value->value : null,
                     default => $value->value,
                 },
             ])
