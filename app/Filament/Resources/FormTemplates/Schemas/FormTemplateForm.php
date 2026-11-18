@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\FormTemplates\Schemas;
 
+use App\Enums\FormFieldType;
 use App\Filament\Support\FieldHelp;
+use App\Models\Contractor;
 use App\Models\FormTemplate;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -53,11 +55,35 @@ class FormTemplateForm
                     // needed. FormSubmission::mergedDocumentBody() knows how
                     // to resolve both this chip format and plain {{key}}
                     // text typed by hand.
-                    ->mergeTags(fn (?FormTemplate $record) => $record?->fields->pluck('label', 'field_key')->all() ?? [])
+                    ->mergeTags(fn (?FormTemplate $record) => static::documentMergeTags($record))
                     ->helperText(fn (?FormTemplate $record) => filled($record?->fields)
-                        ? 'برای وارد کردن مقدار یک فیلد، در متن عبارت {{ را تایپ کنید (یا از دکمهٔ «تگ‌های ادغام» در نوار ابزار استفاده کنید) و از لیست، فیلد موردنظر را انتخاب کنید.'
+                        ? 'برای وارد کردن مقدار یک فیلد، در متن عبارت {{ را تایپ کنید (یا از دکمهٔ «تگ‌های ادغام» در نوار ابزار استفاده کنید) و از لیست، فیلد موردنظر را انتخاب کنید. برای فیلد «انتخاب پیمانکار» مشخصات او (نام، شناسهٔ ملی، نماینده، نشانی، شبا و...) هم جداگانه در لیست هست، مثلاً {{contractor.national_id}}.'
                         : 'برای استفاده از این بخش، ابتدا فیلدهای فرم را در تب «فیلدهای فرم» بسازید (بعد از ذخیرهٔ اولیهٔ این فرم)، سپس این صفحه را دوباره باز کنید تا فیلدها برای انتخاب در دسترس باشند.')
                     ->hintAction(FieldHelp::make('form-templates.document_template')),
             ]);
+    }
+
+    /**
+     * Every {{...}} the document text can use: each field's own answer, plus -
+     * for every "انتخاب پیمانکار" field - one tag per contractor detail
+     * (e.g. {{contractor.national_id}}).
+     *
+     * @return array<string, string>
+     */
+    public static function documentMergeTags(?FormTemplate $record): array
+    {
+        $tags = [];
+
+        foreach ($record?->fields ?? [] as $field) {
+            $tags[$field->field_key] = $field->label;
+
+            if ($field->field_type === FormFieldType::Contractor) {
+                foreach (Contractor::MERGE_PROPERTIES as $property => $label) {
+                    $tags["{$field->field_key}.{$property}"] = "{$field->label} - {$label}";
+                }
+            }
+        }
+
+        return $tags;
     }
 }

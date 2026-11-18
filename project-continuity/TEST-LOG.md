@@ -103,6 +103,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ## Contractor form field (branch work 2026-11-18, phase 2)
 - Added `tests/Feature/FormContractorFieldTest.php` (own/shared accepted, inactive and other-company refused, snapshot survives a later edit, print/Word/merged document, draft round trip, deleted contractor still shown). **Not run locally** (no `vendor/`) — CI result to be recorded once the PR checks finish.
 
+## Contractor details in the document text (branch work 2026-11-18, phase 3)
+- Extended `tests/Feature/FormContractorFieldTest.php` (every detail placed in a text, chip form, snapshot survives an edit, empty/invalid/non-contractor tags, the picker's tag list). **Not run locally** (no `vendor/`) — CI result to be recorded once the PR checks finish.
+
 ## Procedure for recording future results
 1. After pushing, read the `PHP 8.4` / `PHP 8.5` check runs for the exact head SHA.
 2. Add a row under "CI evidence": PR, short SHA, result per PHP version, failing test names + one-line cause + fix.

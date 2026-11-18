@@ -255,13 +255,13 @@ class FormSubmission extends Model
         $valuesByFieldId = $this->values->keyBy('form_field_id');
 
         $templateBody = preg_replace_callback(
-            '/<span\b(?=[^>]*\bdata-type="mergeTag")(?=[^>]*\bdata-id="([a-zA-Z0-9_]+)")[^>]*>.*?<\/span>/s',
+            '/<span\b(?=[^>]*\bdata-type="mergeTag")(?=[^>]*\bdata-id="([a-zA-Z0-9_]+(?:\.[a-z_]+)?)")[^>]*>.*?<\/span>/s',
             fn (array $matches) => $this->renderDocumentPlaceholder($matches[1], $fieldsByKey, $valuesByFieldId),
             $templateBody,
         );
 
         return preg_replace_callback(
-            '/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/',
+            '/\{\{\s*([a-zA-Z0-9_]+(?:\.[a-z_]+)?)\s*\}\}/',
             fn (array $matches) => $this->renderDocumentPlaceholder($matches[1], $fieldsByKey, $valuesByFieldId),
             $templateBody,
         );
@@ -273,6 +273,13 @@ class FormSubmission extends Model
      */
     private function renderDocumentPlaceholder(string $fieldKey, Collection $fieldsByKey, Collection $valuesByFieldId): string
     {
+        // "contractor.national_id": one detail of the contractor picked in
+        // the "contractor" field, read from the snapshot saved with this
+        // submission (so a later edit of the contractor never changes it).
+        if (str_contains($fieldKey, '.')) {
+            return $this->renderContractorProperty($fieldKey, $fieldsByKey, $valuesByFieldId);
+        }
+
         $field = $fieldsByKey->get($fieldKey);
 
         if (! $field) {
@@ -313,6 +320,29 @@ class FormSubmission extends Model
             FormFieldType::Contractor => is_array($value) && filled($value['name'] ?? null) ? e($value['name']).(filled($value['national_id'] ?? null) ? ' (شناسهٔ ملی: '.e(Number::toPersian((string) $value['national_id'])).')' : '') : '..........',
             default => nl2br(e(Number::toPersian((string) $value))),
         };
+    }
+
+    /**
+     * @param  Collection<string, FormField>  $fieldsByKey
+     * @param  Collection<int, FormSubmissionValue>  $valuesByFieldId
+     */
+    private function renderContractorProperty(string $placeholder, Collection $fieldsByKey, Collection $valuesByFieldId): string
+    {
+        [$fieldKey, $property] = explode('.', $placeholder, 2);
+        $field = $fieldsByKey->get($fieldKey);
+
+        if (! $field || $field->field_type !== FormFieldType::Contractor || ! array_key_exists($property, Contractor::MERGE_PROPERTIES)) {
+            return "[کلید فیلد نامعتبر: {$placeholder}]";
+        }
+
+        $snapshot = $valuesByFieldId->get($field->id)?->value;
+        $text = is_array($snapshot) ? ($snapshot[$property] ?? null) : null;
+
+        if (blank($text)) {
+            return '..........';
+        }
+
+        return e(in_array($property, Contractor::DIGIT_PROPERTIES, true) ? Number::toPersian((string) $text) : (string) $text);
     }
 
     private function renderGpsPlaceholder(mixed $value): string

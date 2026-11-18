@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\FormFieldType;
 use App\Filament\Resources\FormSubmissions\Pages\CreateFormSubmission;
+use App\Filament\Resources\FormTemplates\Schemas\FormTemplateForm;
 use App\Models\Company;
 use App\Models\Contractor;
 use App\Models\Department;
@@ -184,5 +185,82 @@ class FormContractorFieldTest extends TestCase
         $own->delete();
 
         $this->get(route('form-submissions.print', FormSubmission::sole()))->assertSee('پیمانکار خودی');
+    }
+    private function submitWithContractor(FormTemplate $template, Contractor $contractor): FormSubmission
+    {
+        $this->actingAs(User::factory()->create());
+
+        Livewire::test(CreateFormSubmission::class)
+            ->set('data.form_template_id', $template->id)
+            ->set('data.contractor', $contractor->id)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        return FormSubmission::query()->latest('id')->firstOrFail();
+    }
+
+    public function test_the_document_text_can_place_each_contractor_detail_where_it_is_wanted(): void
+    {
+        [$template, , $own] = $this->templateWithContractors();
+        $own->update([
+            'representative_name' => 'علی رضایی', 'representative_role' => 'مدیرعامل',
+            'address' => 'تهران، خیابان آزادی', 'phone' => '02112345678', 'iban' => 'IR062960000000100324200001',
+        ]);
+        $template->update(['document_template' => '<p>این قرارداد با {{contractor.name}} به شناسهٔ ملی {{ contractor.national_id }} و به نمایندگی {{contractor.representative_name}} ({{contractor.representative_role}}) به نشانی {{contractor.address}} تلفن {{contractor.phone}} شبا {{contractor.iban}} است.</p>']);
+
+        $body = $this->submitWithContractor($template, $own)->mergedDocumentBody();
+
+        $this->assertStringContainsString('با پیمانکار خودی به شناسهٔ ملی ۱۰۳۲۰۸۹۴۹۶۱ و به نمایندگی علی رضایی (مدیرعامل)', $body);
+        $this->assertStringContainsString('به نشانی تهران، خیابان آزادی تلفن ۰۲۱۱۲۳۴۵۶۷۸ شبا IR062960000000100324200001', $body);
+    }
+
+    public function test_the_rich_editors_merge_tag_chip_form_works_for_contractor_details_too(): void
+    {
+        [$template, , $own] = $this->templateWithContractors();
+        $template->update(['document_template' => '<p>پیمانکار: <span data-type="mergeTag" data-id="contractor.name">پیمانکار - نام</span></p>']);
+
+        $body = $this->submitWithContractor($template, $own)->mergedDocumentBody();
+
+        $this->assertStringContainsString('پیمانکار: پیمانکار خودی', $body);
+        $this->assertStringNotContainsString('data-type', $body);
+    }
+
+    public function test_the_document_text_keeps_the_old_details_after_the_contractor_is_edited(): void
+    {
+        [$template, , $own] = $this->templateWithContractors();
+        $template->update(['document_template' => '<p>{{contractor.name}} / {{contractor.national_id}}</p>']);
+        $submission = $this->submitWithContractor($template, $own);
+
+        $own->update(['name' => 'نام تازه', 'national_id' => '99999999999']);
+
+        $this->assertStringContainsString('پیمانکار خودی / ۱۰۳۲۰۸۹۴۹۶۱', $submission->fresh()->mergedDocumentBody());
+    }
+
+    public function test_an_empty_detail_a_wrong_property_and_a_non_contractor_field_are_handled(): void
+    {
+        [$template, , $own] = $this->templateWithContractors();
+        $own->update(['economic_code' => null]);
+        FormField::factory()->create(['form_template_id' => $template->id, 'field_key' => 'notes', 'field_type' => FormFieldType::Text]);
+        $template->update(['document_template' => '<p>[{{contractor.economic_code}}] [{{contractor.nope}}] [{{notes.name}}] [{{missing.name}}]</p>']);
+
+        $body = $this->submitWithContractor($template, $own)->mergedDocumentBody();
+
+        $this->assertStringContainsString('[..........]', $body);
+        $this->assertStringContainsString('[کلید فیلد نامعتبر: contractor.nope]', $body);
+        $this->assertStringContainsString('[کلید فیلد نامعتبر: notes.name]', $body);
+        $this->assertStringContainsString('[کلید فیلد نامعتبر: missing.name]', $body);
+    }
+
+    public function test_the_editors_merge_tag_list_offers_one_tag_per_contractor_detail(): void
+    {
+        [$template] = $this->templateWithContractors();
+
+        $tags = FormTemplateForm::documentMergeTags($template->fresh());
+
+        $this->assertSame('پیمانکار', $tags['contractor']);
+        $this->assertSame('پیمانکار - نام', $tags['contractor.name']);
+        $this->assertSame('پیمانکار - شناسهٔ ملی / کد ملی', $tags['contractor.national_id']);
+        $this->assertArrayHasKey('contractor.iban', $tags);
+        $this->assertCount(1 + count(Contractor::MERGE_PROPERTIES), $tags);
     }
 }
