@@ -48,6 +48,7 @@ class AiAssistantTest extends TestCase
         $role->givePermissionTo(Permission::whereIn('name', [
             'ai-assistant.access', 'ai-assistant.report', 'ai-assistant.act',
             'workflow-definitions.create', 'form-templates.create',
+            'form-submissions.view_all',
         ])->orWhere('name', 'like', '%.view_any')->orWhere('name', 'tasks.create')->get());
 
         $user = User::factory()->create(['name' => 'مدیر آزمایشی']);

@@ -94,7 +94,7 @@ class PeriodicFormReportTest extends TestCase
         $this->assertSame(7, $cells->where('inPeriod', true)->count());
     }
 
-    public function test_a_user_without_view_any_cannot_use_the_filter_to_see_someone_elses_submissions(): void
+    public function test_a_user_without_view_all_cannot_use_the_filter_to_see_someone_elses_submissions(): void
     {
         $role = Role::create(['name' => 'کارمند بدون دسترسی گسترده']);
         $role->givePermissionTo(Permission::where('name', 'periodic-form-report.access')->sole());
@@ -131,12 +131,12 @@ class PeriodicFormReportTest extends TestCase
         $this->assertNull($todayCell['submission']);
     }
 
-    public function test_a_user_with_view_any_can_see_another_users_submissions(): void
+    public function test_a_user_with_view_all_can_see_another_users_submissions(): void
     {
         $role = Role::create(['name' => 'ناظر فرم‌ها']);
         $role->givePermissionTo(Permission::whereIn('name', [
             'periodic-form-report.access',
-            'form-submissions.view_any',
+            'form-submissions.view_all',
         ])->get());
 
         $manager = User::factory()->create();
