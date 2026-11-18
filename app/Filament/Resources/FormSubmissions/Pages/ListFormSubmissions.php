@@ -23,7 +23,7 @@ class ListFormSubmissions extends ListRecords
 
     /**
      * سه‌گانهٔ کارتابل: چیزی که منتظر تصمیم من است، چیزی که خودم فرستاده‌ام،
-     * و همه‌چیزی که (بر اساس getEloquentQuery()) اصلاً حق دیدنش را دارم.
+     * پیش‌نویس‌های ذخیره‌شده‌ام (هنوز ثبت‌نشده)، و همه‌چیزی که (بر اساس getEloquentQuery()) اصلاً حق دیدنش را دارم.
      */
     public function getTabs(): array
     {
@@ -34,8 +34,12 @@ class ListFormSubmissions extends ListRecords
                 ->modifyQueryUsing(fn (Builder $query) => $query->awaitingActionFrom($user))
                 ->badge(fn () => Number::toPersian(FormSubmissionResource::getEloquentQuery()->awaitingActionFrom($user)->count())),
             'mine' => Tab::make('ارسالی‌های من')
-                ->modifyQueryUsing(fn (Builder $query) => $query->where('submitted_by', $user->id)),
-            'all' => Tab::make('همه'),
+                ->modifyQueryUsing(fn (Builder $query) => $query->submitted()->where('submitted_by', $user->id)),
+            'drafts' => Tab::make('پیش‌نویس‌های من')
+                ->modifyQueryUsing(fn (Builder $query) => $query->unsubmittedDrafts()->where('submitted_by', $user->id))
+                ->badge(fn () => Number::toPersian(FormSubmissionResource::getEloquentQuery()->unsubmittedDrafts()->where('submitted_by', $user->id)->count())),
+            'all' => Tab::make('همه')
+                ->modifyQueryUsing(fn (Builder $query) => $query->submitted()),
         ];
     }
 }

@@ -9,6 +9,7 @@ use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 
 class FormSubmissionForm
@@ -78,6 +79,11 @@ class FormSubmissionForm
                             ->map(fn ($field) => DynamicFormFieldBuilder::make($field))
                             ->all() ?? [];
                     }),
+
+                // One-minute draft autosave: only on pages that actually have
+                // an autosaveDraft() method (the "ثبت فرم جدید" page).
+                View::make('filament.forms.draft-autosave')
+                    ->visible(fn ($livewire) => method_exists($livewire, 'autosaveDraft')),
             ]);
     }
 }
