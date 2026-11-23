@@ -121,3 +121,7 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 2. Add a row under "CI evidence": PR, short SHA, result per PHP version, failing test names + one-line cause + fix.
 3. For anything the owner verified manually, note it as "owner-verified (screenshot/message)", with date.
 4. Never record "PASS" for a check you didn't see complete.
+
+## 2026-11-23 — Complete a generated task from the form detail
+
+- Added Livewire coverage for completing an assigned row, rejecting a call on another assignee's row, reflecting the completed status and preserving the timestamp on retry. The PHPUnit suite needs a checkout with dependencies.

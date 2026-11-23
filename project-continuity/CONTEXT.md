@@ -101,3 +101,4 @@ AI provider (OpenAI-compatible), Google Search Console/Analytics/PageSpeed/OAuth
 ## Executive dashboard (added 2026-11-14)
 `ExecutiveDashboardWidget` + `ExecutiveSnapshot` + `public/vendor/echarts/` (ECharts 6.1.0, Apache-2.0). Toggle `modern_dashboard` in `panel_appearance_settings`. See DECISIONS 2026-11-14 «Animated live management dashboard». **Do not swap in ApexCharts ≥ 5 without a licence check (OEM).**
 
+On an approved submission's detail page, the current assignee can complete an open generated task if they can view the submission and edit the task. The task remains the source of truth for status and completion time.

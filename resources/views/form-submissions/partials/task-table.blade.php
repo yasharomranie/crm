@@ -1,7 +1,7 @@
 {{--
     A «جدول وظیفه‌ساز» answer: the action items typed into the form, with the
-    person each one is assigned to. Plain markup only - the Word export cannot
-    run classes or scripts.
+    person each one is assigned to. The live detail page can also pass
+    $completableTasks (task IDs by row ID). Exports use plain markup.
 
     Expects $rows: list of rows (title, assigned_to, due_date, priority, note, row_id)
     and optionally $submission, whose tasks' live status is shown per row.
@@ -29,7 +29,20 @@
                 <td style="border:1px solid #ccc;padding:4px 6px;">{{ $row['title'] ?? '' }}</td>
                 <td style="border:1px solid #ccc;padding:4px 6px;">{{ $names[$row['assigned_to'] ?? 0] ?? '—' }}</td>
                 <td style="border:1px solid #ccc;padding:4px 6px;">{{ filled($row['due_date'] ?? null) ? \Morilog\Jalali\Jalalian::fromCarbon(\Illuminate\Support\Carbon::parse($row['due_date']))->format('Y/m/d') : '—' }}</td>
-                <td style="border:1px solid #ccc;padding:4px 6px;">{{ ($statuses[$row['row_id'] ?? ''] ?? null)?->getLabel() ?? '—' }}</td>
+                <td style="border:1px solid #ccc;padding:4px 6px;">
+                    {{ ($statuses[$row['row_id'] ?? ''] ?? null)?->getLabel() ?? '—' }}
+                    @if ($taskId = $completableTasks[$row['row_id'] ?? ''] ?? null)
+                        <x-filament::button
+                            type="button"
+                            size="xs"
+                            wire:click="completeFormTask({{ $taskId }})"
+                            wire:loading.attr="disabled"
+                            wire:target="completeFormTask"
+                        >
+                            تکمیل وظیفه
+                        </x-filament::button>
+                    @endif
+                </td>
                 <td style="border:1px solid #ccc;padding:4px 6px;">{{ $row['note'] ?? '' }}</td>
             </tr>
         @endforeach

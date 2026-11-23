@@ -9,6 +9,7 @@ use App\Enums\TaskType;
 use App\Models\FormSubmission;
 use App\Models\Task;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -72,11 +73,7 @@ class FormTaskGenerator
      */
     public static function cancelFor(FormSubmission $submission): int
     {
-        return Task::query()
-            ->where('source_type', FormSubmission::class)
-            ->where('source_id', $submission->id)
-            ->whereNotNull('source_key')
-            ->whereIn('status', [TaskStatus::Todo->value, TaskStatus::InProgress->value, TaskStatus::Overdue->value])
+        return static::openTasksFor($submission)
             ->update(['status' => TaskStatus::Cancelled->value]);
     }
 
@@ -87,12 +84,27 @@ class FormTaskGenerator
      */
     public static function statusesFor(FormSubmission $submission): array
     {
+        return static::tasksFor($submission)->pluck('status', 'source_key')->all();
+    }
+
+    /**
+     * @return Builder<Task>
+     */
+    public static function openTasksFor(FormSubmission $submission): Builder
+    {
+        return static::tasksFor($submission)
+            ->whereIn('status', [TaskStatus::Todo->value, TaskStatus::InProgress->value, TaskStatus::Overdue->value]);
+    }
+
+    /**
+     * @return Builder<Task>
+     */
+    private static function tasksFor(FormSubmission $submission): Builder
+    {
         return Task::query()
             ->where('source_type', FormSubmission::class)
             ->where('source_id', $submission->id)
-            ->whereNotNull('source_key')
-            ->pluck('status', 'source_key')
-            ->all();
+            ->whereNotNull('source_key');
     }
 
     /**
