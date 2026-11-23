@@ -3,9 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\DealStage;
+use App\Enums\TaskPriority;
+use App\Enums\TaskStatus;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\BookingStatusChart;
 use App\Filament\Widgets\GanjnamehStatsOverview;
+use App\Filament\Widgets\MyUrgentTasksWidget;
 use App\Filament\Widgets\RevenueTrendChart;
 use App\Models\AttendanceRecord;
 use App\Models\Booking;
@@ -39,6 +42,7 @@ class DashboardTest extends TestCase
         $this->assertContains(GanjnamehStatsOverview::class, $widgets);
         $this->assertContains(RevenueTrendChart::class, $widgets);
         $this->assertContains(BookingStatusChart::class, $widgets);
+        $this->assertContains(MyUrgentTasksWidget::class, $widgets);
     }
 
     public function test_the_dashboard_page_loads_for_an_authenticated_user(): void
@@ -65,6 +69,36 @@ class DashboardTest extends TestCase
         $this->actingAs(User::factory()->create());
 
         Livewire::test(GanjnamehStatsOverview::class)->assertOk();
+    }
+
+    public function test_urgent_tasks_widget_shows_only_the_users_ten_earliest_open_tasks(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        $urgent = Task::factory()->state([
+            'assigned_to' => $user->id,
+            'priority' => TaskPriority::UrgentImportant,
+            'due_at' => now()->subDay(),
+        ]);
+
+        $first = $urgent->create(['status' => TaskStatus::Overdue]);
+        $next = $urgent->count(9)->create(['due_at' => now()->addDay()]);
+        $excluded = [
+            $urgent->create(['due_at' => now()->addDays(2)]),
+            $urgent->create(['assigned_to' => User::factory()->create()->id]),
+            $urgent->create(['assigned_to' => null]),
+            $urgent->create(['status' => TaskStatus::Done]),
+            $urgent->create(['status' => TaskStatus::Cancelled]),
+            $urgent->create(['priority' => TaskPriority::NotUrgentImportant]),
+            $urgent->create(['due_at' => null]),
+        ];
+
+        $this->actingAs($user);
+
+        Livewire::withoutLazyLoading()
+            ->test(MyUrgentTasksWidget::class)
+            ->assertCanSeeTableRecords([$first, ...$next], inOrder: true)
+            ->assertCanNotSeeTableRecords($excluded)
+            ->assertCountTableRecords(10);
     }
 
     public function test_the_chart_widgets_render_with_real_data(): void

@@ -149,3 +149,7 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 ## 2026-11-23 — Complete a generated task from the form detail (phase 4)
 
 - Show «تکمیل وظیفه» on open rows assigned to the viewer on an approved submission, subject to the existing task edit permission. Recheck submission visibility, task origin, current assignee, status and permission on the server. Record completion on the existing task so the form and tasks panel show the same status.
+
+## 2026-11-23 — Personal urgent tasks on the dashboard
+
+- Use the «فوری و مهم» priority and include overdue tasks, ordered by `due_at` then ID. Show at most ten assigned to the current user and link to editing only when permitted.
