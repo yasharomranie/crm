@@ -125,3 +125,7 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ## 2026-11-23 — Complete a generated task from the form detail
 
 - Added Livewire coverage for completing an assigned row, rejecting a call on another assignee's row, reflecting the completed status and preserving the timestamp on retry. The PHPUnit suite needs a checkout with dependencies.
+
+## 2026-11-23 — Personal urgent tasks dashboard
+
+- Added dashboard coverage for discovery, deadline order, the ten-record limit, ownership, priority, open status and a required deadline. PHP tests were not executed locally because PHP and Composer are unavailable.
