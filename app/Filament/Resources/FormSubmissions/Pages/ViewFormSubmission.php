@@ -2,12 +2,17 @@
 
 namespace App\Filament\Resources\FormSubmissions\Pages;
 
+use App\Domain\Forms\FormTaskGenerator;
+use App\Enums\FormSubmissionStatus;
+use App\Enums\TaskStatus;
 use App\Enums\WorkflowActionType;
 use App\Exceptions\WorkflowException;
 use App\Filament\Resources\Documents\DocumentResource;
 use App\Filament\Resources\FormSubmissions\FormSubmissionResource;
 use App\Filament\Resources\FormSubmissions\Schemas\FormSubmissionInfolist;
+use App\Filament\Resources\Tasks\TaskResource;
 use App\Filament\Support\DynamicFormFieldBuilder;
+use App\Models\FormSubmission;
 use App\Models\User;
 use App\Models\WorkflowStep;
 use Filament\Actions\Action;
@@ -18,6 +23,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class ViewFormSubmission extends ViewRecord
 {
@@ -26,6 +32,36 @@ class ViewFormSubmission extends ViewRecord
     public function infolist(Schema $schema): Schema
     {
         return FormSubmissionInfolist::configure($schema);
+    }
+
+    public function completeFormTask(int $taskId): void
+    {
+        DB::transaction(function () use ($taskId): void {
+            $user = Auth::user();
+            $submission = FormSubmission::query()->lockForUpdate()->findOrFail($this->getRecord()->getKey());
+
+            abort_unless($user && FormSubmissionResource::canView($submission), 403);
+
+            if ($submission->status !== FormSubmissionStatus::Approved) {
+                return;
+            }
+
+            $task = FormTaskGenerator::openTasksFor($submission)
+                ->where('assigned_to', $user->id)
+                ->lockForUpdate()
+                ->find($taskId);
+
+            if ($task === null) {
+                return;
+            }
+
+            abort_unless(TaskResource::canEdit($task), 403);
+
+            $task->update([
+                'status' => TaskStatus::Done,
+                'completed_at' => now(),
+            ]);
+        });
     }
 
     protected function getHeaderActions(): array

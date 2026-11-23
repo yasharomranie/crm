@@ -10,6 +10,7 @@ use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
 use App\Enums\TaskType;
 use App\Filament\Resources\FormSubmissions\Pages\CreateFormSubmission;
+use App\Filament\Resources\FormSubmissions\Pages\ViewFormSubmission;
 use App\Filament\Resources\Tasks\Pages\ListTasks;
 use App\Models\FormField;
 use App\Models\FormSubmission;
@@ -197,6 +198,37 @@ class FormTaskGenerationTest extends TestCase
         $this->actingAs($submitter)
             ->get(route('form-submissions.print', $submission))
             ->assertSee(TaskStatus::Done->getLabel());
+    }
+
+    public function test_an_assignee_can_complete_only_their_own_open_row_from_the_form(): void
+    {
+        $assignee = User::factory()->create(['is_active' => true]);
+        $other = User::factory()->create(['is_active' => true]);
+        $submission = $this->submit($this->template(), [
+            ['title' => 'وظیفهٔ من', 'assigned_to' => $assignee->id],
+            ['title' => 'وظیفهٔ دیگر', 'assigned_to' => $other->id],
+        ], $assignee);
+
+        $task = Task::query()->where('assigned_to', $assignee->id)->sole();
+        $otherTask = Task::query()->where('assigned_to', $other->id)->sole();
+
+        $page = Livewire::test(ViewFormSubmission::class, ['record' => $submission->getRouteKey()])
+            ->assertSee('تکمیل وظیفه')
+            ->call('completeFormTask', $otherTask->id);
+
+        $this->assertSame(TaskStatus::Todo, $otherTask->fresh()->status);
+
+        $page->call('completeFormTask', $task->id)
+            ->assertSee(TaskStatus::Done->getLabel())
+            ->assertDontSee('تکمیل وظیفه');
+
+        $task->refresh();
+        $this->assertSame(TaskStatus::Done, $task->status);
+        $this->assertNotNull($task->completed_at);
+
+        $this->travel(1)->minute();
+        $page->call('completeFormTask', $task->id);
+        $this->assertTrue($task->completed_at->equalTo($task->fresh()->completed_at));
     }
 
     public function test_a_form_without_a_task_table_makes_no_tasks(): void

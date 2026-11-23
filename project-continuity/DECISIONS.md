@@ -145,3 +145,7 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 - **Status back in the form:** the task is the single source of truth. The submission detail, print, Word and merged document show a «وضعیت» column read live from the tasks (`FormTaskGenerator::statusesFor()`), so ticking a task done in the assignee's panel is what changes the form. No second copy is stored.
 - **Not yet:** a tick directly inside the form's detail page, the AI tools/report (week/month counts, «تاریخ جلسه»), carry-over of unfinished items, notifying assignees beyond the task appearing in their panel.
 - Tests: `FormTaskGenerationTest`. Not run locally (no `vendor/`).
+
+## 2026-11-23 — Complete a generated task from the form detail (phase 4)
+
+- Show «تکمیل وظیفه» on open rows assigned to the viewer on an approved submission, subject to the existing task edit permission. Recheck submission visibility, task origin, current assignee, status and permission on the server. Record completion on the existing task so the form and tasks panel show the same status.
