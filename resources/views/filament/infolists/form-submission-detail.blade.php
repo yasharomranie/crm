@@ -84,7 +84,7 @@
                             @elseif ($field->field_type === FormFieldType::Contractor && is_array($value->value))
                                 @include('form-submissions.partials.contractor', ['snapshot' => $value->value])
                             @elseif ($field->field_type === FormFieldType::TaskTable && is_array($value->value))
-                                @include('form-submissions.partials.task-table', ['rows' => $value->value])
+                                @include('form-submissions.partials.task-table', ['rows' => $value->value, 'submission' => $submission])
                             @elseif ($field->field_type === FormFieldType::File)
                                 <a href="{{ route('form-submissions.files.download', ['submission' => $submission, 'value' => $value]) }}" class="text-primary-600 underline dark:text-primary-400">دانلود فایل پیوست</a>
                             @elseif ($field->field_type === FormFieldType::Table && is_array($value->value))

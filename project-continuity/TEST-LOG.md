@@ -113,6 +113,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 
 - **Caught by CI (task-table PR, PHP 8.5, 1 failure of 2304):** the form's priority Select hands the enum itself (`TaskPriority`) to the value, not its string — `TaskTableRows::normalize()` cast it with `(string)` and crashed. Fixed (`priorityValue()` accepts enum or string; the Select default is now the string value). Only the new test caught it.
 
+## Tasks from the task table (branch work 2026-11-23, phase 3)
+- Added `tests/Feature/FormTaskGenerationTest.php` (one task per row with every field, nothing from a draft or a pending form, idempotent, rejected cancels open tasks and keeps finished ones, inactive/missing assignee skipped without blocking the approval, status shown back + task in the assignee's list, forms without the field unaffected). **Not run locally** (no `vendor/`) — CI result to be recorded once the PR checks finish.
+
 ## Procedure for recording future results
 1. After pushing, read the `PHP 8.4` / `PHP 8.5` check runs for the exact head SHA.
 2. Add a row under "CI evidence": PR, short SHA, result per PHP version, failing test names + one-line cause + fix.
