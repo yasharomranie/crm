@@ -94,11 +94,12 @@ class DashboardTest extends TestCase
 
         $this->actingAs($user);
 
-        Livewire::withoutLazyLoading()
+        $widget = Livewire::withoutLazyLoading()
             ->test(MyUrgentTasksWidget::class)
             ->assertCanSeeTableRecords([$first, ...$next], inOrder: true)
-            ->assertCanNotSeeTableRecords($excluded)
-            ->assertCountTableRecords(10);
+            ->assertCanNotSeeTableRecords($excluded);
+
+        $this->assertCount(10, $widget->instance()->getTableRecords());
     }
 
     public function test_the_chart_widgets_render_with_real_data(): void
