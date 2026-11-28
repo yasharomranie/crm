@@ -153,3 +153,7 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 ## 2026-11-23 — Personal urgent tasks on the dashboard
 
 - Use the «فوری و مهم» priority and include overdue tasks, ordered by `due_at` then ID. Show at most ten assigned to the current user and link to editing only when permitted.
+
+## 2026-11-28 — Urgent tasks dashboard placement
+
+- Place the personal urgent tasks widget below the dashboard overview in both the standard and executive layouts.
