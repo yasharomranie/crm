@@ -19,7 +19,7 @@ class WordFormImporter
 
     private const MAX_FIELDS = 200;
 
-    private const PLACEHOLDER = '[._ـ]{2,}|…+|[☐□]|\[[ ]*\]|\([ ]*\)|\t';
+    private const PLACEHOLDER = '[._ـ·․⋅]{2,}|…+|[☐□]|\[[ ]*\]|\([ ]*\)|\t';
 
     private const WORD_NAMESPACES = [
         'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
@@ -30,9 +30,9 @@ class WordFormImporter
      * @param  array<int, string>  $tableOverrides
      * @return array{template: FormTemplate, warnings: list<string>}
      */
-    public function import(string $path, string $filename, int $creatorId, array $tableOverrides = []): array
+    public function import(string $path, string $filename, int $creatorId, array $tableOverrides = [], array $blankSuggestions = []): array
     {
-        $draft = $this->analyze($path, $filename, $tableOverrides);
+        $draft = $this->analyze($path, $filename, $tableOverrides, $blankSuggestions);
 
         if ($draft['fields'] === []) {
             throw new InvalidArgumentException('هیچ فیلد قابل تبدیل پیدا نشد. عنوان ورودی‌ها را کنار جای خالی بنویسید (مثلاً «نام: …»).');
@@ -62,9 +62,9 @@ class WordFormImporter
 
     /**
      * @param  array<int, string>  $tableOverrides
-     * @return array{title: string, document_template: string, fields: list<array<string, mixed>>, warnings: list<string>, tables: array<int, array{label: string, proposed_type: string, selected_type: string, reason: string, allowed_types: list<string>}>}
+     * @return array{title: string, document_template: string, fields: list<array<string, mixed>>, warnings: list<string>, tables: array<int, array{label: string, proposed_type: string, selected_type: string, reason: string, allowed_types: list<string>, context: string}>, candidates: array<string, array{before: string, after: string}>}
      */
-    public function analyze(string $path, string $filename, array $tableOverrides = []): array
+    public function analyze(string $path, string $filename, array $tableOverrides = [], array $blankSuggestions = []): array
     {
         $xpath = $this->readDocument($path);
         $title = pathinfo($filename, PATHINFO_FILENAME);
@@ -72,6 +72,7 @@ class WordFormImporter
         $warnings = [];
         $document = [];
         $tables = [];
+        $candidates = [];
         $precedingText = '';
 
         foreach ($xpath->query('/w:document/w:body/*') as $index => $block) {
@@ -95,7 +96,7 @@ class WordFormImporter
                     $title = trim($text);
                 }
 
-                $document[] = $this->paragraph($text, $position, $fields, $warnings);
+                $document[] = $this->paragraph($text, $position, $precedingText, $fields, $warnings, $candidates, $blankSuggestions);
                 $precedingText = trim($text);
             } elseif ($block->localName === 'tbl') {
                 [$table, $html] = $this->table($xpath, $block, $position, $precedingText, $tableOverrides[$position] ?? null, $fields, $warnings);
@@ -131,6 +132,7 @@ class WordFormImporter
             'fields' => $fields,
             'warnings' => $warnings,
             'tables' => $tables,
+            'candidates' => $candidates,
         ];
     }
 
@@ -205,14 +207,14 @@ class WordFormImporter
                 && ! preg_match('/'.self::PLACEHOLDER.'/u', $text));
     }
 
-    private function paragraph(string $text, int $position, array &$fields, array &$warnings): string
+    private function paragraph(string $text, int $position, string $precedingText, array &$fields, array &$warnings, array &$candidates, array $suggestions): string
     {
         $choice = $this->choiceField($text, count($fields));
 
         if ($choice !== null) {
             $fields[] = $choice;
 
-            return '<p>'.$this->escape($choice['label']).': {{'.$choice['field_key'].'}}</p>';
+            return '<p>'.$this->escape($text).' {{'.$choice['field_key'].'}}</p>';
         }
 
         if (preg_match_all('/[☐□]/u', $text) > 1
@@ -228,19 +230,34 @@ class WordFormImporter
         $previousEnd = 0;
         $hasUnrecognizedBlank = false;
 
-        foreach ($matches[0] as [$blank, $offset]) {
+        foreach ($matches[0] as $index => [$blank, $offset]) {
             $prefix = substr($text, $previousEnd, $offset - $previousEnd);
             $previousEnd = $offset + strlen($blank);
 
             if (! preg_match('/(?:^|[|\n؛،])\s*(?<label>\*?[\p{L}\p{N}][\p{L}\p{M}\p{N}\x{200c}-\x{200f} ()\/*-]{0,79}?) *(?<colon>[:：]?) *$/u', $prefix, $label)
                 || ($label['colon'] === '' && ($blank === '☐' || $blank === '□'))
                 || ($label['colon'] === '' && $blank === '…' && ! str_ends_with($prefix, ' '))) {
-                $hasUnrecognizedBlank = true;
+                $id = "{$position}:{$index}";
 
-                continue;
+                if (count($candidates) < 24 && ! in_array($blank, ['☐', '□'], true)) {
+                    $candidates[$id] = [
+                        'before' => mb_substr(trim($text) === $blank ? $precedingText : substr($text, 0, $offset), -100),
+                        'after' => mb_substr(substr($text, $previousEnd), 0, 70),
+                    ];
+                }
+
+                if (! isset($candidates[$id], $suggestions[$id])) {
+                    $hasUnrecognizedBlank = true;
+
+                    continue;
+                }
+
+                $field = $this->field($suggestions[$id]['label'], count($fields));
+                $field['field_type'] = FormFieldType::from($suggestions[$id]['type']);
+            } else {
+                $field = $this->field(trim($label['label']), count($fields), $blank === '☐' || $blank === '□');
             }
 
-            $field = $this->field(trim($label['label']), count($fields), $blank === '☐' || $blank === '□');
             $fields[] = $field;
             $fragments[] = $this->escape(substr($text, $cursor, $offset - $cursor)).'{{'.$field['field_key'].'}}';
             $cursor = $offset + strlen($blank);
@@ -355,6 +372,7 @@ class WordFormImporter
             'selected_type' => $selected,
             'reason' => $reason,
             'allowed_types' => $allowed,
+            'context' => mb_substr($precedingText, 0, 100),
         ];
 
         if ($selected === 'skip') {

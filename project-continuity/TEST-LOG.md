@@ -139,3 +139,8 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 
 - PHP 8.5.13 / PHPUnit 12.5.35 passed 74 related tests and 429 assertions. An independently generated Persian DOCX also produced five fields, including both table types and a Jalali date from a Word dot leader.
 - Owner documents and the interactive browser flow remain unverified.
+
+### Optional smart review of Word imports
+
+- PHP 8.5.13 passed 35 related tests (283 assertions), including the upload wizard with a mocked provider, source text preservation, invalid suggestion IDs, and fallback. The provider call is not repeated on save.
+- Live provider and owner documents remain unverified.
