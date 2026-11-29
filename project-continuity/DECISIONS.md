@@ -174,3 +174,7 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 
 - Read the selected representation of Word text boxes once and retain their paragraph boundaries. Recognize independent checkboxes separately from option groups and fold dotted continuation lines into the preceding long answer where the source supports it.
 - Recognize empty task grids with an explicit agenda heading and mapped action and assignee columns. Surface unsupported source columns and mappings in the preview, and continue to use the existing task-table schema.
+
+### Form template preview
+
+- The template list exposes a preview of the initial submission fields using the production field builder. It supports inactive templates, excludes fields filled later in workflow, and offers no submission or upload.
