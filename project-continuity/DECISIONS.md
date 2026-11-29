@@ -145,3 +145,9 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 - **Status back in the form:** the task is the single source of truth. The submission detail, print, Word and merged document show a «وضعیت» column read live from the tasks (`FormTaskGenerator::statusesFor()`), so ticking a task done in the assignee's panel is what changes the form. No second copy is stored.
 - **Not yet:** a tick directly inside the form's detail page, the AI tools/report (week/month counts, «تاریخ جلسه»), carry-over of unfinished items, notifying assignees beyond the task appearing in their panel.
 - Tests: `FormTaskGenerationTest`. Not run locally (no `vendor/`).
+
+## 2026-11-29 — Import a Word document as an inactive form template
+
+- `WordFormImporter` reads bounded WordprocessingML from .docx uploads and maps labelled blanks and simple input grids to existing field types. It preserves escaped body text and inserts the form builder's merge tags.
+- Creation and field writes share one transaction. Import uses the template create permission, records unresolved structures in the template description and redirects users who can edit to the existing editor.
+- First release handles one file at a time. External AI, layout fidelity, Word content controls and approval routing need separate decisions after real files are evaluated.

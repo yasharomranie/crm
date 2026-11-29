@@ -121,3 +121,8 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 2. Add a row under "CI evidence": PR, short SHA, result per PHP version, failing test names + one-line cause + fix.
 3. For anything the owner verified manually, note it as "owner-verified (screenshot/message)", with date.
 4. Never record "PASS" for a check you didn't see complete.
+
+## 2026-11-29 — Word form import
+
+- PHP 8.5.13 / PHPUnit 12.5.35: `vendor/bin/phpunit --filter WordFormImportTest` passed (4 tests, 49 assertions). Covers the Filament upload action, persisted fields and escaped merge text, warnings, malformed/no-field archives and create permission.
+- Real owner documents and browser interaction remain untested.
