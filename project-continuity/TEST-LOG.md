@@ -129,3 +129,8 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ## 2026-11-23 — Personal urgent tasks dashboard
 
 - Added dashboard coverage for discovery, deadline order, the ten-record limit, ownership, priority, open status and a required deadline. PHP tests were not executed locally because PHP and Composer are unavailable.
+
+## 2026-11-29 — Word form import
+
+- PHP 8.5.13 / PHPUnit 12.5.35: `vendor/bin/phpunit --filter WordFormImportTest` passed (4 tests, 49 assertions). Covers the Filament upload action, persisted fields and escaped merge text, warnings, malformed/no-field archives and create permission.
+- Real owner documents and browser interaction remain untested.
