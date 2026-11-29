@@ -136,3 +136,8 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 
 - PHP 8.5.13 passed 35 related tests (283 assertions), including the upload wizard with a mocked provider, source text preservation, invalid suggestion IDs, and fallback. The provider call is not repeated on save.
 - Live provider and owner documents remain unverified.
+
+### Commission minutes Word layout
+
+- PHP 8.5.13 passed 51 related tests (364 assertions), including abbreviated fixtures for modern and fallback text boxes, dotted continuations, Wingdings checkboxes and task column mappings.
+- The supplied Word file was imported directly against a temporary database. It produced 32 fields, including eight checkbox fields, two signatures and one task table. The report appeared once, no dotted runs remained, and no task was created by importing the inactive template. The supplied document is outside the repository.
