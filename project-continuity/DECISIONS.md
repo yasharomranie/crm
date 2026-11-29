@@ -153,3 +153,9 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 ## 2026-11-23 — Personal urgent tasks on the dashboard
 
 - Use the «فوری و مهم» priority and include overdue tasks, ordered by `due_at` then ID. Show at most ten assigned to the current user and link to editing only when permitted.
+
+## 2026-11-29 — Import a Word document as an inactive form template
+
+- `WordFormImporter` reads bounded WordprocessingML from .docx uploads and maps labelled blanks and simple input grids to existing field types. It preserves escaped body text and inserts the form builder's merge tags.
+- Creation and field writes share one transaction. Import uses the template create permission, records unresolved structures in the template description and redirects users who can edit to the existing editor.
+- First release handles one file at a time. External AI, layout fidelity, Word content controls and approval routing need separate decisions after real files are evaluated.
