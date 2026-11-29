@@ -34,7 +34,7 @@ use Illuminate\Support\Str;
  */
 class DynamicFormFieldBuilder
 {
-    public static function make(FormField $field): Field
+    public static function make(FormField $field, bool $preview = false): Field
     {
         $component = match ($field->field_type) {
             FormFieldType::Text => TextInput::make($field->field_key),
@@ -75,6 +75,7 @@ class DynamicFormFieldBuilder
         return $component
             ->label($field->label)
             ->required((bool) $field->is_required)
+            ->disabled($preview && in_array($field->field_type, [FormFieldType::File, FormFieldType::Gps], true))
             ->rules($field->validation_rules ?? [])
             ->columnSpanFull();
     }
