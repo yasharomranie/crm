@@ -151,3 +151,8 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 - `WordFormImporter` reads bounded WordprocessingML from .docx uploads and maps labelled blanks and simple input grids to existing field types. It preserves escaped body text and inserts the form builder's merge tags.
 - Creation and field writes share one transaction. Import uses the template create permission, records unresolved structures in the template description and redirects users who can edit to the existing editor.
 - First release handles one file at a time. External AI, layout fidelity, Word content controls and approval routing need separate decisions after real files are evaluated.
+
+### Refined Word field detection
+
+- Read labelled blanks and Word dot leaders and classify a table before creating any fields. Use the existing task table only when the source clearly indicates tasks with action and assignee columns, or an authorized user selects that compatible type.
+- Show the proposed classification and its reason before saving. The importer re-reads the upload and validates overrides server-side. Ambiguous or incompatible table layouts can be retained as document text.
