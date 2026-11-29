@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\FormTemplates\Pages;
 
+use App\Domain\Forms\WordFormAdvisor;
 use App\Domain\Forms\WordFormImporter;
 use App\Enums\FormFieldType;
 use App\Filament\Resources\FormTemplates\FormTemplateResource;
@@ -9,6 +10,7 @@ use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
@@ -32,6 +34,9 @@ class ListFormTemplates extends ListRecords
     #[Locked]
     public array $wordPreviewWarnings = [];
 
+    #[Locked]
+    public array $wordAiReview = [];
+
     protected function getHeaderActions(): array
     {
         return [
@@ -44,7 +49,7 @@ class ListFormTemplates extends ListRecords
                 ->modalDescription('فایل Word به یک قالب غیرفعال و قابل‌ویرایش تبدیل می‌شود.')
                 ->modalSubmitActionLabel('ساخت قالب')
                 ->beforeFormFilled(function (): void {
-                    $this->reset('wordTablePreview', 'wordFieldPreview', 'wordPreviewWarnings');
+                    $this->reset('wordTablePreview', 'wordFieldPreview', 'wordPreviewWarnings', 'wordAiReview');
                 })
                 ->steps([
                     Step::make('فایل Word')
@@ -59,10 +64,12 @@ class ListFormTemplates extends ListRecords
                                 ->maxSize(5120)
                                 ->storeFiles(false)
                                 ->required(),
+                            Toggle::make('smart_review')
+                                ->label('تحلیل هوشمند موارد مبهم')
+                                ->helperText('قسمت‌های مبهم متن به ارائه‌دهندهٔ فعال هوش مصنوعی سازمان ارسال می‌شوند.')
+                                ->default(false),
                         ])
-                        ->afterValidation(fn (Step $component) => $this->previewWord(
-                            $component->getChildSchema()->getState()['document'],
-                        )),
+                        ->afterValidation(fn (Step $component) => $this->previewWord($component->getChildSchema()->getState())),
                     Step::make('پیش‌نمایش فرم')
                         ->schema([
                             TextEntry::make('detectedFields')
@@ -84,9 +91,36 @@ class ListFormTemplates extends ListRecords
         ];
     }
 
-    private function previewWord(mixed $document): void
+    private function previewWord(array $data): void
     {
-        $analysis = $this->withWordUpload($document, fn (string $path, string $name): array => app(WordFormImporter::class)->analyze($path, $name));
+        $this->reset('wordAiReview');
+
+        $analysis = $this->withWordUpload($data['document'], function (string $path, string $name) use ($data): array {
+            $importer = app(WordFormImporter::class);
+            $analysis = $importer->analyze($path, $name);
+
+            if (! ($data['smart_review'] ?? false)) {
+                return $analysis;
+            }
+
+            $review = app(WordFormAdvisor::class)->suggest($analysis);
+
+            if ($review['warning'] !== null) {
+                array_unshift($analysis['warnings'], $review['warning']);
+
+                return $analysis;
+            }
+
+            $this->wordAiReview = ['file' => hash_file('sha256', $path), ...$review];
+            $analysis = $importer->analyze($path, $name, $review['tables'], $review['blanks']);
+
+            foreach ($review['tables'] as $position => $type) {
+                $analysis['tables'][$position]['proposed_type'] = $type;
+                $analysis['tables'][$position]['reason'] = 'پیشنهاد تحلیل هوشمند بر اساس عنوان و ستون‌های جدول. پیش از ساخت بررسی کنید.';
+            }
+
+            return $analysis;
+        });
 
         $actionIndex = array_key_last($this->mountedActions);
 
@@ -138,12 +172,19 @@ class ListFormTemplates extends ListRecords
     {
         $overrides = array_filter($tableOverrides, fn ($type): bool => filled($type));
 
-        $result = $this->withWordUpload($document, fn (string $path, string $name): array => app(WordFormImporter::class)->import(
-            $path,
-            $name,
-            auth()->id(),
-            $overrides,
-        ));
+        $result = $this->withWordUpload($document, function (string $path, string $name) use ($overrides): array {
+            $review = ($this->wordAiReview['file'] ?? null) === hash_file('sha256', $path)
+                ? $this->wordAiReview
+                : [];
+
+            return app(WordFormImporter::class)->import(
+                $path,
+                $name,
+                auth()->id(),
+                $overrides + ($review['tables'] ?? []),
+                $review['blanks'] ?? [],
+            );
+        });
 
         $template = $result['template'];
         $warnings = count($result['warnings']);

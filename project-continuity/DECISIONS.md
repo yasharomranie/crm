@@ -156,3 +156,8 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 
 - Read labelled blanks and Word dot leaders and classify a table before creating any fields. Use the existing task table only when the source clearly indicates tasks with action and assignee columns, or an authorized user selects that compatible type.
 - Show the proposed classification and its reason before saving. The importer re-reads the upload and validates overrides server-side. Ambiguous or incompatible table layouts can be retained as document text.
+
+### Optional smart review of Word imports
+
+- The upload step offers an opt-in review using the active AI provider. Only bounded context around unmatched blanks and summaries of eligible tables are sent.
+- AI identifies existing source positions and supported types. The importer validates suggestions, preserves source prose, and binds suggestions to the previewed file hash. The manager can override a table recommendation; provider failures fall back to the normal preview.
