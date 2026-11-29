@@ -5,6 +5,7 @@ namespace App\Filament\Resources\FormSubmissions\Schemas;
 use App\Filament\Support\DynamicFormFieldBuilder;
 use App\Models\FormField;
 use App\Models\FormTemplate;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
@@ -73,11 +74,9 @@ class FormSubmissionForm
                             return [];
                         }
 
-                        return FormTemplate::query()
-                            ->find($templateId)
-                            ?->generalFields
-                            ->map(fn ($field) => DynamicFormFieldBuilder::make($field))
-                            ->all() ?? [];
+                        $template = FormTemplate::query()->find($templateId);
+
+                        return $template ? self::fieldsFor($template) : [];
                     }),
 
                 // One-minute draft autosave: only on pages that actually have
@@ -85,5 +84,13 @@ class FormSubmissionForm
                 View::make('filament.forms.draft-autosave')
                     ->visible(fn ($livewire) => method_exists($livewire, 'autosaveDraft')),
             ]);
+    }
+
+    /** @return list<Field> */
+    public static function fieldsFor(FormTemplate $template, bool $preview = false): array
+    {
+        return $template->generalFields
+            ->map(fn (FormField $field): Field => DynamicFormFieldBuilder::make($field, $preview))
+            ->all();
     }
 }

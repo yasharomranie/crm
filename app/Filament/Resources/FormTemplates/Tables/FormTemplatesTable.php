@@ -2,7 +2,10 @@
 
 namespace App\Filament\Resources\FormTemplates\Tables;
 
+use App\Filament\Resources\FormSubmissions\Schemas\FormSubmissionForm;
+use App\Filament\Resources\FormTemplates\FormTemplateResource;
 use App\Models\FormTemplate;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -12,6 +15,9 @@ use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Text;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
@@ -36,6 +42,19 @@ class FormTemplatesTable
                 TrashedFilter::make(),
             ])
             ->recordActions([
+                Action::make('preview')
+                    ->label('پیش‌نمایش')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->color('gray')
+                    ->authorize(fn (FormTemplate $record): bool => ! $record->trashed() && FormTemplateResource::canView($record))
+                    ->modalHeading(fn (FormTemplate $record): string => 'پیش‌نمایش فرم «'.$record->title.'»')
+                    ->modalDescription('فیلدهای ثبت اولیهٔ فرم. می‌توانید مقادیر آزمایشی وارد کنید. بارگذاری فایل و دریافت موقعیت در پیش‌نمایش غیرفعال است.')
+                    ->modalWidth(Width::FiveExtraLarge)
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('بستن')
+                    ->unsavedChangesAlert(false)
+                    ->schema(fn (FormTemplate $record): array => FormSubmissionForm::fieldsFor($record, preview: true)
+                        ?: [Text::make('این قالب هنوز فیلدی برای ثبت اولیه ندارد.')->key('emptyPreview')]),
                 EditAction::make(),
                 // A soft delete never touches form_submissions.form_template_id
                 // (that foreign key is only ever checked on a real row

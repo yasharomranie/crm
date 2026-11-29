@@ -118,8 +118,12 @@
 
         <button
             type="button"
-            x-on:click="locate"
-            x-bind:disabled="locating"
+            @if ($isDisabled())
+                disabled
+            @else
+                x-on:click="locate"
+                x-bind:disabled="locating"
+            @endif
             class="fi-btn fi-btn-size-sm inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-500 disabled:opacity-60"
         >
             <span x-show="! locating">دریافت موقعیت فعلی</span>
