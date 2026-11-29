@@ -187,6 +187,79 @@ class WordFormImportTest extends TestCase
         app(WordFormImporter::class)->import($docx->getRealPath(), 'form.docx', User::factory()->create()->id, [1 => 'task_table']);
     }
 
+    public function test_word_textboxes_use_one_compatible_representation_and_keep_distinct_inputs(): void
+    {
+        $docx = $this->wordFile(<<<'XML'
+            <w:p><w:r><w:t xml:space="preserve">"صورتجلسه آزمایشی"     تاریخ جلسه: ....   شماره: ....</w:t></w:r></w:p>
+            <w:p>
+              <w:r>
+                <mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">
+                  <mc:Choice Requires="wps"><w:drawing><w:txbxContent>
+                    <w:p><w:r><w:t>بررسی تجهیزات </w:t><w:sym w:font="Wingdings 2" w:char="F0A3"/><w:t> آب وصل است ☐ دوربین روشن است □ گزارش خرابی: ..........</w:t></w:r></w:p>
+                    <w:p><w:r><w:t>....................</w:t></w:r></w:p>
+                  </w:txbxContent></w:drawing></mc:Choice>
+                  <mc:Fallback><w:pict><w:txbxContent>
+                    <w:p><w:r><w:t>بررسی تجهیزات </w:t><w:sym w:font="Wingdings 2" w:char="F0A3"/><w:t> آب وصل است ☐ دوربین روشن است □ گزارش خرابی: ..........</w:t></w:r></w:p>
+                  </w:txbxContent></w:pict></mc:Fallback>
+                </mc:AlternateContent>
+              </w:r>
+            </w:p>
+            <w:p><w:r><w:t xml:space="preserve">پیگیری شود.   نام و امضاء دبیر: ..........   نام و امضاء مسئول: ..........</w:t></w:r></w:p>
+            XML);
+
+        $draft = app(WordFormImporter::class)->analyze($docx->getRealPath(), 'test.docx');
+
+        $this->assertSame('صورتجلسه آزمایشی', $draft['title']);
+        $this->assertSame([
+            'تاریخ جلسه', 'شماره', 'بررسی تجهیزات', 'آب وصل است', 'دوربین روشن است', 'گزارش خرابی', 'نام و امضاء دبیر', 'نام و امضاء مسئول',
+        ], array_column($draft['fields'], 'label'));
+        $this->assertSame([
+            FormFieldType::DateJalali, FormFieldType::Text, FormFieldType::Checkbox, FormFieldType::Checkbox,
+            FormFieldType::Checkbox, FormFieldType::Text, FormFieldType::Signature, FormFieldType::Signature,
+        ], array_column($draft['fields'], 'field_type'));
+        $this->assertSame(1, substr_count($draft['document_template'], 'بررسی تجهیزات'));
+        $this->assertStringNotContainsString('....', $draft['document_template']);
+        $this->assertSame([], $draft['candidates']);
+        $this->assertSame([], $draft['warnings']);
+    }
+
+    public function test_word_task_table_identifies_weekly_agenda_and_explicitly_reports_column_mapping(): void
+    {
+        $docx = $this->wordFile(<<<'XML'
+            <w:p><w:r><w:t>موارد مربوط به جلسه -دستور کارهای هفته جاری و جدید : ثابت</w:t></w:r></w:p>
+            <w:tbl>
+              <w:tr>
+                <w:tc><w:p><w:r><w:t>ردیف</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p><w:r><w:t>شرح</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p><w:r><w:t>مسئول اجرا</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p><w:r><w:t>شروع</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p><w:r><w:t>پایان</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p><w:r><w:t>توضیحات و درجه اولویت</w:t></w:r></w:p></w:tc>
+              </w:tr>
+              <w:tr><w:tc><w:p><w:r><w:t>۱</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr>
+            </w:tbl>
+            XML);
+
+        $importer = app(WordFormImporter::class);
+        $draft = $importer->analyze($docx->getRealPath(), 'test.docx');
+        $this->assertSame('task_table', $draft['tables'][2]['proposed_type']);
+        $this->assertContains('table', $draft['tables'][2]['allowed_types']);
+        $this->assertStringContainsString('فیلد «شروع» ندارد', $draft['tables'][2]['reason']);
+        $this->assertStringContainsString('«پایان» به «مهلت»', $draft['tables'][2]['reason']);
+        $this->assertStringContainsString('«توضیح» و «اولویت»', $draft['tables'][2]['reason']);
+
+        $template = $importer->import($docx->getRealPath(), 'test.docx', User::factory()->create()->id)['template'];
+
+        $this->assertFalse($template->is_active);
+        $this->assertSame(FormFieldType::TaskTable, $template->fields()->sole()->field_type);
+        $this->assertStringContainsString('فیلد «شروع» ندارد', $template->description);
+        $this->assertDatabaseCount('tasks', 0);
+
+        $ordinary = $importer->analyze($docx->getRealPath(), 'test.docx', [2 => 'table']);
+        $this->assertSame(['شروع', 'پایان'], array_slice(array_column($ordinary['fields'][0]['table_columns'], 'label'), 2, 2));
+        $this->assertSame(['date_jalali', 'date_jalali'], array_slice(array_column($ordinary['fields'][0]['table_columns'], 'type'), 2, 2));
+    }
+
     private function wordFile(string $body): UploadedFile
     {
         $temporaryFile = tmpfile();

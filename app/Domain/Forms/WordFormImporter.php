@@ -21,6 +21,8 @@ class WordFormImporter
 
     private const PLACEHOLDER = '[._ـ·․⋅]{2,}|…+|[☐□]|\[[ ]*\]|\([ ]*\)|\t';
 
+    private const MC_NAMESPACE = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+
     private const WORD_NAMESPACES = [
         'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
         'http://purl.oclc.org/ooxml/wordprocessingml/main',
@@ -74,13 +76,17 @@ class WordFormImporter
         $tables = [];
         $candidates = [];
         $precedingText = '';
+        $previousHasInput = false;
 
-        foreach ($xpath->query('/w:document/w:body/*') as $index => $block) {
-            $position = $index + 1;
+        $position = 0;
+
+        foreach ($this->blocks($xpath, $xpath->query('/w:document/w:body')->item(0)) as $block) {
+            $position++;
 
             if ($block->namespaceURI !== $xpath->document->documentElement->namespaceURI) {
                 $warnings[] = "ساختار بخش {$position} خودکار تبدیل نشد. آن را در Word بررسی کنید.";
                 $precedingText = '';
+                $previousHasInput = false;
 
                 continue;
             }
@@ -92,20 +98,28 @@ class WordFormImporter
                     continue;
                 }
 
-                if (count($document) === 0 && $this->isTitle($xpath, $block, $text)) {
-                    $title = trim($text);
+                if ($previousHasInput && $this->isContinuation($text)) {
+                    continue;
                 }
 
+                if ($document === []) {
+                    $title = $this->titleFromParagraph($xpath, $block, $text) ?? $title;
+                }
+
+                $fieldCount = count($fields);
                 $document[] = $this->paragraph($text, $position, $precedingText, $fields, $warnings, $candidates, $blankSuggestions);
+                $previousHasInput = count($fields) > $fieldCount;
                 $precedingText = trim($text);
             } elseif ($block->localName === 'tbl') {
                 [$table, $html] = $this->table($xpath, $block, $position, $precedingText, $tableOverrides[$position] ?? null, $fields, $warnings);
                 $tables[$position] = $table;
                 $document[] = $html;
                 $precedingText = '';
+                $previousHasInput = false;
             } elseif ($block->localName !== 'sectPr') {
                 $warnings[] = "ساختار بخش {$position} خودکار تبدیل نشد. آن را در Word بررسی کنید.";
                 $precedingText = '';
+                $previousHasInput = false;
             }
 
             if (count($fields) > self::MAX_FIELDS) {
@@ -117,7 +131,7 @@ class WordFormImporter
             throw new InvalidArgumentException('جدول انتخاب‌شده در فایل Word پیدا نشد.');
         }
 
-        if ($xpath->query('//w:sdt | //w:fldSimple | //w:fldChar | //w:drawing | //w:pict | //w:object')->length > 0) {
+        if ($xpath->query('//w:sdt | //w:fldSimple | //w:fldChar | //w:drawing[not(.//w:txbxContent)] | //w:pict[not(.//w:txbxContent)] | //w:object')->length > 0) {
             $warnings[] = 'سند دارای کنترل Word، فیلد داخلی یا تصویر است. ورودی‌های احتمالی این بخش‌ها را در فایل اصلی بررسی کنید.';
         }
 
@@ -174,7 +188,45 @@ class WordFormImporter
             throw new InvalidArgumentException('بدنهٔ سند Word پیدا نشد.');
         }
 
+        $this->selectCompatibleMarkup($xpath);
+
         return $xpath;
+    }
+
+    /** Select one Word representation per alternate-content wrapper. */
+    private function selectCompatibleMarkup(DOMXPath $xpath): void
+    {
+        $xpath->registerNamespace('mc', self::MC_NAMESPACE);
+        $alternates = iterator_to_array($xpath->query('//mc:AlternateContent'), false);
+
+        foreach (array_reverse($alternates) as $alternate) {
+            $chosen = $xpath->query('(./mc:Choice | ./mc:Fallback)[.//w:p or .//w:tbl or .//w:txbxContent]', $alternate)->item(0)
+                ?? $xpath->query('./mc:Choice | ./mc:Fallback', $alternate)->item(0);
+
+            while ($chosen?->firstChild !== null) {
+                $alternate->parentNode->insertBefore($chosen->firstChild, $alternate);
+            }
+
+            $alternate->parentNode->removeChild($alternate);
+        }
+    }
+
+    /** @return \Generator<int, DOMElement> */
+    private function blocks(DOMXPath $xpath, DOMElement $container): \Generator
+    {
+        foreach ($xpath->query('./*', $container) as $block) {
+            yield $block;
+
+            if ($block->localName !== 'p' || $block->namespaceURI !== $container->namespaceURI) {
+                continue;
+            }
+
+            $depth = $xpath->query('ancestor::w:txbxContent', $block)->length + 1;
+
+            foreach ($xpath->query('.//w:txbxContent[count(ancestor::w:txbxContent) = '.($depth - 1).']', $block) as $textbox) {
+                yield from $this->blocks($xpath, $textbox);
+            }
+        }
     }
 
     private function text(DOMXPath $xpath, DOMElement $node): string
@@ -187,24 +239,49 @@ class WordFormImporter
             $tabStops[] = in_array($stop->getAttributeNS($stop->namespaceURI, 'leader'), ['dot', 'hyphen', 'underscore', 'middleDot', 'heavy'], true);
         }
 
-        foreach ($xpath->query('.//w:t | .//w:r/w:tab | .//w:r/w:br | .//w:r/w:cr', $node) as $part) {
+        $depth = $xpath->query('ancestor::w:txbxContent', $node)->length;
+        $parts = '(.//w:t | .//w:r/w:tab | .//w:r/w:br | .//w:r/w:cr | .//w:r/w:sym)[count(ancestor::w:txbxContent) = '.$depth.']';
+
+        foreach ($xpath->query($parts, $node) as $part) {
             $text .= match ($part->localName) {
                 't' => str_replace(["\t", "\r", "\n"], ' ', $part->textContent),
-                'tab' => ($tabStops[$tabIndex++] ?? false) ? "\t" : ' ',
+                'tab' => ($tabStops[$tabIndex++] ?? false) ? "\t" : '  ',
+                'sym' => $this->symbol($part),
                 default => "\n",
             };
         }
 
-        return trim(preg_replace('/\p{Z}+/u', ' ', $text) ?? '', " \r\n");
+        return trim(preg_replace('/ {2,}/u', '  ', preg_replace('/\p{Z}/u', ' ', $text) ?? '') ?? '', " \r\n");
     }
 
-    private function isTitle(DOMXPath $xpath, DOMElement $block, string $text): bool
+    private function symbol(DOMElement $node): string
     {
+        $font = strtolower($node->getAttributeNS($node->namespaceURI, 'font'));
+        $code = strtoupper($node->getAttributeNS($node->namespaceURI, 'char'));
+
+        return $font === 'wingdings 2' && in_array($code, ['F0A3', '00A3'], true) ? '☐' : ' ';
+    }
+
+    private function titleFromParagraph(DOMXPath $xpath, DOMElement $block, string $text): ?string
+    {
+        if (preg_match('/^(?:"|«)((?:فرم|صورت[‌ ]?جلسه)\s+[^"»]{1,90})(?:"|»)/u', $text, $quoted)) {
+            return trim($quoted[1]);
+        }
+
         $style = $xpath->query('./w:pPr/w:pStyle/@w:val', $block)->item(0)?->nodeValue;
 
-        return in_array(strtolower($style ?? ''), ['title', 'heading1'], true)
+        if (in_array(strtolower($style ?? ''), ['title', 'heading1'], true)
             || (mb_strlen($text) <= 100 && preg_match('/^(فرم|صورت[‌ ]?جلسه)\s+[^:：]+$/u', $text)
-                && ! preg_match('/'.self::PLACEHOLDER.'/u', $text));
+                && ! preg_match('/'.self::PLACEHOLDER.'/u', $text))) {
+            return trim($text);
+        }
+
+        return null;
+    }
+
+    private function isContinuation(string $text): bool
+    {
+        return preg_match('/^[\s._ـ·․⋅…]{4,}$/u', trim($text)) === 1;
     }
 
     private function paragraph(string $text, int $position, string $precedingText, array &$fields, array &$warnings, array &$candidates, array $suggestions): string
@@ -217,11 +294,11 @@ class WordFormImporter
             return '<p>'.$this->escape($text).' {{'.$choice['field_key'].'}}</p>';
         }
 
-        if (preg_match_all('/[☐□]/u', $text) > 1
-            || preg_match('/\((?:انتخاب تکی|انتخاب یک گزینه|لیست کشویی|فهرست کشویی)\)/u', $text)) {
-            $warnings[] = "گزینه‌های بخش {$position} گروه‌بندی خودکار نشدند. آن‌ها را در Word بررسی کنید.";
+        $unresolvedCheckboxGroup = preg_match('/^[☐□]/u', $text) === 1
+            || preg_match('/\((?:انتخاب تکی|انتخاب یک گزینه|لیست کشویی|فهرست کشویی)\)/u', $text) === 1;
 
-            return '<p>'.$this->escape($text).'</p>';
+        if ($unresolvedCheckboxGroup) {
+            $warnings[] = "گزینه‌های بخش {$position} گروه‌بندی خودکار نشدند. آن‌ها را در Word بررسی کنید.";
         }
 
         preg_match_all('/'.self::PLACEHOLDER.'/u', $text, $matches, PREG_OFFSET_CAPTURE);
@@ -229,17 +306,30 @@ class WordFormImporter
         $cursor = 0;
         $previousEnd = 0;
         $hasUnrecognizedBlank = false;
+        $recognizedField = false;
 
         foreach ($matches[0] as $index => [$blank, $offset]) {
             $prefix = substr($text, $previousEnd, $offset - $previousEnd);
             $previousEnd = $offset + strlen($blank);
 
-            if (! preg_match('/(?:^|[|\n؛،])\s*(?<label>\*?[\p{L}\p{N}][\p{L}\p{M}\p{N}\x{200c}-\x{200f} ()\/*-]{0,79}?) *(?<colon>[:：]?) *$/u', $prefix, $label)
-                || ($label['colon'] === '' && ($blank === '☐' || $blank === '□'))
+            $checkbox = in_array($blank, ['☐', '□'], true);
+
+            if ($checkbox && $unresolvedCheckboxGroup) {
+                continue;
+            }
+
+            if ($recognizedField && trim($prefix) === '' && $this->isContinuation($blank)) {
+                $fragments[] = $this->escape(substr($text, $cursor, $offset - $cursor));
+                $cursor = $previousEnd;
+
+                continue;
+            }
+
+            if (! preg_match('/(?:^|[|\n؛،"»]| {2}|\/{2,}|(?<=[.!?؟]) )\s*(?<label>\*?[\p{L}\p{N}](?:(?! {2}|\/{2})[\p{L}\p{M}\p{N}\x{200c}-\x{200f} ،()\/*-]){0,79}?) *(?<colon>[:：]?) *$/u', $prefix, $label)
                 || ($label['colon'] === '' && $blank === '…' && ! str_ends_with($prefix, ' '))) {
                 $id = "{$position}:{$index}";
 
-                if (count($candidates) < 24 && ! in_array($blank, ['☐', '□'], true)) {
+                if (count($candidates) < 24 && ! $checkbox) {
                     $candidates[$id] = [
                         'before' => mb_substr(trim($text) === $blank ? $precedingText : substr($text, 0, $offset), -100),
                         'after' => mb_substr(substr($text, $previousEnd), 0, 70),
@@ -255,10 +345,15 @@ class WordFormImporter
                 $field = $this->field($suggestions[$id]['label'], count($fields));
                 $field['field_type'] = FormFieldType::from($suggestions[$id]['type']);
             } else {
-                $field = $this->field(trim($label['label']), count($fields), $blank === '☐' || $blank === '□');
+                $field = $this->field(trim($label['label']), count($fields), $checkbox);
+
+                if ($field['field_type'] === FormFieldType::Text && mb_strlen($blank) >= 45 && $this->isContinuation($blank)) {
+                    $field['field_type'] = FormFieldType::Textarea;
+                }
             }
 
             $fields[] = $field;
+            $recognizedField = true;
             $fragments[] = $this->escape(substr($text, $cursor, $offset - $cursor)).'{{'.$field['field_key'].'}}';
             $cursor = $offset + strlen($blank);
         }
@@ -266,7 +361,7 @@ class WordFormImporter
         $remainder = substr($text, $cursor);
 
         if ($matches[0] === [] && preg_match('/^(.{1,80}?)\s*[:：]$/u', $text, $match)
-            && ! preg_match('/^(?:راهنما|توجه|تذکر|نکته|شرایط|دستورالعمل|جدول)$/u', trim($match[1]))
+            && ! preg_match('/^(?:راهنما|توجه|تذکر|نکته|شرایط|دستورالعمل|جدول)$|^پر کردن /u', trim($match[1]))
             && ! $this->isTaskHeading($match[1])) {
             $field = $this->field(trim($match[1]), count($fields));
             $fields[] = $field;
@@ -342,6 +437,7 @@ class WordFormImporter
         $headers = $complex ? null : $this->repeatableHeaders($rows);
         $proposed = 'skip';
         $allowed = ['skip'];
+        $taskMappings = [];
         $reason = 'جدول ثابت یا مبهم است؛ محتوای آن در متن سند می‌ماند.';
 
         if ($headers !== null) {
@@ -351,6 +447,7 @@ class WordFormImporter
 
             if ($this->supportsTaskTable($headers)) {
                 $allowed[] = FormFieldType::TaskTable->value;
+                $taskMappings = $this->taskMappingWarnings($headers);
 
                 if ($this->hasTaskIntent($headers, $precedingText)) {
                     $proposed = FormFieldType::TaskTable->value;
@@ -365,7 +462,11 @@ class WordFormImporter
             throw new InvalidArgumentException("نوع انتخاب‌شده برای جدول بخش {$position} با ساختار فایل سازگار نیست.");
         }
 
-        $previewHeaders = array_slice(array_filter($rows[0] ?? [], fn (string $header): bool => $header !== ''), 0, 5);
+        if ($selected === FormFieldType::TaskTable->value && $taskMappings !== []) {
+            $reason .= ' '.implode(' ', $taskMappings);
+        }
+
+        $previewHeaders = array_slice(array_filter($rows[0] ?? [], fn (string $header): bool => $header !== ''), 0, 6);
         $metadata = [
             'label' => $label.($previewHeaders === [] ? '' : ' — '.implode('، ', array_map(fn (string $header): string => mb_strimwidth($header, 0, 40, '…'), $previewHeaders))),
             'proposed_type' => $proposed,
@@ -395,6 +496,10 @@ class WordFormImporter
             ], $headers, array_keys($headers));
         } else {
             $warnings[] = "جدول بخش {$position} وظیفه‌ساز است. پس از تأیید نهایی فرم، ردیف‌ها برای مسئول‌های انتخاب‌شده وظیفه می‌سازند.";
+
+            foreach ($taskMappings as $mapping) {
+                $warnings[] = "جدول بخش {$position}: {$mapping}";
+            }
         }
 
         $fields[] = $field;
@@ -446,9 +551,10 @@ class WordFormImporter
         $columns = array_map(fn (string $header): ?string => match (true) {
             preg_match('/^(?:شرح(?: (?:وظیفه|مصوبه|اقدام))?|عنوان (?:وظیفه|مصوبه|اقدام)|(?:وظیفه|مصوبه|اقدام)(?: لازم)?)$/u', $this->normalizedLabel($header)) === 1 => 'title',
             preg_match('/^(?:مسئول|مسوول)(?: (?:اجرا|پیگیری|انجام|اقدام|وظیفه|مصوبه))?$/u', $this->normalizedLabel($header)) === 1 => 'assignee',
-            preg_match('/^(?:مهلت(?: (?:اجرا|پیگیری|انجام))?|تاریخ (?:موعد|انجام|اجرا|سررسید|پایان)|موعد(?: انجام)?)$/u', $this->normalizedLabel($header)) === 1 => 'due',
+            preg_match('/^(?:مهلت(?: (?:اجرا|پیگیری|انجام))?|تاریخ (?:موعد|انجام|اجرا|سررسید|پایان)|موعد(?: انجام)?|پایان)$/u', $this->normalizedLabel($header)) === 1 => 'due',
             preg_match('/^اولویت(?: (?:اجرا|انجام))?$/u', $this->normalizedLabel($header)) === 1 => 'priority',
-            preg_match('/^(?:توضیح(?:ات)?|یادداشت|ملاحظات)$/u', $this->normalizedLabel($header)) === 1 => 'note',
+            preg_match('/^(?:توضیح(?:ات)?|یادداشت|ملاحظات|توضیحات و (?:درجه )?اولویت)$/u', $this->normalizedLabel($header)) === 1 => 'note',
+            preg_match('/^(?:تاریخ )?شروع$/u', $this->normalizedLabel($header)) === 1 => 'unsupported_start',
             default => null,
         }, $headers);
 
@@ -456,6 +562,27 @@ class WordFormImporter
             && count(array_unique($columns)) === count($columns)
             && in_array('title', $columns, true)
             && in_array('assignee', $columns, true);
+    }
+
+    /**
+     * @param  list<string>  $headers
+     * @return list<string>
+     */
+    private function taskMappingWarnings(array $headers): array
+    {
+        $warnings = [];
+
+        foreach (array_map($this->normalizedLabel(...), $headers) as $header) {
+            if (preg_match('/^(?:تاریخ )?شروع$/u', $header)) {
+                $warnings[] = 'جدول وظیفه‌ساز فیلد «شروع» ندارد. برای ثبت تاریخ شروع، جدول معمولی را انتخاب کنید.';
+            } elseif (in_array($header, ['پایان', 'تاریخ پایان'], true)) {
+                $warnings[] = 'ستون «پایان» به «مهلت» تبدیل می‌شود.';
+            } elseif (preg_match('/^توضیحات و (?:درجه )?اولویت$/u', $header)) {
+                $warnings[] = 'ستون «توضیحات و درجه اولویت» به دو فیلد «توضیح» و «اولویت» تبدیل می‌شود.';
+            }
+        }
+
+        return $warnings;
     }
 
     private function hasTaskIntent(array $headers, string $precedingText): bool
@@ -466,10 +593,9 @@ class WordFormImporter
 
     private function isTaskHeading(string $text): bool
     {
-        $heading = $this->normalizedLabel($text);
+        $heading = mb_substr($this->normalizedLabel($text), 0, 100);
 
-        return mb_strlen($heading) <= 100
-            && preg_match('/^(?:جدول )?(?:مصوبات|اقدامات|وظایف|دستور کار|دستورکار)(?:\s|[:：]|$)/u', $heading) === 1;
+        return preg_match('/(?:^|[-–—]) *(?:جدول )?(?:مصوبات|اقدامات|وظایف|دستور ?کار(?:های|ها)?)(?:\s|[:：]|$)/u', $heading) === 1;
     }
 
     /** @param list<list<string>> $rows */
@@ -522,8 +648,9 @@ class WordFormImporter
             preg_match('/^(?:انتخاب پیمانکار|پیمانکار از فهرست)(?:\s|$)/u', $label) === 1 => FormFieldType::Contractor,
             preg_match('/^(?:GPS|مختصات جغرافیایی|موقعیت مکانی)(?:\s|$)/iu', $label) === 1 => FormFieldType::Gps,
             preg_match('/^(?:بارگذاری|آپلود|پیوست فایل|فایل پیوست)(?:\s|$)/u', $label) === 1 => FormFieldType::File,
-            preg_match('/^(?:تاریخ|مهلت)(?:\s|$)/u', $label) === 1 => FormFieldType::DateJalali,
-            preg_match('/^امضا(?:ی|\s|$)/u', $label) === 1 => FormFieldType::Signature,
+            preg_match('/^(?:(?:تاریخ|مهلت)(?:\s|$)|شروع$|پایان$)/u', $label) === 1 => FormFieldType::DateJalali,
+            preg_match('/^(?:نام و )?امضا(?:ی|ء|\s|$)/u', $label) === 1 => FormFieldType::Signature,
+            preg_match('/(?:^| )علت(?: |$)/u', $label) === 1 => FormFieldType::Textarea,
             preg_match('/^(?:تعداد|مبلغ|قیمت|درصد|متراژ)(?:\s|$)/u', $label) === 1 => FormFieldType::Number,
             preg_match('/^(?:شرح|توضیحات|نشانی|آدرس|ملاحظات)(?:\s|$)/u', $label) === 1 => FormFieldType::Textarea,
             default => FormFieldType::Text,

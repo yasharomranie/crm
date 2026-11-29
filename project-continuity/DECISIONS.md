@@ -169,3 +169,8 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 
 - The upload step offers an opt-in review using the active AI provider. Only bounded context around unmatched blanks and summaries of eligible tables are sent.
 - AI identifies existing source positions and supported types. The importer validates suggestions, preserves source prose, and binds suggestions to the previewed file hash. The manager can override a table recommendation; provider failures fall back to the normal preview.
+
+### Commission minutes Word layout
+
+- Read the selected representation of Word text boxes once and retain their paragraph boundaries. Recognize independent checkboxes separately from option groups and fold dotted continuation lines into the preceding long answer where the source supports it.
+- Recognize empty task grids with an explicit agenda heading and mapped action and assignee columns. Surface unsupported source columns and mappings in the preview, and continue to use the existing task-table schema.
