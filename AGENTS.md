@@ -45,3 +45,7 @@ php artisan boost:install
 
 Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
 </laravel-boost-guidelines>
+
+## CRM product proposal review in Codex
+
+When the owner proposes a new feature, UX change, or workflow change for this CRM, ask the `product-design-lead` subagent to review it before proposing an implementation plan. Pass the user's proposal, constraints, and the specific evidence already available. Use one subagent review per proposal unless new information changes the decision. Summarize its recommendation and phased roadmap in the user's language. If the owner asks only for a review, stop after the roadmap. Skip delegation for routine fixes, status questions, and requests that explicitly skip product review.
