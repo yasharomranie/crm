@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Forms\WordFormImporter;
 use App\Enums\FormFieldType;
 use App\Filament\Resources\FormTemplates\FormTemplateResource;
 use App\Filament\Resources\FormTemplates\Pages\ListFormTemplates;
@@ -108,6 +109,82 @@ class WordFormImportTest extends TestCase
             ->assertActionHidden('importWord');
 
         $this->assertDatabaseCount('form_templates', 0);
+    }
+
+    public function test_analyzes_multiple_unpunctuated_labels_tab_leaders_and_explicit_choices(): void
+    {
+        $docx = $this->wordFile(<<<'XML'
+            <w:p><w:r><w:t>نام ........ تاریخ ورود ____ توضیحات …</w:t></w:r></w:p>
+            <w:p>
+              <w:pPr><w:tabs><w:tab w:val="left" w:pos="1920" w:leader="dot"/><w:tab w:val="left" w:pos="3840" w:leader="underscore"/></w:tabs></w:pPr>
+              <w:r><w:t>موقعیت مکانی</w:t><w:tab/><w:t>فایل پیوست</w:t><w:tab/></w:r>
+            </w:p>
+            <w:p><w:r><w:t>انتخاب پیمانکار ....</w:t></w:r></w:p>
+            <w:p><w:r><w:t>وضعیت (انتخاب تکی): ☐ فعال ☐ غیرفعال</w:t></w:r></w:p>
+            <w:p><w:r><w:t>استان (لیست کشویی): تهران | البرز</w:t></w:r></w:p>
+            XML);
+
+        $draft = app(WordFormImporter::class)->analyze($docx->getRealPath(), $docx->getClientOriginalName());
+
+        $this->assertSame([
+            'نام', 'تاریخ ورود', 'توضیحات', 'موقعیت مکانی', 'فایل پیوست', 'انتخاب پیمانکار', 'وضعیت', 'استان',
+        ], array_column($draft['fields'], 'label'));
+        $this->assertSame([
+            FormFieldType::Text, FormFieldType::DateJalali, FormFieldType::Textarea, FormFieldType::Gps,
+            FormFieldType::File, FormFieldType::Contractor, FormFieldType::Radio, FormFieldType::Select,
+        ], array_column($draft['fields'], 'field_type'));
+        $this->assertSame(['option_1' => 'فعال', 'option_2' => 'غیرفعال'], $draft['fields'][6]['options']);
+        $this->assertSame(['option_1' => 'تهران', 'option_2' => 'البرز'], $draft['fields'][7]['options']);
+        $this->assertSame([], $draft['warnings']);
+        $this->assertDatabaseCount('form_templates', 0);
+    }
+
+    public function test_task_intent_and_numbered_rows_are_classified_without_changing_fixed_tables(): void
+    {
+        $docx = $this->wordFile(<<<'XML'
+            <w:p><w:r><w:t>جدول مصوبات:</w:t></w:r></w:p>
+            <w:tbl>
+              <w:tr><w:tc><w:p><w:r><w:t>ردیف</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>شرح</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>مسئول اجرا</w:t></w:r></w:p></w:tc></w:tr>
+              <w:tr><w:tc><w:p><w:r><w:t>۱</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr>
+              <w:tr><w:tc><w:p><w:r><w:t>۲</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr>
+            </w:tbl>
+            <w:tbl>
+              <w:tr><w:tc><w:p><w:r><w:t>عنوان</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>مقدار</w:t></w:r></w:p></w:tc></w:tr>
+              <w:tr><w:tc><w:p><w:r><w:t>مقدار ثابت</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc></w:tr>
+            </w:tbl>
+            XML);
+
+        $importer = app(WordFormImporter::class);
+        $draft = $importer->analyze($docx->getRealPath(), 'minutes.docx');
+
+        $this->assertSame('task_table', $draft['tables'][2]['proposed_type']);
+        $this->assertSame(['skip', 'table', 'task_table'], $draft['tables'][2]['allowed_types']);
+        $this->assertStringContainsString('مسئول اجرا', $draft['tables'][2]['label']);
+        $this->assertSame('skip', $draft['tables'][3]['proposed_type']);
+        $this->assertSame(['skip'], $draft['tables'][3]['allowed_types']);
+        $this->assertSame([FormFieldType::TaskTable], array_column($draft['fields'], 'field_type'));
+        $this->assertStringContainsString('<td>مقدار ثابت</td>', $draft['document_template']);
+
+        $result = $importer->import($docx->getRealPath(), 'minutes.docx', User::factory()->create()->id, [2 => 'table']);
+        $field = $result['template']->fields()->sole();
+
+        $this->assertSame(FormFieldType::Table, $field->field_type);
+        $this->assertSame(['شرح', 'مسئول اجرا'], array_column($field->table_columns, 'label'));
+        $this->assertSame(2, $field->table_default_rows);
+    }
+
+    public function test_a_fixed_table_cannot_be_forced_into_creating_tasks(): void
+    {
+        $docx = $this->wordFile(<<<'XML'
+            <w:tbl>
+              <w:tr><w:tc><w:p><w:r><w:t>شرح وظیفه</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>مسئول</w:t></w:r></w:p></w:tc></w:tr>
+              <w:tr><w:tc><w:p><w:r><w:t>مقدار ثابت</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc></w:tr>
+            </w:tbl>
+            XML);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        app(WordFormImporter::class)->import($docx->getRealPath(), 'form.docx', User::factory()->create()->id, [1 => 'task_table']);
     }
 
     private function wordFile(string $body): UploadedFile

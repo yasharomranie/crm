@@ -134,3 +134,8 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 
 - PHP 8.5.13 / PHPUnit 12.5.35: `vendor/bin/phpunit --filter WordFormImportTest` passed (4 tests, 49 assertions). Covers the Filament upload action, persisted fields and escaped merge text, warnings, malformed/no-field archives and create permission.
 - Real owner documents and browser interaction remain untested.
+
+### Refined Word field detection
+
+- PHP 8.5.13 / PHPUnit 12.5.35 passed 74 related tests and 429 assertions. An independently generated Persian DOCX also produced five fields, including both table types and a Jalali date from a Word dot leader.
+- Owner documents and the interactive browser flow remain unverified.
