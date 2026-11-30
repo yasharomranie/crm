@@ -6,6 +6,7 @@ use App\Domain\Forms\WordFormImporter;
 use App\Enums\FormFieldType;
 use App\Filament\Resources\FormTemplates\FormTemplateResource;
 use App\Filament\Resources\FormTemplates\Pages\ListFormTemplates;
+use App\Models\FormSubmission;
 use App\Models\FormTemplate;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -258,6 +259,86 @@ class WordFormImportTest extends TestCase
         $ordinary = $importer->analyze($docx->getRealPath(), 'test.docx', [2 => 'table']);
         $this->assertSame(['شروع', 'پایان'], array_slice(array_column($ordinary['fields'][0]['table_columns'], 'label'), 2, 2));
         $this->assertSame(['date_jalali', 'date_jalali'], array_slice(array_column($ordinary['fields'][0]['table_columns'], 'type'), 2, 2));
+    }
+
+    public function test_fixed_label_matrix_creates_typed_fields_and_merges_values_into_their_cells(): void
+    {
+        $docx = $this->fixedGridWordFile();
+        $importer = app(WordFormImporter::class);
+        $draft = $importer->analyze($docx->getRealPath(), 'test.docx');
+
+        $this->assertSame('fixed_grid', $draft['tables'][2]['proposed_type']);
+        $this->assertSame(['skip', 'fixed_grid'], $draft['tables'][2]['allowed_types']);
+        $this->assertSame(['موضوع', 'دوره اول ...', 'دوره دوم', 'توضیحات: علت تغییر'], $draft['tables'][2]['grid']['headers']);
+        $this->assertSame([
+            'label' => 'بیشترین تعداد بازدید — دوره اول',
+            'value' => '……',
+            'id' => '2:0:1',
+            'type' => 'number',
+        ], $draft['tables'][2]['grid']['rows'][0][1]);
+        $this->assertNull($draft['tables'][2]['grid']['rows'][1][2]['id']);
+        $this->assertSame('ثابت', $draft['tables'][2]['grid']['rows'][1][2]['value']);
+
+        $template = $importer->import(
+            $docx->getRealPath(),
+            'test.docx',
+            User::factory()->create()->id,
+            gridOverrides: ['2:0:2' => 'text', '2:1:3' => 'skip'],
+        )['template'];
+
+        $this->assertFalse($template->is_active);
+        $fields = $template->fields;
+        $this->assertSame([
+            FormFieldType::Text, FormFieldType::Number, FormFieldType::Text, FormFieldType::Textarea, FormFieldType::Number,
+        ], $fields->pluck('field_type')->all());
+        $this->assertStringContainsString('<td>تعداد پست</td><td>{{field_5}}</td><td>ثابت</td><td></td>', $template->document_template);
+
+        $submission = FormSubmission::factory()->for($template, 'formTemplate')->create();
+        $submission->values()->create(['form_field_id' => $fields[1]->id, 'value_number' => 12]);
+        $submission->values()->create(['form_field_id' => $fields[3]->id, 'value_text' => 'توضیح <آزمایشی>']);
+
+        $this->assertStringContainsString(
+            '<td>بیشترین تعداد بازدید</td><td>۱۲.۰۰۰۰</td><td>..........</td><td>توضیح &lt;آزمایشی&gt;</td>',
+            $submission->mergedDocumentBody(),
+        );
+    }
+
+    public function test_fixed_matrix_can_be_kept_static_and_fixed_cells_cannot_be_overridden(): void
+    {
+        $docx = $this->fixedGridWordFile();
+        $importer = app(WordFormImporter::class);
+
+        $draft = $importer->analyze($docx->getRealPath(), 'test.docx', [2 => 'skip']);
+
+        $this->assertSame([FormFieldType::Text], array_column($draft['fields'], 'field_type'));
+        $this->assertStringContainsString('<td>تعداد پست</td><td></td><td>ثابت</td><td></td>', $draft['document_template']);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $importer->import($docx->getRealPath(), 'test.docx', User::factory()->create()->id, gridOverrides: ['2:1:2' => 'number']);
+    }
+
+    private function fixedGridWordFile(): UploadedFile
+    {
+        return $this->wordFile(<<<'XML'
+            <w:p><w:r><w:t>مسئول: ....</w:t></w:r></w:p>
+            <w:tbl>
+              <w:tr>
+                <w:tc><w:p><w:r><w:t>موضوع</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p><w:r><w:t>دوره اول ...</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p><w:r><w:t>دوره دوم</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p><w:r><w:t>توضیحات: علت تغییر</w:t></w:r></w:p></w:tc>
+              </w:tr>
+              <w:tr>
+                <w:tc><w:p><w:r><w:t>بیشترین تعداد بازدید</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p><w:r><w:t>……</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc>
+              </w:tr>
+              <w:tr>
+                <w:tc><w:p><w:r><w:t>تعداد پست</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p/></w:tc><w:tc><w:p><w:r><w:t>ثابت</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc>
+              </w:tr>
+            </w:tbl>
+            XML);
     }
 
     private function wordFile(string $body): UploadedFile
