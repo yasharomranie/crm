@@ -61,6 +61,47 @@ class WordFormImportPreviewTest extends TestCase
         $this->assertStringContainsString('<table>', $template->document_template);
     }
 
+    public function test_preview_applies_an_override_to_one_fixed_grid_cell(): void
+    {
+        $file = tmpfile();
+        $path = stream_get_meta_data($file)['uri'];
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($path, ZipArchive::OVERWRITE));
+        $zip->addFromString('word/document.xml', <<<'XML'
+            <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+              <w:body><w:tbl>
+                <w:tr><w:tc><w:p><w:r><w:t>موضوع</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>هفته قبل</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>توضیحات</w:t></w:r></w:p></w:tc></w:tr>
+                <w:tr><w:tc><w:p><w:r><w:t>تعداد بازدید</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr>
+                <w:tr><w:tc><w:p><w:r><w:t>تعداد پست</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr>
+              </w:tbl></w:body>
+            </w:document>
+            XML);
+        $zip->close();
+        $upload = UploadedFile::fake()->createWithContent('form.docx', file_get_contents($path));
+        fclose($file);
+
+        $preview = Livewire::actingAs(User::factory()->create())
+            ->test(ListFormTemplates::class)
+            ->mountAction('importWord')
+            ->fillForm(['document' => $upload])
+            ->goToNextWizardStep()
+            ->assertHasNoFormErrors()
+            ->assertSet('wordTablePreview.1.proposed_type', 'fixed_grid');
+
+        $cellId = $preview->get('wordTablePreview')[1]['grid']['rows'][0][1]['id'];
+        $preview->fillForm(['grid_overrides' => [$cellId => 'text']])
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $template = FormTemplate::query()->sole();
+        $this->assertSame([
+            FormFieldType::Text,
+            FormFieldType::Textarea,
+            FormFieldType::Number,
+            FormFieldType::Textarea,
+        ], $template->fields->pluck('field_type')->all());
+    }
+
     public function test_smart_review_maps_source_blanks_and_tables_without_rewriting_text(): void
     {
         AiProvider::factory()->create(['is_active' => true]);

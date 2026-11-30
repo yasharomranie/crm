@@ -170,3 +170,7 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 ### Form template preview
 
 - The template list exposes a preview of the initial submission fields using the production field builder. It supports inactive templates, excludes fields filled later in workflow, and offers no submission or upload.
+
+### Word report grids with fixed labels
+
+- Preserve report tables with fixed row labels. Recognized input cells get ordered fields and merge tags in their original cells. Keep whole-table and individual-cell overrides in the preview without changing the task-table schema.
