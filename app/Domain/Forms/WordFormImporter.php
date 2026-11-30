@@ -19,6 +19,8 @@ class WordFormImporter
 
     private const MAX_FIELDS = 200;
 
+    private const GRID_TYPES = ['number', 'textarea', 'text', 'skip'];
+
     private const PLACEHOLDER = '[._ـ·․⋅]{2,}|…+|[☐□]|\[[ ]*\]|\([ ]*\)|\t';
 
     private const MC_NAMESPACE = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
@@ -30,11 +32,12 @@ class WordFormImporter
 
     /**
      * @param  array<int, string>  $tableOverrides
+     * @param  array<string, string>  $gridOverrides
      * @return array{template: FormTemplate, warnings: list<string>}
      */
-    public function import(string $path, string $filename, int $creatorId, array $tableOverrides = [], array $blankSuggestions = []): array
+    public function import(string $path, string $filename, int $creatorId, array $tableOverrides = [], array $blankSuggestions = [], array $gridOverrides = []): array
     {
-        $draft = $this->analyze($path, $filename, $tableOverrides, $blankSuggestions);
+        $draft = $this->analyze($path, $filename, $tableOverrides, $blankSuggestions, $gridOverrides);
 
         if ($draft['fields'] === []) {
             throw new InvalidArgumentException('هیچ فیلد قابل تبدیل پیدا نشد. عنوان ورودی‌ها را کنار جای خالی بنویسید (مثلاً «نام: …»).');
@@ -64,9 +67,10 @@ class WordFormImporter
 
     /**
      * @param  array<int, string>  $tableOverrides
-     * @return array{title: string, document_template: string, fields: list<array<string, mixed>>, warnings: list<string>, tables: array<int, array{label: string, proposed_type: string, selected_type: string, reason: string, allowed_types: list<string>, context: string}>, candidates: array<string, array{before: string, after: string}>}
+     * @param  array<string, string>  $gridOverrides
+     * @return array{title: string, document_template: string, fields: list<array<string, mixed>>, warnings: list<string>, tables: array<int, array{label: string, proposed_type: string, selected_type: string, reason: string, allowed_types: list<string>, context: string, grid: ?array{headers: list<string>, rows: list<list<array{label: string, value: string, type: ?string, id: ?string}>>}}>, candidates: array<string, array{before: string, after: string}>}
      */
-    public function analyze(string $path, string $filename, array $tableOverrides = [], array $blankSuggestions = []): array
+    public function analyze(string $path, string $filename, array $tableOverrides = [], array $blankSuggestions = [], array $gridOverrides = []): array
     {
         $xpath = $this->readDocument($path);
         $title = pathinfo($filename, PATHINFO_FILENAME);
@@ -77,6 +81,13 @@ class WordFormImporter
         $candidates = [];
         $precedingText = '';
         $previousHasInput = false;
+        $gridCellIds = [];
+
+        foreach ($gridOverrides as $type) {
+            if (! in_array($type, self::GRID_TYPES, true)) {
+                throw new InvalidArgumentException('نوع انتخاب‌شده برای خانهٔ جدول معتبر نیست.');
+            }
+        }
 
         $position = 0;
 
@@ -111,8 +122,17 @@ class WordFormImporter
                 $previousHasInput = count($fields) > $fieldCount;
                 $precedingText = trim($text);
             } elseif ($block->localName === 'tbl') {
-                [$table, $html] = $this->table($xpath, $block, $position, $precedingText, $tableOverrides[$position] ?? null, $fields, $warnings);
+                [$table, $html] = $this->table($xpath, $block, $position, $precedingText, $tableOverrides[$position] ?? null, $gridOverrides, $fields, $warnings);
                 $tables[$position] = $table;
+
+                foreach ($table['grid']['rows'] ?? [] as $row) {
+                    foreach ($row as $cell) {
+                        if ($cell['id'] !== null) {
+                            $gridCellIds[$cell['id']] = true;
+                        }
+                    }
+                }
+
                 $document[] = $html;
                 $precedingText = '';
                 $previousHasInput = false;
@@ -129,6 +149,10 @@ class WordFormImporter
 
         if (array_diff_key($tableOverrides, $tables) !== []) {
             throw new InvalidArgumentException('جدول انتخاب‌شده در فایل Word پیدا نشد.');
+        }
+
+        if (array_diff_key($gridOverrides, $gridCellIds) !== []) {
+            throw new InvalidArgumentException('خانهٔ انتخاب‌شده برای ورود داده در جدول پیدا نشد.');
         }
 
         if ($xpath->query('//w:sdt | //w:fldSimple | //w:fldChar | //w:drawing[not(.//w:txbxContent)] | //w:pict[not(.//w:txbxContent)] | //w:object')->length > 0) {
@@ -411,6 +435,7 @@ class WordFormImporter
         int $position,
         string $precedingText,
         mixed $override,
+        array $gridOverrides,
         array &$fields,
         array &$warnings,
     ): array {
@@ -435,6 +460,7 @@ class WordFormImporter
         $label = "جدول بخش {$position}";
         $complex = $xpath->query('./w:tr/w:tc/w:tcPr/w:gridSpan | .//w:vMerge | .//w:hMerge | .//w:tbl | .//w:sdt | .//w:drawing | .//w:pict', $table)->length > 0;
         $headers = $complex ? null : $this->repeatableHeaders($rows);
+        $grid = $complex || $headers !== null ? null : $this->fixedGrid($rows, $position, $gridOverrides);
         $proposed = 'skip';
         $allowed = ['skip'];
         $taskMappings = [];
@@ -454,6 +480,10 @@ class WordFormImporter
                     $reason = 'عنوان اقدامات یا مصوبات و ستون‌های شرح و مسئول نشان می‌دهند ردیف‌ها قابل تبدیل به وظیفه هستند.';
                 }
             }
+        } elseif ($grid !== null) {
+            $proposed = 'fixed_grid';
+            $allowed[] = $proposed;
+            $reason = 'عنوان ردیف‌ها و ستون‌ها ثابت است و هر خانهٔ خالی پاسخ جداگانه دارد.';
         }
 
         $selected = $override ?? $proposed;
@@ -474,6 +504,7 @@ class WordFormImporter
             'reason' => $reason,
             'allowed_types' => $allowed,
             'context' => mb_substr($precedingText, 0, 100),
+            'grid' => $grid,
         ];
 
         if ($selected === 'skip') {
@@ -482,6 +513,10 @@ class WordFormImporter
             }
 
             return [$metadata, $this->staticTable($rows)];
+        }
+
+        if ($selected === 'fixed_grid') {
+            return [$metadata, $this->renderFixedGrid($rows, $grid['rows'], $fields)];
         }
 
         $field = $this->field($label, count($fields));
@@ -505,6 +540,102 @@ class WordFormImporter
         $fields[] = $field;
 
         return [$metadata, '<p>{{'.$field['field_key'].'}}</p>'];
+    }
+
+    /**
+     * @param  list<list<string>>  $rows
+     * @param  array<string, string>  $gridOverrides
+     * @return array{headers: list<string>, rows: list<list<array{label: string, value: string, type: ?string, id: ?string}>>}|null
+     */
+    private function fixedGrid(array $rows, int $position, array $gridOverrides): ?array
+    {
+        $headers = $rows[0] ?? [];
+        $bodyRows = array_slice($rows, 1);
+        $columnCount = count($headers);
+
+        if ($columnCount < 3 || count($bodyRows) < 2 || count($bodyRows) * ($columnCount - 1) > self::MAX_FIELDS
+            || ! in_array($this->normalizedLabel($headers[0]), ['موضوع', 'شاخص', 'عنوان', 'معیار', 'مورد'], true)) {
+            return null;
+        }
+
+        $columnLabels = array_map(fn (string $header): string => trim(preg_replace('/\s*(?:'.self::PLACEHOLDER.')\s*$/u', '', $header) ?? $header), $headers);
+
+        if (! array_all($columnLabels, fn (string $header): bool => $header !== '' && mb_strlen($header) <= 100)
+            || count(array_unique(array_map($this->normalizedLabel(...), $columnLabels))) !== $columnCount) {
+            return null;
+        }
+
+        $gridRows = [];
+        $seenLabels = [];
+
+        foreach ($bodyRows as $rowIndex => $row) {
+            $rowLabel = $row[0] ?? '';
+            $normalized = $this->normalizedLabel($rowLabel);
+
+            if (count($row) !== $columnCount || mb_strlen($rowLabel) > 150 || isset($seenLabels[$normalized])
+                || preg_match('/\p{L}/u', $rowLabel) !== 1 || ! array_any(array_slice($row, 1), $this->isBlankCell(...))) {
+                return null;
+            }
+
+            $seenLabels[$normalized] = true;
+            $cells = [];
+
+            foreach ($row as $columnIndex => $value) {
+                $id = $columnIndex > 0 && $this->isBlankCell($value) ? "{$position}:{$rowIndex}:{$columnIndex}" : null;
+                $label = $columnIndex > 0 ? $rowLabel.' — '.$columnLabels[$columnIndex] : $rowLabel;
+
+                $cells[] = [
+                    'label' => $label,
+                    'value' => $value,
+                    'id' => $id,
+                    'type' => $id === null ? null : ($gridOverrides[$id] ?? $this->gridFieldType($rowLabel, $columnLabels[$columnIndex])->value),
+                ];
+            }
+
+            $gridRows[] = $cells;
+        }
+
+        return ['headers' => $headers, 'rows' => $gridRows];
+    }
+
+    private function gridFieldType(string $rowLabel, string $columnLabel): FormFieldType
+    {
+        $columnType = $this->fieldType(preg_replace('/[:：]/u', ' ', $columnLabel) ?? $columnLabel);
+
+        if (in_array($columnType, [FormFieldType::Textarea, FormFieldType::Number], true)) {
+            return $columnType;
+        }
+
+        $row = $this->normalizedLabel($rowLabel);
+
+        return preg_match('/(?:^|[ (])(?:تعداد|مبلغ|درصد|قیمت|متراژ)(?:\s|$)/u', $row) === 1
+            ? FormFieldType::Number
+            : FormFieldType::Text;
+    }
+
+    /**
+     * @param  list<list<string>>  $rows
+     * @param  list<list<array{label: string, value: string, type: ?string, id: ?string}>>  $gridRows
+     * @param  list<array<string, mixed>>  $fields
+     */
+    private function renderFixedGrid(array $rows, array $gridRows, array &$fields): string
+    {
+        $tags = [];
+
+        foreach ($gridRows as $rowIndex => $row) {
+            foreach ($row as $columnIndex => $cell) {
+                if ($cell['type'] === null || $cell['type'] === 'skip') {
+                    continue;
+                }
+
+                $field = $this->field($cell['label'], count($fields));
+                $field['field_type'] = FormFieldType::from($cell['type']);
+                $fields[] = $field;
+                $tags[$rowIndex + 1][$columnIndex] = '{{'.$field['field_key'].'}}';
+            }
+        }
+
+        return $this->staticTable($rows, $tags);
     }
 
     /**
@@ -598,16 +729,19 @@ class WordFormImporter
         return preg_match('/(?:^|[-–—]) *(?:جدول )?(?:مصوبات|اقدامات|وظایف|دستور ?کار(?:های|ها)?)(?:\s|[:：]|$)/u', $heading) === 1;
     }
 
-    /** @param list<list<string>> $rows */
-    private function staticTable(array $rows): string
+    /**
+     * @param  list<list<string>>  $rows
+     * @param  array<int, array<int, string>>  $tags
+     */
+    private function staticTable(array $rows, array $tags = []): string
     {
         $html = '<table><tbody>';
 
-        foreach ($rows as $row) {
+        foreach ($rows as $rowIndex => $row) {
             $html .= '<tr>';
 
-            foreach ($row as $cell) {
-                $html .= '<td>'.$this->escape($cell).'</td>';
+            foreach ($row as $columnIndex => $cell) {
+                $html .= '<td>'.($tags[$rowIndex][$columnIndex] ?? $this->escape($cell)).'</td>';
             }
 
             $html .= '</tr>';

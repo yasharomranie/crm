@@ -14,7 +14,10 @@ use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Wizard\Step;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -85,9 +88,16 @@ class ListFormTemplates extends ListRecords
                             Group::make()
                                 ->statePath('table_overrides')
                                 ->schema(fn (): array => $this->tableReviewFields()),
+                            Group::make()
+                                ->statePath('grid_overrides')
+                                ->schema(fn (): array => $this->gridReviewFields()),
                         ]),
                 ])
-                ->action(fn (array $data) => $this->importWord($data['document'], $data['table_overrides'] ?? [])),
+                ->action(fn (array $data) => $this->importWord(
+                    $data['document'],
+                    $data['table_overrides'] ?? [],
+                    $data['grid_overrides'] ?? [],
+                )),
         ];
     }
 
@@ -126,6 +136,7 @@ class ListFormTemplates extends ListRecords
 
         if ($actionIndex !== null) {
             $this->mountedActions[$actionIndex]['data']['table_overrides'] = [];
+            $this->mountedActions[$actionIndex]['data']['grid_overrides'] = [];
         }
 
         $this->wordTablePreview = $analysis['tables'];
@@ -143,6 +154,7 @@ class ListFormTemplates extends ListRecords
             'table' => FormFieldType::Table->getLabel(),
             'task_table' => FormFieldType::TaskTable->getLabel(),
             'skip' => 'حفظ جدول در متن سند',
+            'fixed_grid' => 'ردیف ثابت با خانه‌های قابل‌پرکردن',
         ];
         $fields = [];
 
@@ -162,17 +174,68 @@ class ListFormTemplates extends ListRecords
                 ->placeholder($labels[$table['proposed_type']])
                 ->options(array_intersect_key($labels, array_flip($table['allowed_types'])))
                 ->native(false)
+                ->live()
                 ->columnSpanFull();
         }
 
         return $fields;
     }
 
-    private function importWord(mixed $document, array $tableOverrides): void
+    /** @return list<Section> */
+    private function gridReviewFields(): array
+    {
+        $types = [
+            'number' => FormFieldType::Number->getLabel(),
+            'textarea' => FormFieldType::Textarea->getLabel(),
+            'text' => FormFieldType::Text->getLabel(),
+            'skip' => 'خانهٔ ثابت',
+        ];
+        $sections = [];
+
+        foreach ($this->wordTablePreview as $position => $table) {
+            $grid = $table['grid'] ?? null;
+
+            if ($grid === null) {
+                continue;
+            }
+
+            $rows = [];
+
+            foreach ($grid['rows'] as $rowIndex => $row) {
+                $cells = [];
+
+                foreach ($row as $column => $cell) {
+                    $header = $grid['headers'][$column];
+
+                    $cells[] = $cell['id'] === null
+                        ? TextEntry::make("fixed_{$position}_{$rowIndex}_{$column}")
+                            ->label($header)
+                            ->state($cell['value'])
+                        : Select::make($cell['id'])
+                            ->label($header)
+                            ->placeholder($types[$cell['type']])
+                            ->options($types);
+                }
+
+                $rows[] = Grid::make(['md' => min(count($cells), 4)])->schema($cells);
+            }
+
+            $sections[] = Section::make($table['label'])
+                ->description('نوع هر خانهٔ قابل‌پرکردن را بررسی یا تغییر دهید.')
+                ->collapsible()
+                ->collapsed()
+                ->visible(fn (Get $get): bool => ($get("../table_overrides.{$position}") ?? $table['proposed_type']) === 'fixed_grid')
+                ->schema($rows);
+        }
+
+        return $sections;
+    }
+
+    private function importWord(mixed $document, array $tableOverrides, array $gridOverrides): void
     {
         $overrides = array_filter($tableOverrides, fn ($type): bool => filled($type));
 
-        $result = $this->withWordUpload($document, function (string $path, string $name) use ($overrides): array {
+        $result = $this->withWordUpload($document, function (string $path, string $name) use ($overrides, $gridOverrides): array {
             $review = ($this->wordAiReview['file'] ?? null) === hash_file('sha256', $path)
                 ? $this->wordAiReview
                 : [];
@@ -183,6 +246,7 @@ class ListFormTemplates extends ListRecords
                 auth()->id(),
                 $overrides + ($review['tables'] ?? []),
                 $review['blanks'] ?? [],
+                array_filter($gridOverrides, fn ($type): bool => filled($type)),
             );
         });
 
