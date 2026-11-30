@@ -152,6 +152,8 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 
 ## 2026-11-23 — Personal urgent tasks on the dashboard
 
+- On the dashboard, show urgent tasks after the charts and immediately before today’s follow-ups.
+
 - Use the «فوری و مهم» priority and include overdue tasks, ordered by `due_at` then ID. Show at most ten assigned to the current user and link to editing only when permitted.
 
 ## 2026-11-29 — Import a Word document as an inactive form template

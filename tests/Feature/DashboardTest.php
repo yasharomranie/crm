@@ -8,6 +8,7 @@ use App\Enums\TaskStatus;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\BookingStatusChart;
 use App\Filament\Widgets\GanjnamehStatsOverview;
+use App\Filament\Widgets\MyFollowUpsWidget;
 use App\Filament\Widgets\MyUrgentTasksWidget;
 use App\Filament\Widgets\RevenueTrendChart;
 use App\Models\AttendanceRecord;
@@ -37,12 +38,18 @@ class DashboardTest extends TestCase
 
     public function test_the_custom_dashboard_widgets_are_discovered(): void
     {
-        $widgets = Filament::getPanel('admin')->getWidgets();
+        $widgets = array_values(Filament::getPanel('admin')->getWidgets());
 
         $this->assertContains(GanjnamehStatsOverview::class, $widgets);
         $this->assertContains(RevenueTrendChart::class, $widgets);
         $this->assertContains(BookingStatusChart::class, $widgets);
         $this->assertContains(MyUrgentTasksWidget::class, $widgets);
+        $this->assertContains(MyFollowUpsWidget::class, $widgets);
+
+        $urgentTasks = array_search(MyUrgentTasksWidget::class, $widgets, true);
+        $this->assertLessThan($urgentTasks, array_search(RevenueTrendChart::class, $widgets, true));
+        $this->assertLessThan($urgentTasks, array_search(BookingStatusChart::class, $widgets, true));
+        $this->assertSame(MyFollowUpsWidget::class, $widgets[$urgentTasks + 1]);
     }
 
     public function test_the_dashboard_page_loads_for_an_authenticated_user(): void

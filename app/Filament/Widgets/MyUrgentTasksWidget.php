@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 class MyUrgentTasksWidget extends TableWidget
 {
-    protected static ?int $sort = -20;
+    protected static ?int $sort = 0;
 
     protected int|string|array $columnSpan = 'full';
 
