@@ -158,3 +158,7 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 
 - PHP 8.5.13 passed 57 related tests (426 assertions), including fixed-label grid detection, per-cell preview adjustments, and placement of answers in the merged document.
 - A local import and test submission with the supplied media DOCX produced 18 numeric answers and nine explanations in the correct table cells. The separate task table remained a task table. The source file is outside the repository.
+
+### Dashboard widget order
+
+- PHP 8.5.13 passed 50 dashboard and system guide tests (277 assertions). The dashboard discovery test verifies that both charts precede urgent tasks and today's follow-ups immediately follow them.
