@@ -80,10 +80,16 @@ class SmsSettingsPageTest extends TestCase
     {
         Http::fake();
 
-        $page = Livewire::actingAs($this->admin())->test(SmsSettingsPage::class);
-        $page->callAction('sendTestSms', data: ['mobile' => '123'])
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(SmsSettingsPage::class)
+            ->callAction('sendTestSms', data: ['mobile' => '123'])
             ->assertHasFormErrors(['mobile']);
-        $page->callAction('sendTestSms', data: ['mobile' => '09123456789'])
+
+        Livewire::actingAs($admin)
+            ->test(SmsSettingsPage::class)
+            ->callAction('sendTestSms', data: ['mobile' => '09123456789'])
             ->assertNotified('تنظیمات پیامک کامل یا فعال نیست.');
 
         Http::assertNothingSent();
