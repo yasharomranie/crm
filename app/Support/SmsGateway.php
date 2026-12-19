@@ -23,6 +23,16 @@ use Illuminate\Support\Facades\Log;
  */
 class SmsGateway
 {
+    public const ACCEPTED = 'accepted';
+
+    public const NOT_CONFIGURED = 'not_configured';
+
+    public const UNREACHABLE = 'unreachable';
+
+    public const REJECTED = 'rejected';
+
+    public const UNCONFIRMED = 'unconfirmed';
+
     private const ENDPOINT = 'https://api.sms.ir/v1/send/bulk';
 
     /**
@@ -32,12 +42,17 @@ class SmsGateway
      */
     public static function send(string $mobile, string $text): bool
     {
+        return static::sendWithResult($mobile, $text) === self::ACCEPTED;
+    }
+
+    public static function sendWithResult(string $mobile, string $text): string
+    {
         $settings = SmsSetting::current();
 
         if (! $settings->isUsable()) {
             Log::info('SmsGateway: skipped, gateway is disabled or not configured.');
 
-            return false;
+            return self::NOT_CONFIGURED;
         }
 
         try {
@@ -52,20 +67,33 @@ class SmsGateway
                     'mobiles' => [$mobile],
                 ]);
         } catch (\Throwable $exception) {
-            Log::warning('SmsGateway: request to sms.ir failed.', ['exception' => $exception->getMessage()]);
+            Log::warning('SmsGateway: request to sms.ir failed.', ['exception_type' => $exception::class]);
 
-            return false;
+            return self::UNREACHABLE;
         }
 
         if (! $response->successful()) {
             Log::warning('SmsGateway: sms.ir returned an error.', [
                 'status' => $response->status(),
-                'body' => $response->body(),
             ]);
 
-            return false;
+            return self::REJECTED;
         }
 
-        return true;
+        $status = $response->json('status');
+
+        if (in_array($status, [1, '1'], true)) {
+            return self::ACCEPTED;
+        }
+
+        if (is_int($status) || is_string($status)) {
+            Log::warning('SmsGateway: sms.ir rejected the message.');
+
+            return self::REJECTED;
+        }
+
+        Log::warning('SmsGateway: sms.ir did not provide a valid send status.');
+
+        return self::UNCONFIRMED;
     }
 }
