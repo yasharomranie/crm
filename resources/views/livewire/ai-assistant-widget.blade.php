@@ -81,81 +81,15 @@
             50% { transform: translateY(-7px) rotate(3deg); }
         }
 
-        .ai-widget-body {
-            position: absolute;
-            inset: 4px;
-            border-radius: 46% 46% 42% 42% / 56% 56% 40% 40%;
-            background: linear-gradient(155deg, #fde68a 0%, #f59e0b 55%, #d97706 100%);
-            border: 2.5px solid #92400e;
-            box-shadow: inset 0 -6px 10px rgb(146 64 14 / 0.35), inset 0 4px 6px rgb(255 255 255 / 0.45);
+        .ai-widget-creature .fw-mascot-image { display:block; width:100% !important; height:100% !important; pointer-events:none; }
+        .ai-widget-creature.is-listening { filter: drop-shadow(0 0 7px rgb(101 76 231 / .7)); }
+        .ai-widget-creature.is-responding { animation: ai-widget-response .65s ease-out 1; }
+        @keyframes ai-widget-response {
+            0%,100% { transform: translateY(0) scale(1); }
+            38% { transform: translateY(-8px) scale(1.08); }
+            72% { transform: translateY(1px) scale(.97); }
         }
-        .ai-widget-ear {
-            position: absolute;
-            top: -3px;
-            width: 12px;
-            height: 16px;
-            background: #f59e0b;
-            border: 2.5px solid #92400e;
-            border-radius: 60% 60% 50% 50%;
-        }
-        .ai-widget-ear.is-start { inset-inline-start: 10px; rotate: -18deg; }
-        .ai-widget-ear.is-end { inset-inline-end: 10px; rotate: 18deg; }
-
-        .ai-widget-cheek {
-            position: absolute;
-            top: 34px;
-            width: 9px;
-            height: 6px;
-            border-radius: 9999px;
-            background: rgb(217 119 6 / 0.55);
-        }
-        .ai-widget-cheek.is-start { inset-inline-start: 8px; }
-        .ai-widget-cheek.is-end { inset-inline-end: 8px; }
-
-        .ai-widget-eyes { position: absolute; top: 24px; inset-inline: 0; display: flex; justify-content: center; gap: 12px; }
-        .ai-widget-eye {
-            position: relative;
-            width: 7px;
-            height: 9px;
-            border-radius: 50%;
-            background: #451a03;
-            animation: ai-widget-blink 5s infinite;
-        }
-        .ai-widget-eye::after {
-            content: '';
-            position: absolute;
-            top: 1px; left: 1.5px;
-            width: 2px; height: 2px;
-            border-radius: 50%;
-            background: #fef3c7;
-        }
-        @keyframes ai-widget-blink {
-            0%, 92%, 100% { transform: scaleY(1); }
-            96% { transform: scaleY(0.12); }
-        }
-        .ai-widget-mouth {
-            position: absolute;
-            top: 37px;
-            inset-inline: 0;
-            margin-inline: auto;
-            width: 10px;
-            height: 5px;
-            border-radius: 0 0 10px 10px;
-            background: #451a03;
-        }
-        .ai-widget-sparkle {
-            position: absolute;
-            top: -2px;
-            inset-inline-end: 4px;
-            width: 9px;
-            height: 9px;
-            color: #fef9c3;
-            animation: ai-widget-sparkle 2.6s ease-in-out infinite;
-        }
-        @keyframes ai-widget-sparkle {
-            0%, 100% { opacity: .3; transform: scale(.7) rotate(0deg); }
-            50% { opacity: 1; transform: scale(1.1) rotate(25deg); }
-        }
+        @media (prefers-reduced-motion: reduce) { .ai-widget-creature, .ai-widget-creature.is-responding { animation:none !important; } }
 
         /* --- The chat popup ------------------------------------------------ */
         .ai-widget-panel {
@@ -230,20 +164,13 @@
         x-bind:style="bubbleStyle()"
     >
         <span class="ai-widget-glow"></span>
-        <span class="ai-widget-creature">
-            <span class="ai-widget-ear is-start"></span>
-            <span class="ai-widget-ear is-end"></span>
-            <span class="ai-widget-body"></span>
-            <span class="ai-widget-cheek is-start"></span>
-            <span class="ai-widget-cheek is-end"></span>
-            <span class="ai-widget-eyes">
-                <span class="ai-widget-eye"></span>
-                <span class="ai-widget-eye"></span>
+        <span class="ai-widget-creature" :class="{ 'is-listening': listening, 'is-responding': mascotResponding }">
+            <span wire:loading.remove wire:target="send">
+                <x-farsiwp-mascot :size="64" />
             </span>
-            <span class="ai-widget-mouth"></span>
-            <svg viewBox="0 0 24 24" fill="currentColor" class="ai-widget-sparkle">
-                <path d="M12 0l1.8 7.2L21 9l-7.2 1.8L12 18l-1.8-7.2L3 9l7.2-1.8L12 0z" />
-            </svg>
+            <span wire:loading wire:target="send">
+                <x-farsiwp-mascot :size="64" state="thinking" />
+            </span>
         </span>
     </button>
 
@@ -277,7 +204,7 @@
         style="display: none;"
     >
         <div class="ai-widget-header">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/60 text-base dark:bg-black/20">🧡</span>
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/60 dark:bg-black/20"><x-farsiwp-mascot :size="30" /></span>
             <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-bold text-amber-900 dark:text-amber-200">دستیار هوشمند</p>
                 <p class="truncate text-[11px] text-amber-800/70 dark:text-amber-200/60">{{ $selected?->title ?: 'گفتگوی جدید' }}</p>
@@ -342,7 +269,7 @@
                 </div>
             @empty
                 <div class="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
-                    <span class="text-3xl">🧡</span>
+                    <x-farsiwp-mascot :size="76" :animated="true" />
                     <p class="text-sm font-medium text-gray-700 dark:text-gray-300">سلام! چه کمکی از دستم برمیاد؟</p>
                     <p class="text-xs text-gray-500 dark:text-gray-400">می‌تونی هر سؤالی دربارهٔ وضعیت سیستم بپرسی.</p>
                     <div class="mt-1 flex flex-wrap justify-center gap-1.5">
@@ -366,6 +293,7 @@
             @if ($isThinking)
                 <div class="flex justify-end">
                     <div class="flex items-center gap-1 rounded-2xl rounded-br-md bg-gray-100 px-3.5 py-2.5 dark:bg-white/5">
+                        <x-farsiwp-mascot :size="28" state="thinking" :animated="true" />
                         <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" style="animation-delay: 0ms"></span>
                         <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" style="animation-delay: 150ms"></span>
                         <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" style="animation-delay: 300ms"></span>
@@ -446,6 +374,8 @@
             margin: 14,
             open: false,
             dragging: false,
+            mascotResponding: false,
+            mascotResponseTimer: null,
             moved: false,
             pointerId: null,
             startPointer: { x: 0, y: 0 },
@@ -722,6 +652,9 @@
             },
 
             onMessageSent() {
+                this.mascotResponding = true;
+                clearTimeout(this.mascotResponseTimer);
+                this.mascotResponseTimer = setTimeout(() => { this.mascotResponding = false; }, 700);
                 this.$nextTick(() => this.scrollToBottom());
             },
 
@@ -735,3 +668,4 @@
     </script>
     @endscript
 </div>
+

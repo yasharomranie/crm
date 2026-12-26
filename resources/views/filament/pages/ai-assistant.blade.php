@@ -279,7 +279,7 @@
                         </div>
                     @empty
                         <div class="flex h-full flex-col items-center justify-center gap-3 text-center">
-                            <x-heroicon-o-sparkles class="h-12 w-12 text-primary-300 dark:text-primary-700" />
+                            <x-farsiwp-mascot :size="96" :animated="true" />
                             <p class="text-sm font-medium text-gray-700 dark:text-gray-300">از دستیار هوشمند مدیریتی بپرسید</p>
                             <p class="max-w-sm text-xs text-gray-500 dark:text-gray-400">
                                 دستیار به تمام واحدها (اقامتی، پروژه‌ها، فروش و CRM، حضور و غیاب) دسترسی دارد و می‌تواند گزارش، تحلیل و پیشنهاد بدهد.
@@ -330,6 +330,7 @@
                     @if ($isThinking)
                         <div class="flex justify-end">
                             <div class="flex items-center gap-1 rounded-2xl rounded-br-md bg-gray-100 px-4 py-3 dark:bg-white/5">
+                                <x-farsiwp-mascot :size="30" state="thinking" :animated="true" />
                                 <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" style="animation-delay: 0ms"></span>
                                 <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" style="animation-delay: 150ms"></span>
                                 <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" style="animation-delay: 300ms"></span>
@@ -578,3 +579,4 @@
     </script>
     @endscript
 </x-filament-panels::page>
+

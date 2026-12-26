@@ -12,7 +12,7 @@
         class="flex items-center justify-between gap-3 rounded-xl border border-primary-200 bg-primary-50 px-3 py-2 text-xs text-primary-800 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-200"
     >
         <span class="flex items-center gap-2">
-            <span class="h-2 w-2 animate-pulse rounded-full bg-primary-500"></span>
+            <x-farsiwp-mascot :size="28" state="thinking" :animated="true" />
             <span x-text="label"></span>
         </span>
         <button
@@ -95,3 +95,4 @@
         }
     }
 </script>
+

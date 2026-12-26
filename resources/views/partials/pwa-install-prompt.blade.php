@@ -20,7 +20,7 @@
 --}}
 <div id="pwa-install-banner" hidden style="position:fixed; inset-inline:0; bottom:0; z-index:1000; display:flex; justify-content:center; padding:0 .75rem calc(.75rem + env(safe-area-inset-bottom, 0px)); transform:translateY(120%); transition:transform .3s ease; pointer-events:none;">
     <div style="pointer-events:auto; width:100%; max-width:26rem; display:flex; align-items:center; gap:.75rem; background:#fff; border:1px solid #f3e8d2; border-radius:1rem; box-shadow:0 10px 30px rgb(0 0 0 / .15); padding:.75rem .9rem; font-family:'Vazirmatn', Tahoma, Arial, sans-serif;">
-        <img src="{{ asset('icons/icon-192.png') }}" alt="" style="width:2.75rem; height:2.75rem; border-radius:.75rem; flex-shrink:0;">
+        <img src="{{ asset('icons/icon-192.png') }}?v=triangle1" alt="" style="width:2.75rem; height:2.75rem; border-radius:.75rem; flex-shrink:0;">
 
         <div style="flex:1; min-width:0;">
             <p data-variant="android" hidden style="margin:0 0 .35rem; font-size:.85rem; font-weight:600; color:#1c1917;">
@@ -146,3 +146,4 @@
         });
     })();
 </script>
+
