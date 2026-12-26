@@ -34,7 +34,11 @@
                             href="{{ $assistant['url'] }}"
                             class="flex items-start gap-3 rounded-2xl border border-gray-200 bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-md dark:border-white/10 dark:bg-gray-900"
                         >
-                            <x-ai-assistant-avatar :shape="$assistant['shape']" :color="$assistant['color']" :size="56" />
+                            @if ($assistant['url'] === \App\Filament\Pages\AiAssistant::getUrl())
+                                <x-farsiwp-mascot :size="56" :animated="true" />
+                            @else
+                                <x-ai-assistant-avatar :shape="$assistant['shape']" :color="$assistant['color']" :size="56" />
+                            @endif
                             <div class="min-w-0">
                                 <p class="text-sm font-semibold text-gray-950 dark:text-white">{{ $assistant['label'] }}</p>
                                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $assistant['description'] }}</p>
@@ -953,3 +957,4 @@
     </script>
     @endscript
 </x-filament-panels::page>
+

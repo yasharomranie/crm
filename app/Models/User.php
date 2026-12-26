@@ -74,13 +74,13 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     }
 
     /**
-     * The mascot (in its cap) stands in for every user's avatar - there's no
+     * The triangular brand mascot stands in for every user's avatar - there's no
      * uploaded-photo field on this model, and this beats Filament's default
      * UiAvatarsProvider, which calls out to ui-avatars.com for initials.
      */
     public function getFilamentAvatarUrl(): ?string
     {
-        return asset('images/mascot-avatar.svg');
+        return asset('icons/mascot-triangle-v1.webp');
     }
 
     public function department(): BelongsTo
@@ -279,3 +279,4 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         return $this->belongsToMany(Event::class);
     }
 }
+

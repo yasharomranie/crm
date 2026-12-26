@@ -5,9 +5,11 @@
     the same installed app.
 --}}
 <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+<link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}?v=triangle1">
+<link rel="stylesheet" href="{{ asset('icons/mascot-v1.css') }}">
 <meta name="theme-color" content="#f59e0b" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1c1917" media="(prefers-color-scheme: dark)">
-<link rel="apple-touch-icon" href="{{ asset('icons/apple-touch-icon.png') }}">
+<link rel="apple-touch-icon" href="{{ asset('icons/apple-touch-icon.png') }}?v=triangle1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FarsiWP">
@@ -42,6 +44,7 @@
     <link
         rel="apple-touch-startup-image"
         media="(device-width: {{ $cssWidth }}px) and (device-height: {{ $cssHeight }}px) and (-webkit-device-pixel-ratio: {{ $screen['ratio'] }}) and (orientation: portrait)"
-        href="{{ asset("icons/splash-{$screen['device']}x{$screen['height']}.png") }}"
+        href="{{ asset("icons/splash-{$screen['device']}x{$screen['height']}.png") }}?v=triangle1"
     >
 @endforeach
+

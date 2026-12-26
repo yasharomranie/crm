@@ -1,0 +1,6 @@
+.fw-mascot-image{object-fit:contain;flex-shrink:0;user-select:none;-webkit-user-drag:none}
+.fw-mascot-idle{animation:fwMascotIdle 3.4s ease-in-out infinite;transform-origin:50% 80%}
+.fw-mascot-thinking{animation:fwMascotThink 1.65s ease-in-out infinite;transform-origin:50% 72%}
+@keyframes fwMascotIdle{0%,100%{transform:translateY(0)}50%{transform:translateY(-5%)}}
+@keyframes fwMascotThink{0%,100%{transform:rotate(-4deg) translateY(0)}50%{transform:rotate(3deg) translateY(-4%)}}
+@media(prefers-reduced-motion:reduce){.fw-mascot-idle,.fw-mascot-thinking{animation:none!important;transform:none!important}}

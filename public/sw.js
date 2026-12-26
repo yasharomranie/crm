@@ -15,7 +15,7 @@
 // *cache* left over from a previous version of this file, not individual
 // stale files within the current one).
 
-const CACHE_NAME = 'farsiwp-static-v4';
+const CACHE_NAME = 'farsiwp-static-v5-mascot';
 const OFFLINE_URL = '/offline.html';
 
 const STATIC_PATH_PATTERNS = [
@@ -47,7 +47,7 @@ const OFFLINE_CACHEABLE_PATHS = [
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => cache.add(OFFLINE_URL)),
+        caches.open(CACHE_NAME).then((cache) => cache.addAll([OFFLINE_URL, '/icons/mascot-triangle-v1.webp'])),
     );
     // No self.skipWaiting() here on purpose: a new version installs and
     // waits rather than taking over immediately, so a tab with unsaved
@@ -196,3 +196,4 @@ self.addEventListener('notificationclick', (event) => {
         }),
     );
 });
+

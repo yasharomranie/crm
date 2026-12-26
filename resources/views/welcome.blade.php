@@ -15,7 +15,7 @@
     <header class="fw-header">
         <div class="fw-container fw-topbar">
             <a class="fw-brand" href="{{ url('/') }}" aria-label="صفحه اصلی FarsiWP">
-                <span class="fw-mark" aria-hidden="true"><i></i><b></b></span>
+                <img class="fw-mark" src="{{ asset('icons/mascot-triangle-v1.webp') }}" alt="" aria-hidden="true" width="38" height="38">
                 <span class="fw-wordmark" dir="ltr">Farsi<span>WP</span></span>
             </a>
             <nav class="fw-toplinks" aria-label="دسترسی سریع">
@@ -49,12 +49,12 @@
                 </div>
                 <div class="fw-hero-foot"><span>● یک پنل برای همه بخش‌ها</span><span>● سازگار با موبایل و دسکتاپ</span></div>
             </div>
-            <div class="fw-hero-visual" role="img" aria-label="تصویر مفهومی دستیار طلایی FarsiWP در کنار ابزارهای مدیریت و نمودار نمونه">
+            <div class="fw-hero-visual" role="img" aria-label="تصویر مفهومی دستیار مثلثی طلایی و بنفش FarsiWP در کنار ابزارهای مدیریت و نمودار نمونه">
                 <div class="fw-orbit fw-orbit-one"></div><div class="fw-orbit fw-orbit-two"></div>
                 <div class="fw-sample fw-sample-top">
                     <span class="fw-sample-icon">✳</span><span><strong>دستیار هوشمند</strong><small>پرسش، تحلیل و گزارش</small></span>
                 </div>
-                <div class="fw-creature"><i class="fw-ear fw-ear-a"></i><i class="fw-ear fw-ear-b"></i><i class="fw-gloss"></i><span class="fw-eyes"><b></b><b></b></span><i class="fw-cheek fw-cheek-a"></i><i class="fw-cheek fw-cheek-b"></i><i class="fw-mouth"></i></div>
+                <div class="fw-creature"><img src="{{ asset('icons/mascot-triangle-v1.webp') }}" alt="" aria-hidden="true" width="290" height="290" class="fw-mascot-image fw-mascot-idle"></div>
                 <div class="fw-sample fw-sample-chart"><small>نمای نمونه گزارش مدیریتی</small><span class="fw-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><strong>دید یکپارچه عملکرد</strong></div>
                 <div class="fw-sample fw-sample-bottom"><span class="fw-sample-icon">✓</span><span><strong>گردش‌کار و وظایف</strong><small>همه مسیرها، یک‌جا</small></span></div>
                 <span class="fw-visual-caption">نمای مفهومی محصول</span>
@@ -215,3 +215,4 @@
     @include('partials.pwa-install-prompt')
 </body>
 </html>
+

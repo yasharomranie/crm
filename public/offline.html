@@ -31,27 +31,12 @@
         }
 
         .mascot {
-            width: 88px;
-            height: 88px;
+            display: block;
+            width: 108px;
+            height: 108px;
+            object-fit: contain;
             margin: 0 auto 1.25rem;
-            border-radius: 50%;
-            background: linear-gradient(155deg, #fde68a 0%, #f59e0b 55%, #d97706 100%);
-            position: relative;
         }
-
-        .mascot::before,
-        .mascot::after {
-            content: '';
-            position: absolute;
-            top: -6px;
-            width: 22px;
-            height: 22px;
-            border-radius: 50%;
-            background: linear-gradient(155deg, #fde68a, #f59e0b);
-        }
-
-        .mascot::before { inset-inline-start: 2px; }
-        .mascot::after { inset-inline-end: 2px; }
 
         h1 {
             font-size: 1.15rem;
@@ -86,10 +71,11 @@
 </head>
 <body>
     <div class="card">
-        <div class="mascot" aria-hidden="true"></div>
+        <img class="mascot" src="/icons/mascot-triangle-v1.webp" width="108" height="108" alt="" aria-hidden="true">
         <h1>الان آفلاین هستید</h1>
         <p>به اینترنت وصل نیستید. وقتی دوباره وصل شدید همه‌چیز مثل قبل کار می‌کنه.</p>
         <button type="button" onclick="location.reload()">تلاش دوباره</button>
     </div>
 </body>
 </html>
+
