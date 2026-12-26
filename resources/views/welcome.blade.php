@@ -3,635 +3,214 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-
-    <title>{{ config('app.name') }} — یک کلمه بنویس، یک سیستم را به حرکت درآور</title>
-    <meta name="description" content="FarsiWP: دستیار هوش مصنوعی، فرم‌ساز و گردش‌کار، مدیریت اقامتگاه، پروژه، فروش و منابع انسانی، همه در یک سامانه.">
-
+    <title>FarsiWP | سامانه مدیریت یکپارچه سازمان و گردشگری</title>
+    <meta name="description" content="سامانه مدیریت یکپارچه فارسی‌دبلیوپی؛ دستیار هوشمند، بلیت، هتلداری، CRM، پروژه‌ها، فرم‌ساز، منابع انسانی، اسناد و مرکز سئو در یک پنل.">
     @include('partials.pwa-head')
-
     @fonts
-
     @vite(['resources/css/app.css'])
-
-    <style>
-        :root {
-            color-scheme: light;
-            --ink: #1c1917;
-            --ink-soft: #57534e;
-            --ink-faint: #a8a29e;
-            --paper: #fffbeb;
-            --amber-100: #fef3c7;
-            --amber-200: #fde68a;
-            --amber-500: #f59e0b;
-            --amber-600: #d97706;
-            --amber-700: #b45309;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        html, body {
-            height: 100%;
-        }
-
-        body {
-            margin: 0;
-            min-height: 100dvh;
-            font-family: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
-            background:
-                radial-gradient(circle at 50% 0%, var(--amber-100) 0%, var(--paper) 45%, #fff 100%);
-            color: var(--ink);
-            overflow-x: hidden;
-        }
-
-        .stage {
-            position: relative;
-            min-height: 100dvh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: max(1.5rem, env(safe-area-inset-top)) 1.25rem max(2rem, env(safe-area-inset-bottom));
-        }
-
-        /* ---------- Wordmark ---------- */
-
-        .wordmark {
-            /* A Latin brand mark ("FarsiWP") inside an RTL page: without
-               this, the browser's bidi algorithm still lays out the flex
-               row start-to-end in the page's own RTL direction, so the
-               two spans render as "WP Farsi" instead of "FarsiWP". */
-            direction: ltr;
-            display: flex;
-            align-items: baseline;
-            gap: .3rem;
-            font-weight: 800;
-            font-size: 1.15rem;
-            letter-spacing: -.01em;
-            margin-block: .5rem 0;
-        }
-
-        .wordmark .accent {
-            color: var(--amber-600);
-        }
-
-        /* ---------- Hero ---------- */
-
-        .hero {
-            flex: 1;
-            width: 100%;
-            max-width: 40rem;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 1.75rem;
-            text-align: center;
-            transition: transform .6s cubic-bezier(.22, 1, .36, 1), opacity .5s ease;
-        }
-
-        .stage.is-open .hero {
-            /* The fan's cards are all pushed OUTWARD from center by
-               translateY(-radius) (see .card-slot below), so the fan's
-               own center stays hollow by construction - the character
-               only needs to shrink a little to sit comfortably inside
-               that empty middle, not travel up toward the card ring
-               (radius 300px away) chasing a "clear of every card" spot;
-               that path was tried first and only ever traded one overlap
-               for another (a top-center card, then getting clipped by the
-               viewport edge) for no real benefit over just staying put. */
-            transform: translateY(10px) scale(.7);
-            /* Waits until the first card or two are already popping in
-               (their own transition-delay starts at 0/70ms) before the
-               character starts shrinking - without this, clicking the
-               button showed one bare frame of a small, empty-handed
-               character alone in the middle with no cards around it yet,
-               which read as broken rather than as a coordinated reveal. */
-            transition-delay: .18s;
-        }
-
-        @media (max-width: 640px) {
-            .stage.is-open .hero {
-                transform: translateY(-.5rem) scale(.72);
-            }
-        }
-
-        /* ---------- Mascot (identical design to the AI assistant widget's
-           creature - resources/views/livewire/ai-assistant-widget.blade.php -
-           so the brand character is the same from the public site into the
-           panel, just scaled up here as the page's hero visual) ---------- */
-
-        .landing-creature {
-            position: relative;
-            display: block;
-            width: 132px;
-            height: 132px;
-            filter: drop-shadow(0 18px 30px rgb(217 119 6 / .28));
-        }
-
-        .landing-creature .glow {
-            position: absolute;
-            inset: -22px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgb(245 158 11 / .35) 0%, transparent 70%);
-            animation: creature-glow 3.2s ease-in-out infinite;
-        }
-
-        .landing-body {
-            position: absolute;
-            inset: 0;
-            border-radius: 50%;
-            background: linear-gradient(155deg, var(--amber-200) 0%, var(--amber-500) 55%, var(--amber-700) 100%);
-            animation: creature-bob 3s ease-in-out infinite;
-        }
-
-        .landing-ear {
-            position: absolute;
-            top: -14px;
-            width: 34px;
-            height: 34px;
-            border-radius: 50%;
-            background: linear-gradient(155deg, var(--amber-200), var(--amber-500));
-        }
-
-        .landing-ear.is-start { inset-inline-start: 12px; rotate: -18deg; }
-        .landing-ear.is-end { inset-inline-end: 12px; rotate: 18deg; }
-
-        .landing-cheek {
-            position: absolute;
-            top: 62px;
-            width: 20px;
-            height: 12px;
-            border-radius: 50%;
-            background: rgb(255 255 255 / .35);
-        }
-
-        .landing-cheek.is-start { inset-inline-start: 14px; }
-        .landing-cheek.is-end { inset-inline-end: 14px; }
-
-        .landing-eyes {
-            position: absolute;
-            top: 50px;
-            inset-inline: 0;
-            display: flex;
-            justify-content: center;
-            gap: 24px;
-        }
-
-        .landing-eye {
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            background: var(--ink);
-            animation: creature-blink 4.5s ease-in-out infinite;
-        }
-
-        .landing-eye::after {
-            content: '';
-            position: absolute;
-            top: 2px;
-            inset-inline-start: 2px;
-            width: 4px;
-            height: 4px;
-            border-radius: 50%;
-            background: #fff;
-        }
-
-        .landing-mouth {
-            position: absolute;
-            top: 78px;
-            inset-inline: 0;
-            margin-inline: auto;
-            width: 22px;
-            height: 11px;
-            border-radius: 0 0 22px 22px;
-            background: var(--amber-700);
-            opacity: .55;
-        }
-
-        .landing-sparkle {
-            position: absolute;
-            top: 8px;
-            inset-inline-end: 4px;
-            width: 20px;
-            height: 20px;
-            color: #fff;
-            opacity: .85;
-            animation: creature-sparkle 2.6s ease-in-out infinite;
-        }
-
-        @keyframes creature-bob {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-6px); }
-        }
-
-        @keyframes creature-glow {
-            0%, 100% { opacity: .6; transform: scale(1); }
-            50% { opacity: 1; transform: scale(1.08); }
-        }
-
-        @keyframes creature-blink {
-            0%, 92%, 100% { transform: scaleY(1); }
-            96% { transform: scaleY(.15); }
-        }
-
-        @keyframes creature-sparkle {
-            0%, 100% { opacity: .4; transform: scale(.85) rotate(0deg); }
-            50% { opacity: 1; transform: scale(1.1) rotate(15deg); }
-        }
-
-        /* ---------- Tagline ---------- */
-
-        .tagline h1 {
-            margin: 0;
-            font-size: clamp(1.5rem, 4vw + .5rem, 2.35rem);
-            font-weight: 800;
-            line-height: 1.5;
-            text-wrap: balance;
-        }
-
-        .tagline h1 .word {
-            display: inline-block;
-            opacity: 0;
-            transform: translateY(14px);
-            animation: word-in .6s cubic-bezier(.22, 1, .36, 1) forwards;
-        }
-
-        .tagline .brand-expansion {
-            margin: .6rem 0 0;
-            font-size: .82rem;
-            color: var(--ink-faint);
-            opacity: 0;
-            animation: fade-up .6s ease forwards;
-            animation-delay: 1.05s;
-        }
-
-        @keyframes word-in {
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        @keyframes fade-up {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .stage.is-open .tagline {
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity .35s ease;
-        }
-
-        /* ---------- CTA buttons ---------- */
-
-        .cta-row {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: .75rem;
-            opacity: 0;
-            animation: fade-up .6s cubic-bezier(.22, 1, .36, 1) forwards;
-            animation-delay: 1.25s;
-        }
-
-        .stage.is-open .cta-row {
-            /* !important is load-bearing here, not stylistic: .cta-row
-               carries its own entrance "animation: fade-up ... forwards",
-               and a still-filling animation's held value overrides a
-               plain declaration of the same property at any specificity -
-               this is the one legitimate way to win that override. */
-            opacity: 0 !important;
-            pointer-events: none;
-            transition: opacity .3s ease;
-        }
-
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: .4rem;
-            min-height: 48px;
-            padding: 0 1.6rem;
-            border-radius: 999px;
-            font-size: .95rem;
-            font-weight: 700;
-            text-decoration: none;
-            cursor: pointer;
-            border: 1.5px solid transparent;
-            transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease;
-        }
-
-        .btn:active {
-            transform: scale(.97);
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, var(--amber-500), var(--amber-600));
-            color: #fff;
-            box-shadow: 0 10px 24px -8px rgb(217 119 6 / .55);
-        }
-
-        .btn-primary:hover {
-            box-shadow: 0 14px 28px -8px rgb(217 119 6 / .65);
-        }
-
-        .btn-outline {
-            background: #fff;
-            color: var(--amber-700);
-            border-color: var(--amber-200);
-        }
-
-        .btn-outline:hover {
-            background: var(--amber-100);
-            border-color: var(--amber-500);
-        }
-
-        .btn:focus-visible {
-            outline: 2px solid var(--amber-600);
-            outline-offset: 2px;
-        }
-
-        /* ---------- Features overlay (radial fan) ---------- */
-
-        .features-overlay {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            pointer-events: none;
-        }
-
-        .stage.is-open .features-overlay {
-            pointer-events: auto;
-        }
-
-        .close-btn {
-            position: absolute;
-            top: max(1.25rem, env(safe-area-inset-top));
-            inset-inline-end: 1.25rem;
-            width: 44px;
-            height: 44px;
-            border-radius: 50%;
-            border: 1.5px solid var(--amber-200);
-            background: #fff;
-            color: var(--ink-soft);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            opacity: 0;
-            transform: scale(.8);
-            transition: opacity .3s ease .3s, transform .3s ease .3s, background-color .18s ease;
-        }
-
-        .stage.is-open .close-btn {
-            opacity: 1;
-            transform: scale(1);
-        }
-
-        .close-btn:hover {
-            background: var(--amber-100);
-        }
-
-        .features-fan {
-            position: relative;
-            width: min(820px, 94vw);
-            height: min(820px, 88dvh);
-        }
-
-        .card-slot {
-            /* 170deg spread over 5 gaps (6 cards) at a 300px radius gives
-               ~178px of arc length between adjacent card centers - just
-               enough clearance for a 148px-wide card plus a gutter, so
-               neighbors don't visually overlap (a tighter arc/shorter
-               radius was tried first and did overlap - the arc length has
-               to exceed the card's own width, not just look roomy). */
-            --angle: calc(-85deg + (170deg / 5) * var(--i));
-            --radius: 300px;
-            position: absolute;
-            top: 50%;
-            /* Physical `left`, not the logical `inset-inline-start`: this
-               page is RTL, so inset-inline-start resolves to the RIGHT
-               edge here - combined with the plain (physical) `margin-left`
-               below meant for centering, that mismatch pulled every card
-               off its intended angle/radius position by a fixed amount,
-               which is exactly the "left/right spacing isn't even"
-               reported. The angle math itself is a physical rotate()
-               around this point, so the anchor needs to be physical too. */
-            left: 50%;
-            width: 148px;
-            margin: -72px 0 0 -74px;
-            transform: rotate(var(--angle)) translateY(calc(-1 * var(--radius))) rotate(calc(-1 * var(--angle)));
-        }
-
-        .feature-card {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: .5rem;
-            padding: 1.1rem .9rem;
-            border-radius: 1.25rem;
-            background: #fff;
-            border: 1px solid var(--amber-100);
-            box-shadow: 0 12px 28px -12px rgb(28 25 23 / .18);
-            text-align: center;
-            opacity: 0;
-            transform: scale(.35);
-            transition: opacity .5s cubic-bezier(.34, 1.56, .64, 1), transform .5s cubic-bezier(.34, 1.56, .64, 1);
-            transition-delay: calc(var(--i) * 70ms);
-        }
-
-        .stage.is-open .feature-card {
-            opacity: 1;
-            transform: scale(1);
-        }
-
-        .feature-card .icon-wrap {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 44px;
-            height: 44px;
-            border-radius: .9rem;
-            background: linear-gradient(155deg, var(--amber-100), var(--amber-200));
-            color: var(--amber-700);
-        }
-
-        .feature-card .icon-wrap svg {
-            width: 24px;
-            height: 24px;
-        }
-
-        .feature-card h3 {
-            margin: 0;
-            font-size: .92rem;
-            font-weight: 700;
-        }
-
-        .feature-card p {
-            margin: 0;
-            font-size: .76rem;
-            line-height: 1.6;
-            color: var(--ink-soft);
-        }
-
-        /* Mobile: a fanned semicircle has nowhere to go on a narrow screen,
-           so the same cards become a plain scrollable vertical list instead
-           - same reveal choreography (stagger + overshoot), different
-           layout, per this app's own "no horizontal scroll" rule. */
-        @media (max-width: 640px) {
-            .features-fan {
-                width: 100%;
-                height: auto;
-                max-height: 74dvh;
-                overflow-y: auto;
-                display: flex;
-                flex-direction: column;
-                gap: .75rem;
-                padding: 4.5rem 1rem 1.5rem;
-            }
-
-            .card-slot {
-                position: static;
-                width: 100%;
-                margin: 0;
-                transform: none;
-            }
-
-            .feature-card {
-                flex-direction: row;
-                text-align: start;
-                padding: .9rem 1rem;
-            }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            * {
-                animation-duration: .01ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: .01ms !important;
-            }
-
-            .landing-body, .glow, .landing-eye, .landing-sparkle {
-                animation: none !important;
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="{{ asset('landing/farsiwp.css') }}">
 </head>
-<body>
-    <div class="stage" id="stage">
-        <div class="wordmark" aria-hidden="true">
-            <span>Farsi</span><span class="accent">WP</span>
-        </div>
-
-        <main class="hero">
-            <div class="landing-creature" role="img" aria-label="کاراکتر دستیار هوش مصنوعی FarsiWP">
-                <span class="glow"></span>
-                <span class="landing-ear is-start"></span>
-                <span class="landing-ear is-end"></span>
-                <span class="landing-body"></span>
-                <span class="landing-cheek is-start"></span>
-                <span class="landing-cheek is-end"></span>
-                <span class="landing-eyes">
-                    <span class="landing-eye"></span>
-                    <span class="landing-eye"></span>
-                </span>
-                <span class="landing-mouth"></span>
-                <svg viewBox="0 0 24 24" fill="currentColor" class="landing-sparkle">
-                    <path d="M12 2l1.6 5.4L19 9l-5.4 1.6L12 16l-1.6-5.4L5 9l5.4-1.6L12 2z" />
-                </svg>
-            </div>
-
-            <div class="tagline">
-                <h1>
-                    @php $taglineWords = explode(' ', 'یک کلمه بنویس، یک سیستم را به حرکت درآور!'); @endphp
-                    @foreach ($taglineWords as $i => $word)
-                        <span class="word" style="animation-delay: {{ .35 + $i * .07 }}s">{{ $word }}</span>{{ $loop->last ? '' : ' ' }}
-                    @endforeach
-                </h1>
-                <p class="brand-expansion">FarsiWP — Fully Automated Relationship &amp; System Intelligence, Word Pipeline</p>
-            </div>
-
-            <div class="cta-row">
-                <a href="{{ url('/admin/login') }}" class="btn btn-primary">
-                    ورود
-                </a>
-                <button type="button" class="btn btn-outline" id="revealBtn" aria-expanded="false" aria-controls="featuresOverlay">
-                    چه کاری می‌تونی انجام بدی؟
-                </button>
-            </div>
-        </main>
-
-        <div class="features-overlay" id="featuresOverlay" aria-hidden="true">
-            <button type="button" class="close-btn" id="closeBtn" aria-label="بستن نمای امکانات">
-                <x-heroicon-o-x-mark class="h-5 w-5" />
-            </button>
-
-            <div class="features-fan">
-                @php
-                    $features = [
-                        ['icon' => 'sparkles', 'title' => 'دستیار هوشمند مدیریتی', 'desc' => 'سؤال بپرس، از هر بخش سیستم گزارش و تحلیل آنی بگیر'],
-                        ['icon' => 'clipboard-document-check', 'title' => 'فرم‌ساز و گردش‌کار', 'desc' => 'هر فرم اداری را با گردش تأیید چندمرحله‌ای بساز'],
-                        ['icon' => 'building-office-2', 'title' => 'مدیریت اقامتگاه', 'desc' => 'اتاق‌ها، رزروها، درآمد و کانال‌های فروش'],
-                        ['icon' => 'rectangle-stack', 'title' => 'پروژه و وظایف', 'desc' => 'پیگیری پروژه، چک‌لیست، تخصیص کار به تیم'],
-                        ['icon' => 'chart-bar', 'title' => 'فروش و CRM', 'desc' => 'پایپ‌لاین معاملات، قراردادها، مشتریان'],
-                        ['icon' => 'lifebuoy', 'title' => 'پشتیبانی و منابع انسانی', 'desc' => 'تیکت مهمان، حضور و غیاب، اسناد سازمانی'],
-                    ];
-                @endphp
-
-                @foreach ($features as $i => $feature)
-                    <div class="card-slot" style="--i: {{ $i }}">
-                        <div class="feature-card">
-                            <span class="icon-wrap">
-                                <x-dynamic-component :component="'heroicon-o-'.$feature['icon']" />
-                            </span>
-                            <h3>{{ $feature['title'] }}</h3>
-                            <p>{{ $feature['desc'] }}</p>
-                        </div>
-                    </div>
-                @endforeach
+<body class="fw-page" id="top">
+    <a class="fw-skip" href="#main">رفتن به محتوای اصلی</a>
+    <header class="fw-header">
+        <div class="fw-container fw-topbar">
+            <a class="fw-brand" href="{{ url('/') }}" aria-label="صفحه اصلی FarsiWP">
+                <span class="fw-mark" aria-hidden="true"><i></i><b></b></span>
+                <span class="fw-wordmark" dir="ltr">Farsi<span>WP</span></span>
+            </a>
+            <nav class="fw-toplinks" aria-label="دسترسی سریع">
+                <a href="#modules">امکانات سامانه</a><a href="#video">فیلم معرفی</a><a href="#solutions">راهکارها</a>
+            </nav>
+            <div class="fw-actions">
+                <button class="fw-theme" type="button" aria-label="تغییر حالت روشن و تیره" aria-pressed="false" id="fw-theme"><span aria-hidden="true">☾</span></button>
+                <a class="fw-btn fw-btn-primary" href="{{ url('/admin/login') }}">ورود به حساب <span aria-hidden="true">←</span></a>
             </div>
         </div>
-    </div>
+        <div class="fw-navband">
+            <nav class="fw-container fw-nav" aria-label="دسته‌بندی امکانات">
+                <a href="#main">صفحه اصلی</a>
+                <a href="#modules" data-fw-select="ai">هوش مصنوعی</a>
+                <a href="#modules" data-fw-select="tourism">گردشگری و اقامت</a>
+                <a href="#modules" data-fw-select="ops">مدیریت سازمانی</a>
+                <a href="#modules" data-fw-select="growth">فروش و رشد</a>
+                <a href="#faq">سوالات متداول</a>
+            </nav>
+        </div>
+    </header>
+    <main id="main">
+        <section class="fw-hero fw-container" aria-labelledby="fw-hero-title">
+            <div class="fw-hero-copy">
+                <span class="fw-eyebrow"><i></i> سامانه مدیریت یکپارچه · ERP</span>
+                <h1 id="fw-hero-title">یک کلمه بنویس،<br><em>یک سیستم</em> را به حرکت درآور.</h1>
+                <p class="fw-hero-lead">از فروش بلیت و رزرو اقامتگاه تا مدیریت مشتری، تیم، پروژه‌ها و گزارش‌های هوشمند؛ همه فرایندهای کسب‌وکار در یک محیط فارسی و هماهنگ.</p>
+                <div class="fw-hero-cta">
+                    <a class="fw-btn fw-btn-primary" href="{{ url('/admin/login') }}">ورود به سامانه <span aria-hidden="true">←</span></a>
+                    <a class="fw-btn fw-btn-secondary" href="#video"><span class="fw-play-icon" aria-hidden="true">▶</span> تماشای فیلم معرفی</a>
+                </div>
+                <div class="fw-hero-foot"><span>● یک پنل برای همه بخش‌ها</span><span>● سازگار با موبایل و دسکتاپ</span></div>
+            </div>
+            <div class="fw-hero-visual" role="img" aria-label="تصویر مفهومی دستیار طلایی FarsiWP در کنار ابزارهای مدیریت و نمودار نمونه">
+                <div class="fw-orbit fw-orbit-one"></div><div class="fw-orbit fw-orbit-two"></div>
+                <div class="fw-sample fw-sample-top">
+                    <span class="fw-sample-icon">✳</span><span><strong>دستیار هوشمند</strong><small>پرسش، تحلیل و گزارش</small></span>
+                </div>
+                <div class="fw-creature"><i class="fw-ear fw-ear-a"></i><i class="fw-ear fw-ear-b"></i><i class="fw-gloss"></i><span class="fw-eyes"><b></b><b></b></span><i class="fw-cheek fw-cheek-a"></i><i class="fw-cheek fw-cheek-b"></i><i class="fw-mouth"></i></div>
+                <div class="fw-sample fw-sample-chart"><small>نمای نمونه گزارش مدیریتی</small><span class="fw-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><strong>دید یکپارچه عملکرد</strong></div>
+                <div class="fw-sample fw-sample-bottom"><span class="fw-sample-icon">✓</span><span><strong>گردش‌کار و وظایف</strong><small>همه مسیرها، یک‌جا</small></span></div>
+                <span class="fw-visual-caption">نمای مفهومی محصول</span>
+            </div>
+        </section>
 
-    <script>
-        (function () {
-            var stage = document.getElementById('stage');
-            var revealBtn = document.getElementById('revealBtn');
-            var closeBtn = document.getElementById('closeBtn');
-            var overlay = document.getElementById('featuresOverlay');
+        <section class="fw-overview" aria-label="معرفی کوتاه">
+            <div class="fw-container fw-overview-grid">
+                <span><b>۱۶</b> حوزه کاربردی</span><span><b>AI</b> دستیارهای هوشمند</span><span><b>ERP</b> مدیریت یکپارچه</span><span><b>RTL</b> طراحی فارسی</span>
+            </div>
+        </section>
 
-            function open() {
-                stage.classList.add('is-open');
-                revealBtn.setAttribute('aria-expanded', 'true');
-                overlay.setAttribute('aria-hidden', 'false');
-                closeBtn.focus({ preventScroll: true });
-            }
+        <section class="fw-video-section fw-section" id="video" aria-labelledby="fw-video-title">
+            <div class="fw-container fw-video-grid">
+                <div>
+                    <span class="fw-eyebrow fw-eyebrow-light"><i></i> تجربه واقعی محصول</span>
+                    <h2 id="fw-video-title">در کمتر از سه دقیقه،<br>با FarsiWP آشنا شوید.</h2>
+                    <p>تور تصویری امکانات سامانه با نریشن و زیرنویس فارسی. از دستیارهای هوشمند تا پنل مدیریت و ماژول‌های تخصصی را ببینید.</p>
+                    <div class="fw-video-meta"><span>◷ ۲:۵۷ دقیقه</span><span>۱۵ بخش معرفی</span><span>زیرنویس فارسی</span></div>
+                    <a class="fw-btn fw-btn-primary" href="{{ url('/admin/login') }}">ورود به محیط کار <span aria-hidden="true">←</span></a>
+                </div>
+                <div class="fw-video-frame">
+                    <video id="fw-product-video" controls playsinline preload="none" poster="{{ asset('landing/media/erp-poster.webp') }}" width="1280" height="720" aria-label="فیلم معرفی امکانات FarsiWP">
+                        <source src="{{ asset('landing/media/farsiwp-erp-intro.mp4') }}" type="video/mp4">
+                        مرورگر شما از پخش ویدیو پشتیبانی نمی‌کند.
+                    </video>
+                    <div class="fw-video-caption"><span>فیلم معرفی رسمی FarsiWP</span><a href="{{ asset('landing/media/farsiwp-erp-intro.mp4') }}">باز کردن فایل ویدیو ↗</a></div>
+                </div>
+            </div>
+        </section>
 
-            function close() {
-                stage.classList.remove('is-open');
-                revealBtn.setAttribute('aria-expanded', 'false');
-                overlay.setAttribute('aria-hidden', 'true');
-                revealBtn.focus({ preventScroll: true });
-            }
+        <section class="fw-section fw-container" id="modules" aria-labelledby="fw-modules-title">
+            <div class="fw-section-heading"><span class="fw-eyebrow"><i></i> امکانات در یک نگاه</span><h2 id="fw-modules-title">هر بخش کسب‌وکار، یک ماژول تخصصی</h2><p>از دسته‌بندی‌ها انتخاب کنید و امکانات مرتبط با کارتان را ببینید.</p></div>
+            <div class="fw-filters" role="group" aria-label="فیلتر ماژول‌ها">
+                <button type="button" data-fw-filter="all" aria-pressed="true">در یک نگاه</button>
+                <button type="button" data-fw-filter="ai" aria-pressed="false">هوش مصنوعی</button>
+                <button type="button" data-fw-filter="tourism" aria-pressed="false">گردشگری و اقامت</button>
+                <button type="button" data-fw-filter="ops" aria-pressed="false">عملیات سازمانی</button>
+                <button type="button" data-fw-filter="growth" aria-pressed="false">فروش و رشد</button>
+            </div>
+            <p class="fw-sr-only" id="fw-filter-status" role="status" aria-live="polite"></p>
+            <div class="fw-module-grid" id="fw-module-grid">
+                <article class="fw-module" data-fw-group="ai">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></svg></span>
+                    <div class="fw-module-label">مدیریت و گزارش</div><h3>داشبورد مدیریتی</h3>
+                    <p>نمای یکپارچه شاخص‌ها، گزارش فعالیت و پایش عملکرد.</p>
+                </article>
+                <article class="fw-module" data-fw-group="ai">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10H7zM9 10h6v4H9zM3 9h4M3 15h4M17 9h4M17 15h4M9 3v4M15 3v4M9 17v4M15 17v4"/></svg></span>
+                    <div class="fw-module-label">هوش مصنوعی</div><h3>دستیار هوشمند مدیریتی</h3>
+                    <p>پرسش از داده‌های مجاز، تحلیل و گزارش‌گیری؛ مرکز دستیاران تخصصی و اتاق عملیات.</p>
+                </article>
+                <article class="fw-module" data-fw-group="tourism">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v4a2 2 0 010 4v4H3v-4a2 2 0 010-4zM15 6v3m0 3v1m0 3v2"/></svg></span>
+                    <div class="fw-module-label">بلیت و پذیرش</div><h3>گیشه و فروش بلیت</h3>
+                    <p>ثبت فروش، اسکن بلیت، گیت و گزارش‌های گیشه.</p>
+                </article>
+                <article class="fw-module" data-fw-group="tourism">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg></span>
+                    <div class="fw-module-label">آزمایشی</div><h3>راهنمای هوشمند گردشگری</h3>
+                    <p>معرفی جاذبه‌ها و اشیای قابل شناسایی؛ قابلیت آزمایشی.</p>
+                </article>
+                <article class="fw-module" data-fw-group="tourism">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 11-20 0 10 10 0 0120 0zM2 12h20M12 2c5 5 5 15 0 20M12 2c-5 5-5 15 0 20"/></svg></span>
+                    <div class="fw-module-label">برنامه سفر</div><h3>تریپ‌پلنر</h3>
+                    <p>برنامه‌ریزی تجربه سفر بر اساس جاذبه‌ها و ترجیحات.</p>
+                </article>
+                <article class="fw-module" data-fw-group="ops">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 12h6m-6 4h6"/></svg></span>
+                    <div class="fw-module-label">قراردادها</div><h3>حقوقی و قرارداد</h3>
+                    <p>پیش‌نویس قرارداد، دسته‌بندی، پیمانکاران و آرشیو قراردادها.</p>
+                </article>
+                <article class="fw-module" data-fw-group="ops">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V7l8-4 8 4v14M2 21h20M8 11h2m4 0h2m-8 4h2m4 0h2m-5 6v-3h2v3"/></svg></span>
+                    <div class="fw-module-label">سازمان</div><h3>زیرساخت سازمانی</h3>
+                    <p>مدیریت ساختار، دپارتمان‌ها، تنظیمات و ظاهر پنل.</p>
+                </article>
+                <article class="fw-module" data-fw-group="ops">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6"/></svg></span>
+                    <div class="fw-module-label">فرایندها</div><h3>فرم‌ساز و گردش‌کار</h3>
+                    <p>قالب فرم، کارتابل، مسیر تأیید و گزارش ادواری فرم‌ها.</p>
+                </article>
+                <article class="fw-module" data-fw-group="ops">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 11-20 0 10 10 0 0120 0zM7 12l3 3 7-7"/></svg></span>
+                    <div class="fw-module-label">مدیریت کار</div><h3>وظایف و پروژه‌ها</h3>
+                    <p>تعریف پروژه، مسئول، اولویت، مهلت و چک‌لیست تکرارشونده.</p>
+                </article>
+                <article class="fw-module" data-fw-group="tourism">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10H3zM9 21v-7h6v7"/></svg></span>
+                    <div class="fw-module-label">هتلداری</div><h3>اقامتی و هتلداری</h3>
+                    <p>رزرو، رک اتاق، تقویم اشغال، ورود و خروج، تخفیف و پیام رزرو.</p>
+                </article>
+                <article class="fw-module" data-fw-group="growth">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8a3 3 0 11-6 0 3 3 0 016 0zM5 21v-2a7 7 0 0114 0v2M4 11a2 2 0 100-4m16 4a2 2 0 110-4M2 18v-1a4 4 0 013-4m17 5v-1a4 4 0 00-3-4"/></svg></span>
+                    <div class="fw-module-label">ارتباط مشتری</div><h3>CRM و مشتریان</h3>
+                    <p>صندوق پیام، پایپ‌لاین فروش، کیف پول، مشتریان تکراری و بازخورد.</p>
+                </article>
+                <article class="fw-module" data-fw-group="ops">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h7l2 3h10l-3 10H3zM3 7V4h7l2 3h7v3"/></svg></span>
+                    <div class="fw-module-label">بایگانی</div><h3>مدیریت اسناد</h3>
+                    <p>بایگانی فایل‌ها، پوشه‌بندی و مدیریت اسناد سازمانی.</p>
+                </article>
+                <article class="fw-module" data-fw-group="ops">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H9l-5 4zm5 5h6m-6 3h8"/></svg></span>
+                    <div class="fw-module-label">ارتباط تیمی</div><h3>ارتباطات داخلی</h3>
+                    <p>پیام‌رسان سازمانی، پیام صوتی و رویدادهای داخلی.</p>
+                </article>
+                <article class="fw-module" data-fw-group="ops">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 11-20 0 10 10 0 0120 0zM12 6v6l4 2"/></svg></span>
+                    <div class="fw-module-label">منابع انسانی</div><h3>حضور و غیاب</h3>
+                    <p>ثبت ورود و خروج، سوابق، رکورد پرسنل و شیفت کاری.</p>
+                </article>
+                <article class="fw-module" data-fw-group="growth">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2h10a2 2 0 012 2v16a2 2 0 01-2 2H7a2 2 0 01-2-2V4a2 2 0 012-2zM9 6h6M10 19h4"/></svg></span>
+                    <div class="fw-module-label">وب‌اپ</div><h3>وب‌اپ مشتریان</h3>
+                    <p>تنظیم طرق ورود مشتری، تجربه کاربری و دامنه اختصاصی.</p>
+                </article>
+                <article class="fw-module" data-fw-group="growth">
+                    <span class="fw-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 17v-6h3v6m3 0V7h3v10m3 0V3h3v14"/></svg></span>
+                    <div class="fw-module-label">بازاریابی دیجیتال</div><h3>پروژه‌های دیجیتال و سئو</h3>
+                    <p>آمار هفتگی، گزارش روزانه، ردیابی کلمات کلیدی و صف اقدامات سئو.</p>
+                </article>
+            </div>
+        </section>
 
-            revealBtn.addEventListener('click', open);
-            closeBtn.addEventListener('click', close);
+        <section class="fw-section fw-container" id="solutions" aria-labelledby="fw-solutions-title">
+            <div class="fw-section-heading"><span class="fw-eyebrow"><i></i> کاربردهای یکپارچه</span><h2 id="fw-solutions-title">از یک درخواست تا اجرای هماهنگ</h2><p>اطلاعات میان بخش‌های مرتبط در یک پنل قابل پیگیری است.</p></div>
+            <div class="fw-solution-grid">
+                <article class="fw-solution"><span>۰۱ / تجربه مهمان</span><h3>گردشگری و اقامت</h3><p>فروش بلیت، برنامه سفر، رزرو اتاق و ارتباط با مهمان در مسیر خدمت‌رسانی.</p><div class="fw-flow"><b>بلیت</b><i>←</i><b>رزرو</b><i>←</i><b>مهمان</b></div></article>
+                <article class="fw-solution"><span>۰۲ / عملیات روزانه</span><h3>مدیریت کارکنان و فرایندها</h3><p>ثبت درخواست، گردش تأیید، وظایف، اسناد و حضور و غیاب در فضای سازمانی.</p><div class="fw-flow"><b>درخواست</b><i>←</i><b>تأیید</b><i>←</i><b>پیگیری</b></div></article>
+                <article class="fw-solution"><span>۰۳ / تصمیم‌گیری</span><h3>فروش و رشد دیجیتال</h3><p>پایش معامله، ارتباط مشتری، گزارش‌های پروژه دیجیتال و فرصت‌های سئو.</p><div class="fw-flow"><b>داده</b><i>←</i><b>تحلیل</b><i>←</i><b>اقدام</b></div></article>
+            </div>
+        </section>
 
-            overlay.addEventListener('click', function (event) {
-                if (event.target === overlay) {
-                    close();
-                }
-            });
-
-            document.addEventListener('keydown', function (event) {
-                if (event.key === 'Escape' && stage.classList.contains('is-open')) {
-                    close();
-                }
-            });
-        })();
-    </script>
-
+        <section class="fw-section fw-faq fw-container" id="faq" aria-labelledby="fw-faq-title">
+            <div><span class="fw-eyebrow"><i></i> راهنمای شروع</span><h2 id="fw-faq-title">سوالات متداول</h2><p>پاسخ کوتاه به سوال‌های رایج کاربران سامانه.</p></div>
+            <div class="fw-faq-list">
+                <details><summary>برای ورود از کجا باید شروع کنم؟</summary><p>دکمه ورود به حساب شما را به همان صفحه ورود امن فعلی سامانه می‌برد. با حساب سازمانی خود وارد شوید.</p></details>
+                <details><summary>آیا سامانه در موبایل در دسترس است؟</summary><p>پنل از طریق مرورگر موبایل و دسکتاپ قابل استفاده است. امکانات قابل دسترسی به نقش و تنظیمات حساب شما بستگی دارند.</p></details>
+                <details><summary>امکانات هر کاربر چگونه مشخص می‌شود؟</summary><p>ماژول‌ها و عملیات مجاز بر اساس نقش و سطح دسترسی تعریف‌شده در سازمان نمایش داده می‌شوند.</p></details>
+                <details><summary>آیا راهنمای هوشمند گردشگری فعال است؟</summary><p>این بخش آزمایشی است و استفاده از آن به تنظیمات سازمان و دستگاه سازگار وابسته است.</p></details>
+            </div>
+        </section>
+        <section class="fw-container fw-final">
+            <div><span class="fw-eyebrow"><i></i> محیط کار شما آماده است</span><h2>همه کارها، یک مسیر روشن.</h2><p>به سامانه مدیریت یکپارچه خود وارد شوید.</p></div>
+            <a class="fw-btn fw-btn-primary" href="{{ url('/admin/login') }}">ورود به حساب <span aria-hidden="true">←</span></a>
+        </section>
+    </main>
+    <footer class="fw-footer">
+        <div class="fw-container fw-footer-grid">
+            <div><span class="fw-wordmark" dir="ltr">Farsi<span>WP</span></span><p>سامانه مدیریت یکپارچه سازمان و گردشگری</p></div>
+            <nav aria-label="پیوندهای پایین صفحه"><a href="#modules">امکانات</a><a href="#video">فیلم معرفی</a><a href="#faq">سوالات متداول</a><a href="{{ url('/admin/login') }}">ورود</a></nav>
+            <a href="#top" class="fw-back">بازگشت به بالا ↑</a>
+        </div>
+    </footer>
+    <script src="{{ asset('landing/farsiwp.js') }}" defer></script>
     @include('partials.pwa-register')
     @include('partials.pwa-install-prompt')
 </body>
