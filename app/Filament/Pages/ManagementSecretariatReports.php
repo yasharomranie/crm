@@ -26,7 +26,7 @@ class ManagementSecretariatReports extends Page
     protected static ?int $navigationSort=9;
     #[Locked] public ?int $editing=null;
     public ?int $company=null;
-    public array $form=['name'=>'','focus'=>'all','period'=>'all','frequency'=>'daily','day_of_week'=>6,'jalali_day'=>1,'time'=>'08:00','is_active'=>false,'bale_enabled'=>false];
+    public array $form=['name'=>'','focus'=>'all','period'=>'all','frequency'=>'daily','day_of_week'=>6,'jalali_day'=>1,'time'=>'08:00','is_active'=>false,'bale_enabled'=>false,'include_ai'=>false,'department_id'=>null,'assignee_id'=>null];
 
     public static function accessControlPermission(): string { return 'management-secretariat-reports.access'; }
     public static function canAccess(): bool
@@ -69,6 +69,7 @@ class ManagementSecretariatReports extends Page
         app(\App\Domain\ManagementSecretariat\SecretariatSms::class)->consent(Auth::user(),$company,$enabled);
         Notification::make()->title($enabled?'رضایت دریافت پیامک ثبت شد':'رضایت دریافت پیامک لغو شد')->success()->send();
     }
+    public function updatedCompany(): void { $this->form['department_id']=null;$this->form['assignee_id']=null; }
     public function clearForm(): void
     {
         abort_unless(static::canAccess(),403);
@@ -96,11 +97,13 @@ class ManagementSecretariatReports extends Page
     {
         abort_unless(static::canAccess(),403);
         $companies=SecretariatMembership::where('user_id',Auth::id())->where('is_active',true)->with('company')->get()->pluck('company.name','company_id');
-        $schedules=SecretariatReportSchedule::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->with(['company','runs'=>fn($q)=>$q->with('baleDelivery')->latest('id')->limit(5)])->get();
+        $schedules=SecretariatReportSchedule::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->with(['company','runs'=>fn($q)=>$q->with(['baleDelivery','analysis'])->latest('id')->limit(5)])->get();
         $preferences=\App\Models\SecretariatSmsPreference::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->get()->keyBy('company_id');
         $baleLinks=\App\Models\SecretariatBaleLink::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->get()->keyBy('company_id');
         $baleCompanies=\App\Models\SecretariatBaleSetting::where('is_enabled',true)->whereIn('company_id',$companies->keys())->pluck('company_id')->all();
         $baleDetailCompanies=\App\Models\SecretariatBaleSetting::where('is_enabled',true)->where('directive_details_enabled',true)->whereIn('company_id',$companies->keys())->pluck('company_id')->all();
-        return compact('companies','schedules','preferences','baleLinks','baleCompanies','baleDetailCompanies')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
+        $choices=$this->company && app(DirectiveAccess::class)->membership(Auth::user(),$this->company)?app(\App\Domain\ManagementSecretariat\SecretariatAssistant::class)->choices(Auth::user(),$this->company):['department'=>[],'assignee'=>[]];
+        $roles=SecretariatMembership::where('user_id',Auth::id())->where('is_active',true)->get()->mapWithKeys(fn($row)=>[$row->company_id=>$row->role->value])->all();
+        return compact('companies','schedules','preferences','baleLinks','baleCompanies','baleDetailCompanies','choices','roles')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
     }
 }
