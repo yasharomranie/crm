@@ -31,6 +31,8 @@
                 <label><input type="checkbox" wire:model="reminders.is_enabled"> فعال‌سازی پیگیری خودکار</label>
                 <label><input type="checkbox" wire:model="reminders.database_enabled"> اعلان داخلی</label>
                 <label><input type="checkbox" wire:model="reminders.push_enabled"> پوش دستگاه‌های ثبت‌شده</label>
+                <label><input type="checkbox" wire:model="reminders.sms_enabled"> پیامک (پس از تأیید شماره و رضایت)</label>
+                <label>سقف روزانه پیامک <input type="number" min="1" max="10" wire:model="reminders.sms_daily_cap" class="rounded-md dark:bg-gray-800"></label>
                 <label>شروع ساعات سکوت <input type="time" wire:model="reminders.quiet_starts_at" class="rounded-md dark:bg-gray-800"></label>
                 <label>پایان ساعات سکوت <input type="time" wire:model="reminders.quiet_ends_at" class="rounded-md dark:bg-gray-800"></label>
                 <label>تشدید پیگیری پس از (ساعت) <input type="number" min="1" max="168" wire:model="reminders.escalation_hours" class="rounded-md dark:bg-gray-800"></label>
@@ -41,6 +43,11 @@
                 @endforeach
             </div>
             <x-filament::button wire:click="saveReminders" wire:confirm="قواعد اعلان و پیگیری این سازمان تغییر می‌کند؛ مطمئن هستید؟">ذخیره سیاست</x-filament::button>
+        </x-filament::section>
+        <x-filament::section heading="تأیید شماره پیامک">
+            <p class="text-sm text-gray-500">سازمان و کاربر را در بخش اول انتخاب کنید. فقط پس از احراز مالکیت شماره ثبت‌شده با روشی مستقل تأیید کنید. تغییر شماره، تأیید را بی‌اعتبار می‌کند؛ کاربر جداگانه رضایت خود را ثبت می‌کند. این گزینه ارسال آزمایشی نیست.</p>
+            <label><input type="checkbox" wire:model="verifiedPhone"> مالکیت شماره را مستقل بررسی کرده‌ام</label>
+            <x-filament::button wire:click="verifyPhone" wire:confirm="وضعیت تأیید شماره همان کاربر تغییر می‌کند و رضایت قبلی پاک می‌شود.">ثبت یا لغو تأیید شماره</x-filament::button>
         </x-filament::section>
         <x-filament::section heading="سیاست تحلیل هوشمند دبیرخانه">
             <p class="text-sm text-gray-500">با فعال‌سازی، فقط آمار عددی بدون نام، عنوان یا متن دستور به ارائه‌دهنده هوش مصنوعی ارسال می‌شود. در حالت خاموش، گزارش قطعی از داده‌های محلی تولید می‌شود.</p>

@@ -49,7 +49,7 @@ final class ReminderEngine
 
     private function channels(Setting $setting, User $user): array
     {
-        return array_values(array_filter([$setting->database_enabled?'database':null,$setting->push_enabled && $user->pushSubscriptions()->exists()?'webpush':null]));
+        return array_values(array_filter([$setting->database_enabled?'database':null,$setting->push_enabled && $user->pushSubscriptions()->exists()?'webpush':null,app(SecretariatSms::class)->eligible($setting,$user)?'sms':null]));
     }
 
     public function withinWindow(Setting $setting,Carbon $now): bool
@@ -136,11 +136,19 @@ final class ReminderEngine
                     return $row;
                 }
 
+                if ($row->channel==='sms' && ! app(SecretariatSms::class)->claimAllowed($setting,$recipient,$now)) {
+                    $row->forceFill(['state'=>'skipped','result_code'=>'sms_cap_or_revoked','resolved_at'=>$now])->save(); return null;
+                }
                 $row->forceFill(['state'=>'sending','claimed_at'=>$now])->save();
                 return $row;
             });
             if (! $claimed) { continue; }
             if ($claimed->state==='accepted') { $sent++; continue; }
+            if ($claimed->channel==='sms') {
+                $state=app(SecretariatSms::class)->send($claimed);
+                $claimed->forceFill(['state'=>$state,'result_code'=>'sms_'.$state,'resolved_at'=>$now])->save();
+                $sent+=(int)($state==='accepted'); continue;
+            }
             try {
                 Notification::sendNow($claimed->recipient,new SecretariatDirectiveReminder($claimed->kind,$claimed->directive->public_id,'webpush'));
                 $claimed->forceFill(['state'=>'accepted','result_code'=>'push_attempted','resolved_at'=>$now])->save();

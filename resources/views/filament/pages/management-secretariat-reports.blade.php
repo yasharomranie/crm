@@ -18,6 +18,15 @@
                 </div>
             </form>
         </x-filament::section>
+        <x-filament::section heading="رضایت دریافت پیامک">
+            <p class="text-sm text-gray-500">پیامک حاوی اطلاعات محرمانه نیست؛ فقط یادآوری بررسی کارتابل است. شماره ثبت‌شده باید از قبل تأیید شده باشد.</p>
+            @foreach($companies as $id=>$name)
+                <div style="padding-block:.5rem">{{ $name }}: {{ $preferences->get($id)?->consented_at ? 'رضایت ثبت شده' : 'خاموش' }}
+                    <x-filament::button size="sm" wire:click="smsConsent({{ $id }},true)" wire:confirm="رضایت دریافت پیامک یادآوری را ثبت می‌کنید؟">فعال کردن</x-filament::button>
+                    <x-filament::button size="sm" color="gray" wire:click="smsConsent({{ $id }},false)">لغو رضایت</x-filament::button>
+                </div>
+            @endforeach
+        </x-filament::section>
         <x-filament::section heading="برنامه‌ها و تاریخچه اجرا">
             @forelse($schedules as $schedule)
                 <div style="border-bottom:1px solid #8883;padding-block:1rem">

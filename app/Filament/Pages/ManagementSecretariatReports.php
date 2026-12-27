@@ -34,6 +34,12 @@ class ManagementSecretariatReports extends Page
         $user=Auth::user();
         return (bool)($user?->is_active && static::moduleAccess() && SecretariatMembership::where('user_id',$user->id)->where('is_active',true)->exists());
     }
+    public function smsConsent(int $company,bool $enabled): void
+    {
+        abort_unless(static::canAccess(),403);
+        app(\App\Domain\ManagementSecretariat\SecretariatSms::class)->consent(Auth::user(),$company,$enabled);
+        Notification::make()->title($enabled?'رضایت دریافت پیامک ثبت شد':'رضایت دریافت پیامک لغو شد')->success()->send();
+    }
     public function clearForm(): void
     {
         abort_unless(static::canAccess(),403);
@@ -62,6 +68,7 @@ class ManagementSecretariatReports extends Page
         abort_unless(static::canAccess(),403);
         $companies=SecretariatMembership::where('user_id',Auth::id())->where('is_active',true)->with('company')->get()->pluck('company.name','company_id');
         $schedules=SecretariatReportSchedule::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->with(['company','runs'=>fn($q)=>$q->latest('id')->limit(5)])->get();
-        return compact('companies','schedules')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
+        $preferences=\App\Models\SecretariatSmsPreference::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->get()->keyBy('company_id');
+        return compact('companies','schedules','preferences')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
     }
 }

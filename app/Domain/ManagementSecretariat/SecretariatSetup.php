@@ -79,7 +79,7 @@ final class SecretariatSetup
     {
         $this->authorize($actor);
         $data=Validator::make($input,[
-            'is_enabled'=>'required|boolean','database_enabled'=>'required|boolean','push_enabled'=>'required|boolean',
+            'is_enabled'=>'required|boolean','database_enabled'=>'required|boolean','push_enabled'=>'required|boolean','sms_enabled'=>'sometimes|boolean','sms_daily_cap'=>'sometimes|integer|min:1|max:10',
             'quiet_starts_at'=>'required|date_format:H:i|different:quiet_ends_at','quiet_ends_at'=>'required|date_format:H:i',
             'escalation_hours'=>'required|integer|min:1|max:168','working_days'=>'required|array|min:1|max:7',
             'working_days.*'=>'integer|min:0|max:6|distinct',

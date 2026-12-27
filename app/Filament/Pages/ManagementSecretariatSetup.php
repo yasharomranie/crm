@@ -36,9 +36,18 @@ class ManagementSecretariatSetup extends Page
     public ?int $templateId=null;
     public string $commissionName='';
     public ?int $commissionId=null;
-    public array $reminders=['is_enabled'=>false,'database_enabled'=>true,'push_enabled'=>false,'quiet_starts_at'=>'18:00','quiet_ends_at'=>'08:00','escalation_hours'=>24,'working_days'=>[0,1,2,3,4,6]];
+    public array $reminders=['is_enabled'=>false,'database_enabled'=>true,'push_enabled'=>false,'sms_enabled'=>false,'sms_daily_cap'=>3,'quiet_starts_at'=>'18:00','quiet_ends_at'=>'08:00','escalation_hours'=>24,'working_days'=>[0,1,2,3,4,6]];
 
     public array $ai=['is_enabled'=>false,'daily_limit'=>12];
+
+    public bool $verifiedPhone=false;
+    public function verifyPhone(): void
+    {
+        abort_unless(static::canAccess(),403);
+        Validator::make(['company'=>$this->company,'target'=>$this->target],['company'=>'required|integer','target'=>'required|integer'])->validate();
+        app(\App\Domain\ManagementSecretariat\SecretariatSms::class)->verify(Auth::user(),$this->company,User::findOrFail($this->target),$this->verifiedPhone);
+        Notification::make()->title('وضعیت تأیید شماره ثبت شد؛ رضایت کاربر جداگانه لازم است.')->success()->send();
+    }
 
     public function saveAi(): void
     {
@@ -57,10 +66,10 @@ class ManagementSecretariatSetup extends Page
         if ($ai) { $this->ai=['is_enabled'=>$ai->is_enabled,'daily_limit'=>$ai->daily_limit]; }
         $setting=SecretariatNotificationSetting::where('company_id',$this->company)->first();
         $this->reminders=$setting ? [
-            'is_enabled'=>$setting->is_enabled,'database_enabled'=>$setting->database_enabled,'push_enabled'=>$setting->push_enabled,
+            'is_enabled'=>$setting->is_enabled,'database_enabled'=>$setting->database_enabled,'push_enabled'=>$setting->push_enabled,'sms_enabled'=>$setting->sms_enabled,'sms_daily_cap'=>$setting->sms_daily_cap,
             'quiet_starts_at'=>$setting->quiet_starts_at,'quiet_ends_at'=>$setting->quiet_ends_at,
             'escalation_hours'=>$setting->escalation_hours,'working_days'=>$setting->working_days ?? [0,1,2,3,4,6],
-        ] : ['is_enabled'=>false,'database_enabled'=>true,'push_enabled'=>false,'quiet_starts_at'=>'18:00','quiet_ends_at'=>'08:00','escalation_hours'=>24,'working_days'=>[0,1,2,3,4,6]];
+        ] : ['is_enabled'=>false,'database_enabled'=>true,'push_enabled'=>false,'sms_enabled'=>false,'sms_daily_cap'=>3,'quiet_starts_at'=>'18:00','quiet_ends_at'=>'08:00','escalation_hours'=>24,'working_days'=>[0,1,2,3,4,6]];
     }
 
     public function saveReminders(): void
