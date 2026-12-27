@@ -59,6 +59,19 @@ final class SecretariatReportScheduler
         return ['period'=>$schedule->period,'department'=>$schedule->department_id,'assignee'=>$schedule->assignee_id];
     }
 
+    /** Snapshot scope and settings; queued work must not silently use a different report. */
+    public function scopeHash(Schedule $schedule,User $user): ?string
+    {
+        $member=$this->access->membership($user,(int)$schedule->company_id);
+        $filters=$this->filters($schedule,$user);
+        if (! $member || $filters===null || ! $user->can('management-secretariat-reports.access')) { return null; }
+        return hash('sha256',json_encode([
+            (int)$schedule->company_id,(int)$user->id,$member->role->value,$schedule->focus,$filters,
+            $schedule->frequency,(int)$schedule->day_of_week,(int)$schedule->jalali_day,$schedule->time,
+            (bool)$schedule->is_active,(bool)$schedule->bale_enabled,(bool)$schedule->include_ai,
+        ],JSON_THROW_ON_ERROR));
+    }
+
     private function due(Schedule $schedule,Carbon $now): bool
     {
         if (! $schedule->is_active || $now->format('H:i') < $schedule->time) { return false; }
@@ -88,8 +101,10 @@ final class SecretariatReportScheduler
                     }
                     $filters=$this->filters($schedule,$recipient);
                     if ($filters===null) { Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'scope_revoked']); return false; }
+                    $scopeHash=$this->scopeHash($schedule,$recipient);
+                    if ($scopeHash===null) { Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'scope_revoked']); return false; }
                     $result=$this->assistant->evidence($recipient,(int)$schedule->company_id,self::QUESTIONS[$schedule->focus],$filters);
-                    $run=Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'generated','metrics'=>$result['metrics']]);
+                    $run=Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'generated','metrics'=>$result['metrics'],'scope_hash'=>$scopeHash]);
                     if ($schedule->bale_enabled && Schema::hasTable('secretariat_bale_report_outbox')) {
                         \App\Models\SecretariatBaleReportOutbox::forceCreate(['run_id'=>$run->id,'state'=>'pending']);
                     }

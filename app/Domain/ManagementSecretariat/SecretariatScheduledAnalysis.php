@@ -12,11 +12,12 @@ final class SecretariatScheduledAnalysis
 
     private function scope(Analysis $analysis): ?array
     {
-        $run=$analysis->run;$schedule=$run?->schedule;$user=$schedule?->user;
+        $run=$analysis->run()->with('schedule.user')->first();$schedule=$run?->schedule;$user=$schedule?->user;
         if (! $schedule?->is_active || ! $schedule->include_ai || $run->status!=='generated' || ! $user?->can('management-secretariat-reports.access') || $analysis->created_at->lt(now()->subDay())) { return null; }
         $member=$this->access->membership($user,(int)$schedule->company_id);
         $filters=app(SecretariatReportScheduler::class)->filters($schedule,$user);
-        return $member && $filters!==null?[$schedule,$user,$member,$filters]:null;
+        $hash=$user?app(SecretariatReportScheduler::class)->scopeHash($schedule,$user):null;
+        return $member && $filters!==null && $hash!==null && $run->scope_hash===$hash?[$schedule,$user,$member,$filters]:null;
     }
 
     /** At most one opt-in analysis per generated report. Deterministic report survives any provider failure. */
