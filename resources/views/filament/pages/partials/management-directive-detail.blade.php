@@ -8,6 +8,11 @@
         $active = ! $directive->status->isTerminal() && $status !== 'draft';
     @endphp
     <div style="display:grid;gap:1rem" dir="rtl">
+        @if($errors->any())
+            <div role="alert" aria-live="polite" class="rounded-md border border-danger-400 p-3 text-danger-600">
+                @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
+            </div>
+        @endif
         <p>{{ $directive->description }}</p>
         <p><strong>نتیجه مورد انتظار:</strong> {{ $directive->expected_result }}</p>
         <div style="display:flex;flex-wrap:wrap;gap:1rem"><span>مسئول: {{ $directive->assignee?->name ?? '—' }}</span><span>ناظر: {{ $directive->supervisor?->name ?? '—' }}</span><span>مهلت: {{ $directive->due_at?->toJalali() ?? '—' }}</span><span>پیشرفت: {{ $directive->progress }}٪</span><span>وضعیت: {{ $directive->status->label() }}</span></div>
@@ -19,7 +24,7 @@
         @endif
         @if ($issuer && $status === 'draft')
             <label>مسئول <select wire:model="targetUser" class="rounded-md dark:bg-gray-800"><option value="">انتخاب مسئول</option>@foreach ($this->participantChoices() as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
-            <label>مهلت <input type="text" inputmode="numeric" placeholder="۱۴۰۵/۱۰/۰۷ ۱۲:۳۰" wire:model="newDue" class="rounded-md dark:bg-gray-800"></label>
+            <label>مهلت <input type="text" inputmode="text" placeholder="۱۴۰۵/۱۰/۰۷ ۱۲:۳۰" wire:model="newDue" class="rounded-md dark:bg-gray-800"></label>
             <x-filament::button wire:click="perform('issue_draft')" wire:confirm="این پیش‌نویس به دستور اجرایی تبدیل می‌شود.">صدور پیش‌نویس</x-filament::button>
         @endif
         @if (($worker || $issuer || $supervisor) && $active)
@@ -37,8 +42,8 @@
                 </div>
             @endif
             @if ($issuer || ($worker && in_array($status,['issued','received','in_progress','blocked','returned'],true)))
-                <label for="management-due">مهلت پیشنهادی جدید</label>
-                <input id="management-due" type="datetime-local" wire:model="newDue" class="rounded-md dark:bg-gray-800">
+                <label for="management-due">مهلت پیشنهادی جدید (شمسی، ساعت تهران)</label>
+                <input id="management-due" type="text" inputmode="text" placeholder="۱۴۰۵/۱۰/۰۷ ۱۲:۳۰" wire:model="newDue" class="rounded-md dark:bg-gray-800">
                 @if ($worker)<x-filament::button wire:click="perform('extend')" color="gray">درخواست تمدید</x-filament::button>@endif
                 @if ($issuer)<x-filament::button wire:click="perform('change_due')" color="gray">ثبت تغییر مهلت</x-filament::button>@endif
             @endif
@@ -60,7 +65,7 @@
         @endif
         @if ($issuer && $directive->status->isTerminal())
             <label>دلیل بازگشایی <textarea rows="2" wire:model="note" class="rounded-md dark:bg-gray-800"></textarea></label>
-            <label>مهلت تازه <input type="text" inputmode="numeric" placeholder="۱۴۰۵/۱۰/۰۷ ۱۲:۳۰" wire:model="newDue" class="rounded-md dark:bg-gray-800"></label>
+            <label>مهلت تازه <input type="text" inputmode="text" placeholder="۱۴۰۵/۱۰/۰۷ ۱۲:۳۰" wire:model="newDue" class="rounded-md dark:bg-gray-800"></label>
             <x-filament::button wire:click="perform('reopen')" wire:confirm="دستور با حفظ سابقه دوباره فعال می‌شود.">بازگشایی کنترل‌شده</x-filament::button>
         @endif
                 @if(!$directive->confidential)
@@ -91,7 +96,7 @@
                 <label>عنوان <input wire:model="itemTitle" class="rounded-md dark:bg-gray-800"></label>
                 <label>نوع <select wire:model="itemKind" class="rounded-md dark:bg-gray-800"><option value="checklist">چک‌لیست</option><option value="subtask">زیرکار</option></select></label>
                 <label>مسئول زیرکار <select wire:model="itemAssignee" class="rounded-md dark:bg-gray-800"><option value="">انتخاب مسئول</option>@foreach ($this->participantChoices() as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
-                <label>مهلت زیرکار <input type="text" inputmode="numeric" placeholder="۱۴۰۵/۱۰/۰۷ ۱۲:۳۰" wire:model="itemDue" class="rounded-md dark:bg-gray-800"></label>
+                <label>مهلت زیرکار <input type="text" inputmode="text" placeholder="۱۴۰۵/۱۰/۰۷ ۱۲:۳۰" wire:model="itemDue" class="rounded-md dark:bg-gray-800"></label>
                 <x-filament::button wire:click="addWorkItem" color="gray">افزودن آیتم</x-filament::button>
             </div>
         @endif

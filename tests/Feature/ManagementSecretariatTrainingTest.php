@@ -13,6 +13,23 @@ use Tests\TestCase;
 class ManagementSecretariatTrainingTest extends TestCase
 {
     use RefreshDatabase;
+    public function test_all_26_delivered_videos_and_captions_match_integrity_manifest(): void
+    {
+        $manifest=json_decode(file_get_contents(resource_path('secretariat-training/manifest.json')),true,512,JSON_THROW_ON_ERROR);
+        $lessons=$manifest['lessons'];
+        $this->assertCount(26,$lessons);
+        $this->assertSame(array_map(fn($i)=>str_pad((string)$i,2,'0',STR_PAD_LEFT),range(1,26)),array_column($lessons,'id'));
+        foreach($lessons as $lesson) {
+            $id=$lesson['id'];
+            $this->assertTrue(SecretariatTraining::ready($id),'Missing lesson '.$id);
+            $this->assertSame($lesson['mp4_sha256'],hash_file('sha256',SecretariatTraining::file($id,'mp4')));
+            $this->assertSame($lesson['vtt_sha256'],hash_file('sha256',SecretariatTraining::file($id,'vtt')));
+            $this->assertStringStartsWith('WEBVTT',file_get_contents(SecretariatTraining::file($id,'vtt')));
+            $this->assertGreaterThan(4,$lesson['duration_seconds']);
+            $this->assertGreaterThan(0,$lesson['steps']);
+        }
+    }
+
     public function test_training_catalog_limits_roles_and_serves_only_allowlisted_media(): void
     {
         $company=Company::factory()->create();
