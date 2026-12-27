@@ -142,22 +142,29 @@ await capture('25','chair','reports',async(p,s)=>{await s(h(p,'اتصال حسا
 await capture('26','chair','reports',async(p,s)=>{await s(wire(p,'company'),'برای برنامه گزارش، سازمان را انتخاب کنید.',()=>choose(p,'company',fixture.company));await s(wire(p,'form.focus'),'نوع گزارش را انتخاب کنید؛ برای نمونه دستورهای معوق.',()=>wire(p,'form.focus').selectOption('overdue'));await s(wire(p,'form.department_id'),'در صورت نیاز گزارش را به واحد یا مسئول مجاز محدود کنید.');await s(wire(p,'form.frequency'),'تناوب روزانه، هفتگی یا ماهانه شمسی و زمان را تنظیم کنید.');await s(wire(p,'form.include_ai'),'تحلیل اختیاری هوش مصنوعی را پس از سیاست سازمان انتخاب کنید.');await s(wire(p,'form.bale_enabled'),'ارسال گزارش در بله فقط با رضایت مستقل و اتصال تأیید شده فعال می‌شود.');await s(wire(p,'form.name'),'نام برنامه گزارش را وارد کنید.',()=>wire(p,'form.name').fill('گزارش نمونه برای مدیر'));await s(wire(p,'recipient'),'برای پیشنهاد به مدیر دیگر، گیرنده را انتخاب کنید.',()=>choose(p,'recipient',fixture.users.manager));await s(button(p,'پیشنهاد به مدیر'),'پیشنهاد را ثبت کنید. پیام خارجی ارسال نمی‌شود.',()=>button(p,'پیشنهاد به مدیر').click(),()=>h(p,'پیشنهادهای اخیر ارسال‌شده').waitFor({state:'visible',timeout:15000}));await p.goto(base+'/__secretariat_capture/manager/'+fixture.nonce,{waitUntil:'domcontentloaded'});await p.goto(base+url.reports,{waitUntil:'domcontentloaded'});await s(button(p,'پذیرش و فعال‌سازی'),'در حساب گیرنده، پیشنهاد را بررسی و برنامه داخلی را فعال کنید.',()=>button(p,'پذیرش و فعال‌سازی').click(),()=>h(p,'پیشنهاد در انتظار پاسخ ندارید.').waitFor({state:'visible',timeout:15000}));await s(p.getByText('گزارش نمونه برای مدیر',{exact:true}).last(),'برنامه فقط با دسترسی گیرنده فعال است؛ بله و تحلیل هوش مصنوعی جداگانه تنظیم می‌شوند.');});
 for (const width of [390,768,1440]) {
  try{
+  delete states.chair;
   const c=await browser.newContext({storageState:await login('chair'),viewport:{width,height:width===390?844:900}});
   const pg=await c.newPage();await pg.goto(base+url.dashboard,{waitUntil:'domcontentloaded'});await pg.waitForTimeout(700);
+  if(!pg.url().includes(url.dashboard))throw Error('Dashboard redirect '+new URL(pg.url()).pathname);
+  await pg.getByText('مرکز کنترل دستورات مدیریت',{exact:true}).first().waitFor({state:'visible',timeout:15000});
   await pg.screenshot({path:path.join(out,'qa-dashboard-'+width+'.png')});
   const diff=await pg.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
   console.log('QA mobile overflow',width,diff);
   await c.close();
- }catch(e){console.log('QA screenshot error',width,String(e).slice(0,200));}
+ }catch(e){console.log('QA screenshot error',width,String(e).slice(0,200));process.exitCode=1;}
 }
 // Verify actual media playback for the assets already installed on the candidate.
 const mediaVerified=new Set();let mediaFailures=0;
 for(const role of ['chair','dev']){
+ delete states[role];
  const ctx=await browser.newContext({storageState:await login(role),viewport:{width:1280,height:720}});
- const pg=await ctx.newPage();await pg.goto(base+url.training,{waitUntil:'domcontentloaded'});
+ const pg=await ctx.newPage();const response=await pg.goto(base+url.training,{waitUntil:'domcontentloaded'});
+ await pg.waitForTimeout(1200);
+ const mediaCount=await pg.locator('video').count();console.log('MEDIA_PAGE',role,response?.status(),new URL(pg.url()).pathname,mediaCount,(await pg.locator('body').innerText()).slice(0,500));
+ if(!response?.ok() || !pg.url().includes(url.training) || mediaCount===0){mediaFailures++;await ctx.close();continue;}
  for(const video of await pg.locator('video').all()){
   const src=await video.locator('source').getAttribute('src');const id=src?.match(/training\/(\d{2})\/mp4/)?.[1];
-  if(!id||mediaVerified.has(id))continue;
+  if(!id){mediaFailures++;console.log('MEDIA_SRC_INVALID',src);continue;}if(mediaVerified.has(id))continue;
   try {
    const result=await video.evaluate(async el=>{
     const timeout=(promise)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error('media timeout')),10000))]);
@@ -175,7 +182,7 @@ for(const role of ['chair','dev']){
  await ctx.close();
 }
 console.log('MEDIA_VERIFIED',mediaVerified.size,'FAILURES',mediaFailures);
-if(mediaVerified.size!==23||mediaFailures)process.exitCode=1;
+if(mediaVerified.size!==26||mediaFailures)process.exitCode=1;
 await browser.close();
 const passed=results.filter(r=>r.status==='passed').length;
 console.log('CAPTURE_RESULT',passed,'of',results.length);

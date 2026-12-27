@@ -41,6 +41,10 @@ class ManagementSecretariatWorkflowTest extends TestCase
             ->call('openDirective',$directive->public_id)
             ->assertSeeHtml('id="management-due" type="text"')
             ->set('note','زمان بیشتری لازم است.')
+            ->set('newDue','تاریخ نامعتبر')
+            ->call('perform','extend')
+            ->assertHasErrors(['newDue'])
+            ->assertSee('تاریخ و ساعت شمسی معتبر')
             ->set('newDue',$due)
             ->call('perform','extend')
             ->assertHasNoErrors();
