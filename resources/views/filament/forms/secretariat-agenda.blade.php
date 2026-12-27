@@ -23,7 +23,7 @@
                             <option value="">انتخاب مسئول</option>@foreach ($this->agendaAssignees($agenda->id) as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
                         </select>
                         <label class="text-xs" for="agenda-due-{{ $agenda->id }}">مهلت پیشنهادی</label>
-                        <input id="agenda-due-{{ $agenda->id }}" type="datetime-local" wire:model="agendaDecisions.{{ $agenda->id }}.proposed_due_at" class="rounded-md dark:bg-gray-800">
+                        <input id="agenda-due-{{ $agenda->id }}" type="text" inputmode="numeric" placeholder="۱۴۰۵/۱۰/۰۷ ۱۲:۳۰" wire:model="agendaDecisions.{{ $agenda->id }}.proposed_due_at" class="rounded-md dark:bg-gray-800">
                         <label class="text-xs" for="agenda-note-{{ $agenda->id }}">شرح تصمیم</label>
                         <textarea id="agenda-note-{{ $agenda->id }}" wire:model="agendaDecisions.{{ $agenda->id }}.decision_note" class="rounded-md dark:bg-gray-800 w-full"></textarea>
                         <button type="button" wire:click="saveAgendaDecision({{ $agenda->id }})" class="text-primary-600 font-medium">ثبت تصمیم</button>

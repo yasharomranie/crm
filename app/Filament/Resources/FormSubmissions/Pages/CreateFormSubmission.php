@@ -187,6 +187,7 @@ class CreateFormSubmission extends CreateRecord
 
             if ($draft) {
                 $submission = FormSubmissionDraft::save($template, Auth::user(), $data, $draft);
+                if (Schema::hasTable('secretariat_agenda_entries')) { app(CommissionAgenda::class)->assertReady($submission); }
                 $submission->update(['submitted_at' => now()]);
             } else {
                 $submission = FormSubmission::create([
@@ -261,7 +262,9 @@ class CreateFormSubmission extends CreateRecord
         $draft = $this->draftId ? $this->ownDraftQuery()->find($this->draftId) : null;
         abort_unless($draft, 403);
         $entry = SecretariatAgendaEntry::where('form_submission_id', $draft->id)->findOrFail($entryId);
-        app(CommissionAgenda::class)->recordDecision(Auth::user(), $entry, $this->agendaDecisions[$entryId] ?? []);
+        $input=$this->agendaDecisions[$entryId]??[];
+        if (!empty($input['proposed_due_at'])) { $input['proposed_due_at']=\App\Domain\ManagementSecretariat\DirectiveDates::parse($input['proposed_due_at'],"agendaDecisions.$entryId.proposed_due_at"); }
+        app(CommissionAgenda::class)->recordDecision(Auth::user(), $entry, $input);
         unset($this->agendaDecisions[$entryId]);
         Notification::make()->title('تصمیم در پیش‌نویس جلسه ثبت شد')->success()->send();
     }
