@@ -3,6 +3,8 @@
 namespace App\Domain\Ai;
 
 use App\Models\AiMessage;
+use App\Models\SecretariatAiRun;
+use Illuminate\Support\Facades\Schema;
 use Morilog\Jalali\Jalalian;
 
 /**
@@ -20,10 +22,16 @@ class AssistantUsage
         $messages = AiMessage::query()
             ->where('created_at', '>=', Jalalian::now()->getFirstDayOfMonth()->toCarbon()->startOfDay());
 
-        return [
+        $tokens=[
             'prompt' => (int) (clone $messages)->sum('prompt_tokens'),
             'completion' => (int) (clone $messages)->sum('completion_tokens'),
         ];
+        if (Schema::hasTable('secretariat_ai_runs')) {
+            $runs=SecretariatAiRun::where('created_at','>=',Jalalian::now()->getFirstDayOfMonth()->toCarbon()->startOfDay());
+            $tokens['prompt']+=(int)(clone $runs)->sum('prompt_tokens');
+            $tokens['completion']+=(int)(clone $runs)->sum('completion_tokens');
+        }
+        return $tokens;
     }
 
     public function costToman(int $promptTokens, int $completionTokens): int

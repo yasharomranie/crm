@@ -38,10 +38,23 @@ class ManagementSecretariatSetup extends Page
     public ?int $commissionId=null;
     public array $reminders=['is_enabled'=>false,'database_enabled'=>true,'push_enabled'=>false,'quiet_starts_at'=>'18:00','quiet_ends_at'=>'08:00','escalation_hours'=>24,'working_days'=>[0,1,2,3,4,6]];
 
+    public array $ai=['is_enabled'=>false,'daily_limit'=>12];
+
+    public function saveAi(): void
+    {
+        abort_unless(static::canAccess(),403);
+        Validator::make(['company'=>$this->company],['company'=>'required|integer'])->validate();
+        app(SecretariatSetup::class)->configureAi(Auth::user(),$this->company,$this->ai);
+        Notification::make()->title('سیاست تحلیل هوشمند ثبت شد')->success()->send();
+    }
+
     public function updatedCompany(): void
     {
         abort_unless(static::canAccess(),403);
+        $this->ai=['is_enabled'=>false,'daily_limit'=>12];
         if (! $this->company) { return; }
+        $ai=\App\Models\SecretariatAiSetting::where('company_id',$this->company)->first();
+        if ($ai) { $this->ai=['is_enabled'=>$ai->is_enabled,'daily_limit'=>$ai->daily_limit]; }
         $setting=SecretariatNotificationSetting::where('company_id',$this->company)->first();
         $this->reminders=$setting ? [
             'is_enabled'=>$setting->is_enabled,'database_enabled'=>$setting->database_enabled,'push_enabled'=>$setting->push_enabled,

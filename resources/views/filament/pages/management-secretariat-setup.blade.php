@@ -42,5 +42,11 @@
             </div>
             <x-filament::button wire:click="saveReminders" wire:confirm="قواعد اعلان و پیگیری این سازمان تغییر می‌کند؛ مطمئن هستید؟">ذخیره سیاست</x-filament::button>
         </x-filament::section>
+        <x-filament::section heading="سیاست تحلیل هوشمند دبیرخانه">
+            <p class="text-sm text-gray-500">با فعال‌سازی، فقط آمار عددی بدون نام، عنوان یا متن دستور به ارائه‌دهنده هوش مصنوعی ارسال می‌شود. در حالت خاموش، گزارش قطعی از داده‌های محلی تولید می‌شود.</p>
+            <label><input type="checkbox" wire:model="ai.is_enabled"> اجازه تحلیل آماری با ارائه‌دهنده</label>
+            <label>سقف روزانه هر کاربر <input type="number" min="1" max="50" wire:model="ai.daily_limit" class="rounded-md dark:bg-gray-800"></label>
+            <x-filament::button wire:click="saveAi" wire:confirm="اجازه ارسال آمار بدون نام به ارائه‌دهنده و مصرف سهمیه فعال می‌شود.">ثبت سیاست</x-filament::button>
+        </x-filament::section>
     </div>
 </x-filament-panels::page>

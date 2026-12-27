@@ -95,6 +95,19 @@ final class SecretariatSetup
         });
     }
 
+    public function configureAi(User $actor,int $company,array $input): void
+    {
+        $this->authorize($actor);
+        $data=Validator::make($input,['is_enabled'=>'required|boolean','daily_limit'=>'required|integer|min:1|max:50'])->validate();
+        DB::transaction(function () use ($actor,$company,$data): void {
+            Company::whereKey($company)->lockForUpdate()->firstOrFail();
+            $setting=\App\Models\SecretariatAiSetting::where('company_id',$company)->lockForUpdate()->first();
+            if ($setting) { $setting->forceFill($data)->save(); }
+            else { \App\Models\SecretariatAiSetting::forceCreate(['company_id'=>$company]+$data); }
+            $this->log($actor,$company,'ai_configured',$data);
+        });
+    }
+
     public function setSecretary(User $actor,int $commissionId,int $target,bool $enabled): void
     {
         $this->authorize($actor);
