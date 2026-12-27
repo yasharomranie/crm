@@ -48,6 +48,10 @@ Route::get('/', function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/management-secretariat/report/pdf',[\App\Http\Controllers\ManagementSecretariatReportController::class,'pdf'])
+        ->middleware('package:management-secretariat-dashboard')->name('management-secretariat.report.pdf');
+    Route::get('/management-secretariat/report/excel',[\App\Http\Controllers\ManagementSecretariatReportController::class,'excel'])
+        ->middleware('package:management-secretariat-dashboard')->name('management-secretariat.report.excel');
     Route::get('/management-secretariat/attachments/{attachment}', [\App\Http\Controllers\ManagementDirectiveAttachmentController::class, 'show'])
         ->whereNumber('attachment')->middleware(['package:management-secretariat-dashboard','can:management-secretariat-dashboard.access'])
         ->name('management-secretariat.attachments.show');

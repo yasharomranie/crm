@@ -21,17 +21,45 @@
                 </div>
             </div>
         </x-filament::section>
+        <x-filament::section heading="فیلتر و خروجی گزارش">
+            <form wire:submit="applyFilters" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem">
+                <label>بازه ثبت دستور <select wire:model="filterDraft.period" class="rounded-md dark:bg-gray-800"><option value="all">همه زمان‌ها</option><option value="today">امروز</option><option value="week">از شنبه</option><option value="month">ماه شمسی جاری</option><option value="custom">بازه دلخواه شمسی</option></select></label>
+                <label>از تاریخ شمسی <input wire:model="filterDraft.from" placeholder="۱۴۰۵/۱۰/۰۱" class="rounded-md dark:bg-gray-800"></label>
+                <label>تا تاریخ شمسی <input wire:model="filterDraft.to" placeholder="۱۴۰۵/۱۰/۳۰" class="rounded-md dark:bg-gray-800"></label>
+                <label>واحد <select wire:model="filterDraft.department" class="rounded-md dark:bg-gray-800"><option value="">همه</option>@foreach ($this->filterChoices('department') as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>مسئول <select wire:model="filterDraft.assignee" class="rounded-md dark:bg-gray-800"><option value="">همه</option>@foreach ($this->filterChoices('assignee') as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>نوع صادرکننده <select wire:model="filterDraft.issuer_role" class="rounded-md dark:bg-gray-800"><option value="">همه</option><option value="chair">رئیس هیئت‌مدیره</option><option value="internal_manager">مدیر داخلی</option></select></label>
+                <label>اولویت <select wire:model="filterDraft.priority" class="rounded-md dark:bg-gray-800"><option value="">همه</option><option value="normal">عادی</option><option value="important">مهم</option><option value="urgent">فوری</option><option value="critical">بحرانی</option></select></label>
+                <label>جست‌وجوی عنوان <input wire:model="filterDraft.search" class="rounded-md dark:bg-gray-800"></label>
+                <label>وضعیت <select wire:model="filterDraft.state" class="rounded-md dark:bg-gray-800"><option value="all">همه</option><option value="open">باز</option><option value="overdue">معوق</option><option value="critical">بحرانی</option><option value="review_mine">منتظر بررسی من</option>@foreach (\App\Enums\ManagementDirectiveStatus::cases() as $state)<option value="{{ $state->value }}">{{ $state->label() }}</option>@endforeach</select></label>
+                <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:end">
+                    <x-filament::button type="submit">اعمال فیلتر</x-filament::button>
+                    <x-filament::button tag="a" :href="route('management-secretariat.report.excel',$this->filters())" color="gray">اکسل</x-filament::button>
+                    <x-filament::button tag="a" :href="route('management-secretariat.report.pdf',$this->filters())" target="_blank" color="gray">چاپ / PDF</x-filament::button>
+                </div>
+            </form>
+            @error('from')<p class="text-danger-600">{{ $message }}</p>@enderror
+            @error('to')<p class="text-danger-600">{{ $message }}</p>@enderror
+        </x-filament::section>
         @if ($selected)
             @include('filament.pages.partials.management-directive-detail', ['directive' => $selected])
         @endif
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem">
             @foreach (['open'=>'فعال','new'=>'منتظر دریافت','in_progress'=>'در حال انجام','overdue'=>'معوق','critical'=>'بحرانی','review'=>'منتظر تأیید من','closed'=>'مختومه'] as $key => $label)
                 <x-filament::section>
-                    <div class="text-sm text-gray-500">{{ $label }}</div>
+                    <button class="text-sm text-gray-500" type="button" wire:click="filterState('{{ ['new'=>'issued','review'=>'review_mine'][$key] ?? $key }}')">{{ $label }}</button>
                     <div style="font-size:1.8rem;font-weight:700;{{ in_array($key,['overdue','critical']) ? 'color:#dc2626' : '' }}">{{ \Illuminate\Support\Number::format($snapshot[$key]) }}</div>
                 </x-filament::section>
             @endforeach
         </div>
+        <x-filament::section heading="نرخ تکمیل در موعد">
+            @if ($snapshot['ontime_rate'] !== null)
+                <strong style="font-size:1.75rem">{{ \Illuminate\Support\Number::format($snapshot['ontime_rate']) }}٪</strong>
+                <p class="text-sm text-gray-500">{{ \Illuminate\Support\Number::format($snapshot['ontime']) }} از {{ \Illuminate\Support\Number::format($snapshot['ontime_denominator']) }} دستور مختومه دارای مهلت و تاریخ پایان، در بازه ثبت انتخاب‌شده.</p>
+            @else
+                <p class="text-sm text-gray-500">داده کافی برای محاسبه درصد وجود ندارد.</p>
+            @endif
+        </x-filament::section>
         @if ($mySubtasks->isNotEmpty())
             <x-filament::section heading="زیرکارهای ارجاع‌شده به من">
                 @foreach ($mySubtasks as $subtask)
@@ -69,10 +97,10 @@
                 <x-filament::section :heading="$title">
                     <div style="overflow:auto">
                         <table style="width:100%;text-align:right;line-height:2.5">
-                            <thead><tr><th>نام</th><th>باز</th><th>معوق</th></tr></thead>
+                            <thead><tr><th>نام</th><th>باز</th><th>معوق</th><th>مختومه</th><th>به‌موقع</th></tr></thead>
                             <tbody>
                             @forelse ($snapshot[$key] as $entry)
-                                <tr class="border-t border-gray-200 dark:border-gray-700"><td>{{ $entry->{$relation}?->name ?? 'تعیین نشده' }}</td><td>{{ \Illuminate\Support\Number::format((int) $entry->open_count) }}</td><td>{{ \Illuminate\Support\Number::format((int) $entry->overdue_count) }}</td></tr>
+                                <tr class="border-t border-gray-200 dark:border-gray-700"><td>@if ($entry->{$relation})<button type="button" class="text-primary-600" wire:click="drilldown('{{ $relation }}',{{ $entry->{$relation}->id }})">{{ $entry->{$relation}->name }}</button>@else تعیین نشده @endif</td><td>{{ \Illuminate\Support\Number::format((int) $entry->open_count) }}</td><td>{{ \Illuminate\Support\Number::format((int) $entry->overdue_count) }}</td><td>{{ \Illuminate\Support\Number::format((int) $entry->closed_count) }}</td><td>{{ $entry->eligible_count ? \Illuminate\Support\Number::format(round(100*$entry->ontime_count/$entry->eligible_count,1)).'٪' : '—' }}</td></tr>
                             @empty <tr><td colspan="3" class="text-gray-500">داده‌ای ثبت نشده است.</td></tr>
                             @endforelse
                             </tbody>
@@ -81,7 +109,19 @@
                 </x-filament::section>
             @endforeach
         </div>
-        <x-filament::section heading="آخرین دستورات">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1rem">
+            <x-filament::section heading="وضعیت کمیسیون‌ها">
+                <div style="overflow:auto"><table style="width:100%;text-align:right;line-height:2.5">
+                    <thead><tr><th>کمیسیون</th><th>صف</th><th>پیوست جلسه</th><th>سوابق نهایی</th></tr></thead>
+                    <tbody>@forelse ($snapshot['commissions'] as $entry)<tr><td>{{ $entry->commission?->name }}</td><td>{{ \Illuminate\Support\Number::format((int)$entry->queued_count) }}</td><td>{{ \Illuminate\Support\Number::format((int)$entry->attached_count) }}</td><td>{{ \Illuminate\Support\Number::format((int)$entry->final_count) }}</td></tr>@empty<tr><td colspan="4" class="text-gray-500">سابقه ارجاع مجاز وجود ندارد.</td></tr>@endforelse</tbody>
+                </table></div>
+            </x-filament::section>
+            <x-filament::section heading="مهلت‌های هفت روز آینده">
+                @forelse ($snapshot['upcoming'] as $r)<p style="padding:.5rem;border-bottom:1px solid #ddd">{{ $r->due_at?->toJalali() }} · <button class="text-primary-600" wire:click="openDirective('{{ $r->public_id }}')">{{ $r->title }}</button> · {{ $r->assignee?->name ?? '—' }}</p>@empty<p class="text-gray-500">دستور نزدیک مهلت وجود ندارد.</p>@endforelse
+            </x-filament::section>
+        </div>
+        <x-filament::section heading="دستورهای مطابق فیلتر">
+            <p class="text-sm text-gray-500">تعداد کل: {{ \Illuminate\Support\Number::format($snapshot['matching']) }} · صفحه {{ \Illuminate\Support\Number::format($this->resultPage) }} · حداکثر ۵۰ ردیف در هر صفحه</p>
             <div style="overflow:auto">
                 <table style="width:100%;text-align:right;line-height:2.5">
                     <thead><tr><th>دستور</th><th>مسئول</th><th>وضعیت</th></tr></thead>
@@ -92,6 +132,10 @@
                     @endforelse
                     </tbody>
                 </table>
+            </div>
+            <div style="display:flex;gap:.5rem;margin-top:.75rem">
+                @if ($this->resultPage>1)<x-filament::button wire:click="previousResults" color="gray">صفحه قبل</x-filament::button>@endif
+                @if ($this->resultPage*50<$snapshot['matching'])<x-filament::button wire:click="nextResults" color="gray">صفحه بعد</x-filament::button>@endif
             </div>
         </x-filament::section>
     </div>

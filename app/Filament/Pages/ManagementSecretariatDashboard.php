@@ -6,6 +6,7 @@ use App\Domain\ManagementSecretariat\DirectiveDashboard;
 use App\Domain\ManagementSecretariat\DirectiveAccess;
 use App\Domain\ManagementSecretariat\DirectiveWorkflow;
 use App\Domain\ManagementSecretariat\DirectiveExtras;
+use App\Domain\ManagementSecretariat\DirectiveReportQuery;
 use Livewire\WithFileUploads;
 use App\Models\ManagementDirective;
 use Livewire\Attributes\Locked;
@@ -32,6 +33,55 @@ class ManagementSecretariatDashboard extends Page
     protected static ?int $navigationSort = 1;
 
     public ?int $companyFilter = null;
+    public array $filterDraft = ['period'=>'all','state'=>'all'];
+    #[Locked]
+    public array $activeFilters = ['period'=>'all','state'=>'all'];
+    #[Locked]
+    public int $resultPage = 1;
+
+    public function updatedCompanyFilter(): void { $this->resultPage=1; }
+
+    public function filters(): array
+    {
+        return $this->activeFilters + ($this->companyFilter ? ['company'=>$this->companyFilter] : []);
+    }
+
+    public function applyFilters(): void
+    {
+        abort_unless(static::canAccess(),403);
+        app(DirectiveReportQuery::class)->base(Auth::user(),$this->filterDraft + ($this->companyFilter?['company'=>$this->companyFilter]:[]));
+        $this->activeFilters=array_filter($this->filterDraft,fn($v)=>$v!==null && $v!=='');
+        // Explicit whitelist avoids forwarding extra Livewire keys into report routes.
+        $this->activeFilters=array_intersect_key($this->activeFilters,array_flip(['department','assignee','issuer_role','priority','period','state','from','to','search']));
+        $this->resultPage=1;
+    }
+
+    public function filterState(string $state): void
+    {
+        $this->filterDraft['state']=$state;
+        $this->applyFilters();
+    }
+
+    public function drilldown(string $kind,int $id): void
+    {
+        abort_unless(in_array($kind,['department','assignee'],true) && $id>0,422);
+        $this->filterDraft[$kind]=$id;
+        $this->applyFilters();
+    }
+
+    public function nextResults(): void { $this->resultPage=min(100000,$this->resultPage+1); }
+    public function previousResults(): void { $this->resultPage=max(1,$this->resultPage-1); }
+
+    public function filterChoices(string $kind): array
+    {
+        abort_unless(static::canAccess(),403);
+        abort_unless(in_array($kind,['department','assignee'],true),422);
+        $column=$kind==='department'?'department_id':'assigned_to';
+        return app(DirectiveAccess::class)->visible(Auth::user())->whereNotNull($column)
+            ->when($this->companyFilter,fn($q)=>$q->where('company_id',$this->companyFilter))
+            ->select($column)->distinct()->with($kind)->get()
+            ->filter(fn($record)=>$record->{$kind}!==null)->mapWithKeys(fn($record)=>[$record->{$column}=>$record->{$kind}->name])->all();
+    }
     #[Locked]
     public ?string $selectedPublicId = null;
     public string $note = '';
@@ -147,6 +197,6 @@ class ManagementSecretariatDashboard extends Page
     protected function getViewData(): array
     {
         abort_unless(static::canAccess(), 403);
-        return ['snapshot' => app(DirectiveDashboard::class)->snapshot(Auth::user(), $this->companyFilter), 'selected' => $this->selected(), 'mySubtasks' => app(DirectiveExtras::class)->mySubtasks(Auth::user())->orderBy('due_at')->limit(50)->get()];
+        return ['snapshot' => app(DirectiveDashboard::class)->snapshot(Auth::user(),$this->companyFilter,$this->activeFilters,$this->resultPage), 'selected' => $this->selected(), 'mySubtasks' => app(DirectiveExtras::class)->mySubtasks(Auth::user())->orderBy('due_at')->limit(50)->get()];
     }
 }
