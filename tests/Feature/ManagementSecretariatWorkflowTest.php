@@ -24,6 +24,30 @@ class ManagementSecretariatWorkflowTest extends TestCase
         return $user;
     }
 
+    public function test_livewire_extension_uses_jalali_text_input_and_records_request(): void
+    {
+        $company=Company::factory()->create();
+        $chair=$this->member($company,SecretariatRole::Chair);
+        $worker=$this->member($company,SecretariatRole::Executor);
+        $directive=app(DirectiveCreator::class)->create($chair,[
+            'company_id'=>$company->id,'assigned_to'=>$worker->id,'title'=>'آزمون تمدید',
+            'description'=>'شرح','expected_result'=>'نتیجه','priority'=>'normal','due_at'=>now()->addDay()->toDateTimeString(),
+        ],true);
+        $previous=$directive->due_at->toIso8601String();
+        $date=now()->timezone('Asia/Tehran')->addDays(3);
+        $due=\Morilog\Jalali\Jalalian::fromCarbon($date)->format('Y/m/d').' 12:30';
+        $this->actingAs($worker);
+        \Livewire\Livewire::test(\App\Filament\Pages\ManagementSecretariatDashboard::class)
+            ->call('openDirective',$directive->public_id)
+            ->assertSeeHtml('id="management-due" type="text"')
+            ->set('note','زمان بیشتری لازم است.')
+            ->set('newDue',$due)
+            ->call('perform','extend')
+            ->assertHasNoErrors();
+        $this->assertSame(1,$directive->events()->where('event_type','extension_requested')->count());
+        $this->assertSame($previous,$directive->fresh()->due_at->toIso8601String());
+    }
+
     public function test_worker_submits_issuer_only_approves_and_returns_preserve_history(): void
     {
         $company = Company::factory()->create();
