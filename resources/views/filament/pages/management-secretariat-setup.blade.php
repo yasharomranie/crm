@@ -62,4 +62,5 @@
             <x-filament::button wire:click="saveAi" wire:confirm="اجازه ارسال آمار بدون نام به ارائه‌دهنده و مصرف سهمیه فعال می‌شود.">ثبت سیاست</x-filament::button>
         </x-filament::section>
     </div>
+    @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'setup'])
 </x-filament-panels::page>

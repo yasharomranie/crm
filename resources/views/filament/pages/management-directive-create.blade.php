@@ -8,4 +8,5 @@
             </div>
         </form>
     </x-filament::section>
+    @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'create'])
 </x-filament-panels::page>

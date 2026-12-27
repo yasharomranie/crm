@@ -139,4 +139,5 @@
             </div>
         </x-filament::section>
     </div>
+    @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'dashboard'])
 </x-filament-panels::page>

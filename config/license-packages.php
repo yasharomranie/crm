@@ -119,6 +119,7 @@ return [
         'management-secretariat-setup' => PackageTier::Gold->value,
         'management-secretariat-assistant' => PackageTier::Gold->value,
         'management-secretariat-reports' => PackageTier::Gold->value,
+        'management-secretariat-training' => PackageTier::Gold->value,
         'management-secretariat-dashboard' => PackageTier::Gold->value,
         'management-directive-create' => PackageTier::Gold->value,
         'deal-automation-rules' => PackageTier::Gold->value,

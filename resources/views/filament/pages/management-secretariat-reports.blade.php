@@ -61,4 +61,5 @@
             <a href="{{ \App\Filament\Pages\ManagementSecretariatAssistant::getUrl() }}" class="text-primary-600">مشاهده گزارش به‌روز در دبیر هوشمند</a>
         </x-filament::section>
     </div>
+    @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'reports'])
 </x-filament-panels::page>

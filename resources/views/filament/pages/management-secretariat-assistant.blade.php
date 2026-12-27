@@ -26,4 +26,5 @@
             @endif
         @endif
     </div>
+    @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'assistant'])
 </x-filament-panels::page>
