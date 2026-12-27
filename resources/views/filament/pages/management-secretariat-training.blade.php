@@ -2,6 +2,7 @@
     <div dir="rtl" style="display:grid;gap:1rem">
         <x-filament::section heading="فیلم‌های راه‌اندازی و استفاده">
             <p class="text-sm text-gray-500">آموزش‌های در دسترس براساس نقش شما. فیلم‌های آماده، محیط واقعی نسخه آزمایشی با داده‌های نمونه را نشان می‌دهند. زیرنویس فارسی را می‌توانید روشن یا خاموش کنید.</p>
+            <p class="text-xs text-gray-500" dir="ltr">Powered by <a href="https://huggingface.co/mehdi-hf/tiny-ava" rel="noopener" target="_blank">tiny-ava (Mehdi Allahyari / OncillaAI)</a> · CC BY 4.0</p>
             <p class="text-sm">{{ collect($lessons)->where('ready',true)->count() }} فیلم آماده از {{ count($lessons) }} درس مجاز.</p>
         </x-filament::section>
         @foreach($lessons as $id=>$lesson)
