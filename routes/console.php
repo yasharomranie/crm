@@ -37,6 +37,14 @@ $artisan = fn (string $command) => fn (): bool => Artisan::call($command) === 0;
 // run (the developer sets what each package includes on «بسته و مجوز»).
 $packageIncludes = fn (string $module) => fn (): bool => app(PackageGate::class)->allowsModule($module);
 
+// Secretariat reminders are off by default, with explicit per-company settings.
+Schedule::call(function () {
+    $engine=app(\App\Domain\ManagementSecretariat\ReminderEngine::class);
+    $engine->scan();
+    $engine->dispatch();
+})->name('management-secretariat-reminders')->everyFiveMinutes()
+  ->when($packageIncludes('management-secretariat-dashboard'))->withoutOverlapping();
+
 // Generates today's task instance for every active recurring checklist
 // template (e.g. "چک‌لیست نظافت اتاق") shortly after midnight, Tehran time.
 Schedule::call($artisan('checklists:generate'))

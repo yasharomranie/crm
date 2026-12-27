@@ -9,6 +9,8 @@ use App\Models\FormTemplate;
 use App\Models\ManagementDirective;
 use App\Models\SecretariatCommission;
 use App\Models\SecretariatMembership;
+use App\Models\SecretariatNotificationSetting;
+use Illuminate\Support\Facades\Validator;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -70,6 +72,26 @@ final class SecretariatSetup
             }
             $this->log($actor,$company,'commission_mapped',['commission_id'=>$mapping->id,'form_template_id'=>$templateId]);
             return $mapping;
+        });
+    }
+
+    public function configureReminders(User $actor,int $company,array $input): void
+    {
+        $this->authorize($actor);
+        $data=Validator::make($input,[
+            'is_enabled'=>'required|boolean','database_enabled'=>'required|boolean','push_enabled'=>'required|boolean',
+            'quiet_starts_at'=>'required|date_format:H:i|different:quiet_ends_at','quiet_ends_at'=>'required|date_format:H:i',
+            'escalation_hours'=>'required|integer|min:1|max:168','working_days'=>'required|array|min:1|max:7',
+            'working_days.*'=>'integer|min:0|max:6|distinct',
+        ])->validate();
+
+        DB::transaction(function () use ($actor,$company,$data): void {
+            Company::whereKey($company)->lockForUpdate()->firstOrFail();
+            $setting=SecretariatNotificationSetting::where('company_id',$company)->lockForUpdate()->first();
+            $data['working_days']=array_values(array_map('intval',$data['working_days']));
+            if ($setting) { $setting->forceFill($data)->save(); }
+            else { SecretariatNotificationSetting::forceCreate(['company_id'=>$company]+$data); }
+            $this->log($actor,$company,'reminders_configured',$data);
         });
     }
 

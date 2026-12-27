@@ -25,5 +25,22 @@
             <label>کمیسیون <select wire:model="commissionId" class="rounded-md dark:bg-gray-800"><option value="">انتخاب کمیسیون</option>@foreach($commissions as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
             <x-filament::button wire:click="saveSecretary" wire:confirm="تغییر دسترسی دبیر به این کمیسیون ثبت خواهد شد.">ثبت دسترسی دبیر</x-filament::button>
         </x-filament::section>
+        <x-filament::section heading="سیاست اطلاع‌رسانی و پیگیری">
+            <p class="text-sm text-gray-500">ابتدا از بالای صفحه سازمان را انتخاب کنید. ارسال پیش‌فرض خاموش است؛ فعال‌سازی فقط پس از تست.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.75rem">
+                <label><input type="checkbox" wire:model="reminders.is_enabled"> فعال‌سازی پیگیری خودکار</label>
+                <label><input type="checkbox" wire:model="reminders.database_enabled"> اعلان داخلی</label>
+                <label><input type="checkbox" wire:model="reminders.push_enabled"> پوش دستگاه‌های ثبت‌شده</label>
+                <label>شروع ساعات سکوت <input type="time" wire:model="reminders.quiet_starts_at" class="rounded-md dark:bg-gray-800"></label>
+                <label>پایان ساعات سکوت <input type="time" wire:model="reminders.quiet_ends_at" class="rounded-md dark:bg-gray-800"></label>
+                <label>تشدید پیگیری پس از (ساعت) <input type="number" min="1" max="168" wire:model="reminders.escalation_hours" class="rounded-md dark:bg-gray-800"></label>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-block:1rem">
+                @foreach([6=>'شنبه',0=>'یکشنبه',1=>'دوشنبه',2=>'سه‌شنبه',3=>'چهارشنبه',4=>'پنجشنبه',5=>'جمعه'] as $day=>$label)
+                    <label><input type="checkbox" value="{{ $day }}" wire:model="reminders.working_days"> {{ $label }}</label>
+                @endforeach
+            </div>
+            <x-filament::button wire:click="saveReminders" wire:confirm="قواعد اعلان و پیگیری این سازمان تغییر می‌کند؛ مطمئن هستید؟">ذخیره سیاست</x-filament::button>
+        </x-filament::section>
     </div>
 </x-filament-panels::page>

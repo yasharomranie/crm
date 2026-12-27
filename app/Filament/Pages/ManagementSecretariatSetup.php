@@ -9,6 +9,7 @@ use App\Models\Company;
 use App\Models\FormTemplate;
 use App\Models\SecretariatCommission;
 use App\Models\SecretariatMembership;
+use App\Models\SecretariatNotificationSetting;
 use App\Models\User;
 use BackedEnum;
 use Filament\Notifications\Notification;
@@ -35,6 +36,27 @@ class ManagementSecretariatSetup extends Page
     public ?int $templateId=null;
     public string $commissionName='';
     public ?int $commissionId=null;
+    public array $reminders=['is_enabled'=>false,'database_enabled'=>true,'push_enabled'=>false,'quiet_starts_at'=>'18:00','quiet_ends_at'=>'08:00','escalation_hours'=>24,'working_days'=>[0,1,2,3,4,6]];
+
+    public function updatedCompany(): void
+    {
+        abort_unless(static::canAccess(),403);
+        if (! $this->company) { return; }
+        $setting=SecretariatNotificationSetting::where('company_id',$this->company)->first();
+        $this->reminders=$setting ? [
+            'is_enabled'=>$setting->is_enabled,'database_enabled'=>$setting->database_enabled,'push_enabled'=>$setting->push_enabled,
+            'quiet_starts_at'=>$setting->quiet_starts_at,'quiet_ends_at'=>$setting->quiet_ends_at,
+            'escalation_hours'=>$setting->escalation_hours,'working_days'=>$setting->working_days ?? [0,1,2,3,4,6],
+        ] : ['is_enabled'=>false,'database_enabled'=>true,'push_enabled'=>false,'quiet_starts_at'=>'18:00','quiet_ends_at'=>'08:00','escalation_hours'=>24,'working_days'=>[0,1,2,3,4,6]];
+    }
+
+    public function saveReminders(): void
+    {
+        abort_unless(static::canAccess(),403);
+        Validator::make(['company'=>$this->company],['company'=>'required|integer'])->validate();
+        app(SecretariatSetup::class)->configureReminders(Auth::user(),$this->company,$this->reminders);
+        Notification::make()->title('سیاست یادآوری ثبت شد')->success()->send();
+    }
 
     public static function accessControlPermission(): string { return 'management-secretariat-setup.access'; }
     public static function canAccess(): bool { return (bool)(Auth::user()?->is_active && Auth::user()?->isDeveloper() && static::moduleAccess()); }
