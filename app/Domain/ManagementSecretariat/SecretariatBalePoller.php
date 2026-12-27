@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
 
 final class SecretariatBalePoller
 {
-    public function __construct(private readonly BaleApi $api,private readonly SecretariatBaleBinding $binding,private readonly SecretariatAssistant $assistant) {}
+    public function __construct(private readonly BaleApi $api,private readonly SecretariatBaleBinding $binding,private readonly SecretariatAssistant $assistant,private readonly DirectiveAccess $access,private readonly SecretariatBaleActions $actions) {}
 
     public function poll(): int
     {
@@ -64,13 +64,27 @@ final class SecretariatBalePoller
         } else {
             $user=$this->binding->recipient($setting,$chat,$sender);
             if ($user) {
-                if ($text==='/help' || $text==='/start') { $reply="دبیرخانه مدیریت\n/report گزارش کلی\n/overdue معوقات\n/critical موارد بحرانی\n/commission کمیسیون\n/ask پرسش کوتاه درباره آمار"; }
+                if ($text==='/help' || $text==='/start') { $reply="دبیرخانه مدیریت\n/report گزارش کلی\n/overdue معوقات\n/critical موارد بحرانی\n/commission کمیسیون\n/ask پرسش آماری\n/analyze پرسش و تحلیل اختیاری مدل\n/my فهرست شناسه دستورهای من\n/receive شناسه\n/start شناسه\n/progress شناسه درصد توضیح\n/draft عنوان|شرح|خروجی\nتغییرات فقط با تأیید جداگانه ثبت می‌شوند."; }
+                elseif ($text==='/my') {
+                    $drafts=$this->access->visible($user)->where('company_id',$setting->company_id)->where('assigned_to',$user->id)->whereNotIn('status',['draft','closed','cancelled'])->latest('id')->limit(10)->get();
+                    $reply=$drafts->isEmpty()?'دستور باز برای شما ثبت نشده است.':$drafts->map(fn($d)=>$d->public_id.' · '.$d->status->label())->implode("\n");
+                }
+                elseif (str_starts_with($text,'/confirm ')) {
+                    $reply=$this->actions->confirm($user,$setting,substr($text,9));
+                }
+                elseif (preg_match('/^\/(receive|start|progress|draft) /',$text)) {
+                    try { $reply=$this->actions->propose($user,$setting,$text)??'قالب یا شناسه معتبر نیست.'; }
+                    catch (\Throwable) { $reply='درخواست مجاز نیست یا قالب نادرست است.'; }
+                }
                 else {
                     $question=match($text) {'/report'=>'خلاصه عملکرد','/overdue'=>'معوق','/critical'=>'بحرانی','/commission'=>'کمیسیون', default=>null};
                     if (str_starts_with($text,'/ask ')) { $question=mb_substr($text,5,500); }
+                    $analyze=str_starts_with($text,'/analyze ');
+                    if ($analyze) { $question=mb_substr($text,9,500); }
                     if ($question!==null) {
-                        $report=$this->assistant->evidence($user,(int)$setting->company_id,$question);
+                        $report=$analyze?$this->assistant->analyze($user,(int)$setting->company_id,$question):$this->assistant->evidence($user,(int)$setting->company_id,$question);
                         $reply=$report['summary']."\nدارای مانع: ".$report['metrics']['blocked']."\nدر صف کمیسیون: ".$report['metrics']['agenda_queued']."\nبرای جزئیات وارد پنل شوید.";
+                        if (!empty($report['suggestion'])) { $reply.="\nپیشنهاد مدل (نیازمند بررسی):\n".$report['suggestion']; }
                     } else { $reply='برای گزارش‌ها /help را ارسال کنید.'; }
                 }
             }
