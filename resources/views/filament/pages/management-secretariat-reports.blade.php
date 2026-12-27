@@ -18,6 +18,23 @@
                 </div>
             </form>
         </x-filament::section>
+        <x-filament::section heading="اتصال حساب شخصی به بازوی بله">
+            <p class="text-sm text-gray-500">کد یک‌بارمصرف ۱۰ دقیقه اعتبار دارد. آن را فقط به بازوی اختصاصی سازمان در گفتگوی خصوصی ارسال کنید. سپس در همین صفحه اتصال را تأیید کنید. کد را برای هیچ فرد دیگری نفرستید.</p>
+            @foreach($companies as $id=>$name)
+                @if(in_array((int)$id,$baleCompanies))
+                    @php($link=$baleLinks->get($id))
+                    <div style="padding-block:.75rem">{{ $name }}: {{ $link?->confirmed_at ? 'متصل' : 'وصل نشده' }}
+                        <x-filament::button size="sm" wire:click="requestBaleCode({{ $id }})" wire:confirm="صدور کد تازه اتصال قبلی را لغو می‌کند.">ساخت کد اتصال</x-filament::button>
+                        @if($link?->chat_id && !$link->confirmed_at && $link->expires_at?->isFuture())
+                            <span>شناسه گفتگو: ‌<bdi>{{ substr($link->chat_id,-4) }}</bdi> (چهار رقم آخر)</span>
+                            <x-filament::button size="sm" wire:click="confirmBale({{ $id }},true)" wire:confirm="فقط اگر اتصال را خودتان ایجاد کرده‌اید تأیید کنید.">تأیید اتصال</x-filament::button>
+                        @endif
+                        @if($link)<x-filament::button size="sm" color="gray" wire:click="confirmBale({{ $id }},false)">لغو اتصال</x-filament::button>@endif
+                        @if($baleCompany===$id && $baleCode)<p dir="ltr" style="user-select:all;word-break:break-all"><code>/link {{ $baleCode }}</code></p><p class="text-sm">این پیام را در گفتگوی خصوصی بازو ارسال کنید و صفحه را پس از دریافت پاسخ تازه کنید.</p>@endif
+                    </div>
+                @endif
+            @endforeach
+        </x-filament::section>
         <x-filament::section heading="رضایت دریافت پیامک">
             <p class="text-sm text-gray-500">پیامک حاوی اطلاعات محرمانه نیست؛ فقط یادآوری بررسی کارتابل است. شماره ثبت‌شده باید از قبل تأیید شده باشد.</p>
             @foreach($companies as $id=>$name)

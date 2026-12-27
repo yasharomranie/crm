@@ -34,6 +34,22 @@ class ManagementSecretariatReports extends Page
         $user=Auth::user();
         return (bool)($user?->is_active && static::moduleAccess() && SecretariatMembership::where('user_id',$user->id)->where('is_active',true)->exists());
     }
+    #[Locked] public ?string $baleCode=null;
+    #[Locked] public ?int $baleCompany=null;
+    public function requestBaleCode(int $company): void
+    {
+        abort_unless(static::canAccess(),403);
+        $this->baleCode=app(\App\Domain\ManagementSecretariat\SecretariatBaleBinding::class)->issue(Auth::user(),$company);
+        $this->baleCompany=$company;
+    }
+    public function confirmBale(int $company,bool $confirm): void
+    {
+        abort_unless(static::canAccess(),403);
+        app(\App\Domain\ManagementSecretariat\SecretariatBaleBinding::class)->confirm(Auth::user(),$company,$confirm);
+        $this->baleCode=null; $this->baleCompany=null;
+        Notification::make()->title($confirm?'اتصال بازو تأیید شد':'اتصال بازو لغو شد')->success()->send();
+    }
+
     public function smsConsent(int $company,bool $enabled): void
     {
         abort_unless(static::canAccess(),403);
@@ -69,6 +85,8 @@ class ManagementSecretariatReports extends Page
         $companies=SecretariatMembership::where('user_id',Auth::id())->where('is_active',true)->with('company')->get()->pluck('company.name','company_id');
         $schedules=SecretariatReportSchedule::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->with(['company','runs'=>fn($q)=>$q->latest('id')->limit(5)])->get();
         $preferences=\App\Models\SecretariatSmsPreference::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->get()->keyBy('company_id');
-        return compact('companies','schedules','preferences')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
+        $baleLinks=\App\Models\SecretariatBaleLink::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->get()->keyBy('company_id');
+        $baleCompanies=\App\Models\SecretariatBaleSetting::where('is_enabled',true)->whereIn('company_id',$companies->keys())->pluck('company_id')->all();
+        return compact('companies','schedules','preferences','baleLinks','baleCompanies')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
     }
 }

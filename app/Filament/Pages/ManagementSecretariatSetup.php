@@ -40,6 +40,18 @@ class ManagementSecretariatSetup extends Page
 
     public array $ai=['is_enabled'=>false,'daily_limit'=>12];
 
+    public bool $baleEnabled=false;
+    public string $baleToken='';
+    public function saveBale(): void
+    {
+        abort_unless(static::canAccess(),403);
+        Validator::make(['company'=>$this->company],['company'=>'required|integer'])->validate();
+        try {
+            app(\App\Domain\ManagementSecretariat\SecretariatBaleBinding::class)->configure(Auth::user(),$this->company,$this->baleToken===''?null:$this->baleToken,$this->baleEnabled);
+        } finally { $this->baleToken=''; }
+        Notification::make()->title('تنظیم بازوی اختصاصی ثبت شد')->success()->send();
+    }
+
     public bool $verifiedPhone=false;
     public function verifyPhone(): void
     {
@@ -61,7 +73,9 @@ class ManagementSecretariatSetup extends Page
     {
         abort_unless(static::canAccess(),403);
         $this->ai=['is_enabled'=>false,'daily_limit'=>12];
+        $this->baleToken=''; $this->baleEnabled=false;
         if (! $this->company) { return; }
+        $this->baleEnabled=(bool)\App\Models\SecretariatBaleSetting::where('company_id',$this->company)->value('is_enabled');
         $ai=\App\Models\SecretariatAiSetting::where('company_id',$this->company)->first();
         if ($ai) { $this->ai=['is_enabled'=>$ai->is_enabled,'daily_limit'=>$ai->daily_limit]; }
         $setting=SecretariatNotificationSetting::where('company_id',$this->company)->first();

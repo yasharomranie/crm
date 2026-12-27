@@ -354,3 +354,9 @@ Schedule::call(fn () => Booking::releaseExpiredHolds())
 Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\SecretariatReportScheduler::class)->run())
     ->name('management-secretariat-scheduled-reports')->everyFiveMinutes()
     ->when($packageIncludes('management-secretariat-reports'))->withoutOverlapping();
+
+
+// Private dedicated Bale bot polling; off until explicit configuration.
+Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\SecretariatBalePoller::class)->poll())
+    ->name('management-secretariat-bale-poll')->everyMinute()
+    ->when($packageIncludes('management-secretariat-reports'))->withoutOverlapping();

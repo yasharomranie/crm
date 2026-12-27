@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Domain\ManagementSecretariat;
+
+use App\Models\SecretariatBaleSetting as Setting;
+use App\Models\SecretariatBaleUpdate as Receipt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
+
+final class SecretariatBalePoller
+{
+    public function __construct(private readonly BaleApi $api,private readonly SecretariatBaleBinding $binding,private readonly SecretariatAssistant $assistant) {}
+
+    public function poll(): int
+    {
+        if (! Schema::hasTable('secretariat_bale_settings')) { return 0; }
+        $count=0;
+        foreach (Setting::where('is_enabled',true)->get() as $setting) {
+            $result=$this->api->request($setting,'getUpdates',['offset'=>$setting->next_offset,'limit'=>25,'timeout'=>0]);
+            $updates=$result['result']??null;
+            $setting->forceFill(['last_checked_at'=>now(),'last_result'=>is_array($updates)?'ok':'unavailable'])->save();
+            if (! is_array($updates)) { continue; }
+            $updates=array_values(array_filter($updates,fn($row)=>is_array($row) && is_int($row['update_id']??null)));
+            usort($updates,fn($a,$b)=>($a['update_id']??0)<=>($b['update_id']??0));
+            foreach ($updates as $update) {
+                if (is_array($update)) { $count+=(int)$this->process($setting,$update); }
+            }
+        }
+        return $count;
+    }
+
+    /** Persist claim before any outbound attempt; repeated or interrupted updates cannot execute twice. */
+    public function process(Setting $setting,array $update): bool
+    {
+        $id=$update['update_id']??null;
+        if (! is_int($id) || $id<0 || ! $setting->token_fingerprint) { return false; }
+        $receipt=DB::transaction(function () use ($setting,$id): ?Receipt {
+            $current=Setting::whereKey($setting->id)->lockForUpdate()->firstOrFail();
+            if (! $current->is_enabled || $current->token_fingerprint!==$setting->token_fingerprint || $id<$current->next_offset) { return null; }
+            $receipt=Receipt::unguarded(fn()=>Receipt::firstOrCreate(['company_id'=>$current->company_id,'bot_fingerprint'=>$current->token_fingerprint,'update_id'=>$id],['state'=>'claimed']));
+            $current->forceFill(['next_offset'=>max($current->next_offset,$id+1)])->save();
+            return $receipt->wasRecentlyCreated?$receipt:null;
+        });
+        if (! $receipt) { return false; }
+        $msg=$update['message']??null;
+        if (! is_array($msg) || ($msg['chat']['type']??null)!=='private' || ($msg['from']['is_bot']??false) || ! is_string($msg['text']??null)) {
+            $receipt->forceFill(['state'=>'ignored'])->save(); return false;
+        }
+        $chat=(string)($msg['chat']['id']??'');$sender=(string)($msg['from']['id']??'');
+        $text=trim($msg['text']);
+        if (! preg_match('/^\d{1,20}$/D',$chat) || ! preg_match('/^\d{1,20}$/D',$sender)
+            || mb_strlen($text)>500 || ! is_int($msg['date']??null) || abs(now()->timestamp-$msg['date'])>600) {
+            $receipt->forceFill(['state'=>'ignored'])->save(); return false;
+        }
+        $key='secretariat-bale:'.hash('sha256',$setting->company_id.'|'.$sender);
+        if (RateLimiter::tooManyAttempts($key,8)) { $receipt->forceFill(['state'=>'limited'])->save(); return false; }
+        RateLimiter::hit($key,60);
+        $reply=null;
+        if (preg_match('/^\/link ([a-f0-9]{32})$/D',$text,$match)) {
+            if ($this->binding->pair($setting,$match[1],$chat,$sender)) {
+                $reply='درخواست اتصال دریافت شد. در پنل دبیرخانه، اتصال را تأیید کنید. هنوز اطلاعاتی در بازو قابل مشاهده نیست.';
+            }
+        } else {
+            $user=$this->binding->recipient($setting,$chat,$sender);
+            if ($user) {
+                if ($text==='/help' || $text==='/start') { $reply="دبیرخانه مدیریت\n/report گزارش کلی\n/overdue معوقات\n/critical موارد بحرانی\n/commission کمیسیون\n/ask پرسش کوتاه درباره آمار"; }
+                else {
+                    $question=match($text) {'/report'=>'خلاصه عملکرد','/overdue'=>'معوق','/critical'=>'بحرانی','/commission'=>'کمیسیون', default=>null};
+                    if (str_starts_with($text,'/ask ')) { $question=mb_substr($text,5,500); }
+                    if ($question!==null) {
+                        $report=$this->assistant->evidence($user,(int)$setting->company_id,$question);
+                        $reply=$report['summary']."\nدارای مانع: ".$report['metrics']['blocked']."\nدر صف کمیسیون: ".$report['metrics']['agenda_queued']."\nبرای جزئیات وارد پنل شوید.";
+                    } else { $reply='برای گزارش‌ها /help را ارسال کنید.'; }
+                }
+            }
+        }
+        if ($reply===null) { $receipt->forceFill(['state'=>'ignored'])->save(); return false; }
+        $current=Setting::find($setting->id);
+        if (! $current?->is_enabled || $current->token_fingerprint!==$setting->token_fingerprint) { $receipt->forceFill(['state'=>'revoked'])->save(); return false; }
+        if (! str_starts_with($text,'/link ') && ! $this->binding->recipient($current,$chat,$sender)) { $receipt->forceFill(['state'=>'revoked'])->save(); return false; }
+        $ok=$this->api->send($current,$chat,$reply);
+        $receipt->forceFill(['state'=>$ok?'accepted':'uncertain'])->save();
+        return $ok;
+    }
+}

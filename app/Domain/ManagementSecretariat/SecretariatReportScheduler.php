@@ -60,7 +60,7 @@ final class SecretariatReportScheduler
                 if (! $this->due($candidate,$now)) { continue; }
                 $count+=(int)DB::transaction(function () use ($candidate,$now): bool {
                     $schedule=Schedule::whereKey($candidate->id)->lockForUpdate()->firstOrFail();
-                    if (! $this->due($schedule,$now) || $schedule->runs()->where('slot_date',$now->toDateString())->exists()) { return false; }
+                    if (! $this->due($schedule,$now) || $schedule->runs()->whereDate('slot_date',$now->toDateString())->exists()) { return false; }
                     $recipient=$schedule->user;
                     if (! $recipient || ! $recipient->can('management-secretariat-reports.access') || ! $this->access->membership($recipient,(int)$schedule->company_id)) {
                         Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'revoked']);

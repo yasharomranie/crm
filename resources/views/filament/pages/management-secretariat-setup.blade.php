@@ -49,6 +49,12 @@
             <label><input type="checkbox" wire:model="verifiedPhone"> مالکیت شماره را مستقل بررسی کرده‌ام</label>
             <x-filament::button wire:click="verifyPhone" wire:confirm="وضعیت تأیید شماره همان کاربر تغییر می‌کند و رضایت قبلی پاک می‌شود.">ثبت یا لغو تأیید شماره</x-filament::button>
         </x-filament::section>
+        <x-filament::section heading="بازوی اختصاصی بله">
+            <p class="text-sm text-gray-500">سازمان را انتخاب کنید. از بازوی پدر در بله یک بازوی اختصاصی بسازید؛ بازو نباید هم‌زمان در سرویس دیگری استفاده شود. توکن فقط رمزنگاری‌شده ذخیره می‌شود. در حالت خاموش هیچ اتصال شبکه‌ای برقرار نمی‌شود. فعال‌سازی، دریافت پیام از بازو را آغاز می‌کند.</p>
+            <label>توکن جدید (برای حفظ توکن قبلی خالی بگذارید) <input type="password" wire:model="baleToken" autocomplete="new-password" class="rounded-md dark:bg-gray-800"></label>
+            <label><input type="checkbox" wire:model="baleEnabled"> بازو فعال شود</label>
+            <x-filament::button wire:click="saveBale" wire:confirm="توکن جدید اتصال کاربران قبلی را لغو می‌کند؛ مطمئن هستید؟">ثبت تنظیم بازو</x-filament::button>
+        </x-filament::section>
         <x-filament::section heading="سیاست تحلیل هوشمند دبیرخانه">
             <p class="text-sm text-gray-500">با فعال‌سازی، فقط آمار عددی بدون نام، عنوان یا متن دستور به ارائه‌دهنده هوش مصنوعی ارسال می‌شود. در حالت خاموش، گزارش قطعی از داده‌های محلی تولید می‌شود.</p>
             <label><input type="checkbox" wire:model="ai.is_enabled"> اجازه تحلیل آماری با ارائه‌دهنده</label>
