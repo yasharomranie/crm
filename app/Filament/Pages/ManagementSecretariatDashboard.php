@@ -175,6 +175,7 @@ class ManagementSecretariatDashboard extends Page
     public function perform(string $action): void
     {
         abort_unless(static::canAccess(), 403);
+        $this->resetErrorBag();
         $directive = $this->selected();
         abort_unless($directive, 404);
         $actor = Auth::user();
