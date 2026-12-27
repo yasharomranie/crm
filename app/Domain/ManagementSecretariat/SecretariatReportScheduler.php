@@ -22,12 +22,7 @@ final class SecretariatReportScheduler
     public function save(User $user,int $company,array $input,?int $id=null): Schedule
     {
         abort_unless($this->access->membership($user,$company) && $user->can('management-secretariat-reports.access'),403);
-        $data=Validator::make($input,[
-            'name'=>'required|string|max:100','focus'=>'required|in:all,overdue,critical,review_mine,blocked,commission,upcoming',
-            'period'=>'required|in:all,today,week,month','frequency'=>'required|in:daily,weekly,monthly',
-            'day_of_week'=>'required|integer|min:0|max:6','jalali_day'=>'required|integer|min:1|max:28',
-            'time'=>'required|date_format:H:i','is_active'=>'required|boolean','bale_enabled'=>'sometimes|boolean','include_ai'=>'sometimes|boolean','department_id'=>'nullable|integer|min:1','assignee_id'=>'nullable|integer|min:1',
-        ])->validate();
+        $data=$this->validateInput($input);
         $choices=$this->assistant->choices($user,$company);
         foreach (['department_id'=>'department','assignee_id'=>'assignee'] as $field=>$relation) {
             if (!empty($data[$field]) && !array_key_exists((int)$data[$field],$choices[$relation])) {
@@ -43,6 +38,16 @@ final class SecretariatReportScheduler
             }
             return Schedule::forceCreate(['user_id'=>$user->id,'company_id'=>$company]+$data);
         });
+    }
+
+    public function validateInput(array $input): array
+    {
+        return Validator::make($input,[
+            'name'=>'required|string|max:100','focus'=>'required|in:all,overdue,critical,review_mine,blocked,commission,upcoming',
+            'period'=>'required|in:all,today,week,month','frequency'=>'required|in:daily,weekly,monthly',
+            'day_of_week'=>'required|integer|min:0|max:6','jalali_day'=>'required|integer|min:1|max:28',
+            'time'=>'required|date_format:H:i','is_active'=>'required|boolean','bale_enabled'=>'sometimes|boolean','include_ai'=>'sometimes|boolean','department_id'=>'nullable|integer|min:1','assignee_id'=>'nullable|integer|min:1',
+        ])->validate();
     }
 
     public function filters(Schedule $schedule,User $user): ?array
