@@ -245,3 +245,20 @@ Route::middleware(['package:web-app-sections', 'auth:customer'])->prefix('app')-
     Route::delete('/trip-planner/{plan}/share', [CustomerAppTripPlannerController::class, 'unshare'])->name('trip-planner.unshare')->middleware('package:trip-planner-settings');
     Route::get('/trip-planner/{plan}/calendar.ics', [CustomerAppTripPlannerController::class, 'calendar'])->name('trip-planner.calendar')->middleware('package:trip-planner-settings');
 });
+
+
+// Capture-only fixture login. Never merged into the release candidate.
+if (getenv('GITHUB_ACTIONS')==='true' && app()->environment('local')
+    && config('database.default')==='sqlite'
+    && config('database.connections.sqlite.database')===getenv('RUNNER_TEMP').'/secretariat.sqlite') {
+    \Illuminate\Support\Facades\Route::get('/__secretariat_capture/{role}/{nonce}',function(\Illuminate\Http\Request $request,string $role,string $nonce) {
+        abort_unless($request->ip()==='127.0.0.1',403);
+        $fixture=json_decode(file_get_contents(getenv('RUNNER_TEMP').'/secretariat-fixture.json'),true,512,JSON_THROW_ON_ERROR);
+        abort_unless(in_array($role,['chair','manager','worker','secretary','subworker','dev'],true)
+            && hash_equals($fixture['nonce'],$nonce),403);
+        $user=\App\Models\User::whereKey($fixture['users'][$role])->where('email',$role.'@example.test')->where('is_active',true)->firstOrFail();
+        \Illuminate\Support\Facades\Auth::login($user);
+        $request->session()->regenerate();
+        return redirect($role==='dev'?'/admin/management-secretariat-setup':'/admin/management-secretariat-dashboard');
+    })->where(['role'=>'[a-z]+','nonce'=>'[a-f0-9]{32}']);
+}
