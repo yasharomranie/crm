@@ -108,7 +108,7 @@ final class CommissionAgenda
             abort_unless($entry->state === 'attached' && $submission->status === FormSubmissionStatus::Draft, 409);
             if ($data['decision'] === 'approved_for_execution') {
                 $assignee = User::whereKey($data['proposed_assignee'])->where('is_active', true)->first();
-                if (! $assignee || ! $this->access->membership($assignee, (int) $entry->commission->company_id)) {
+                if (! $assignee || (int) $assignee->id === (int) $entry->directive->issued_by || ! $this->access->membership($assignee, (int) $entry->commission->company_id)) {
                     throw ValidationException::withMessages(['proposed_assignee' => 'مسئول فعال و مجاز همین سازمان را انتخاب کنید.']);
                 }
             }

@@ -21,6 +21,9 @@
                 </div>
             </div>
         </x-filament::section>
+        @if ($selected)
+            @include('filament.pages.partials.management-directive-detail', ['directive' => $selected])
+        @endif
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem">
             @foreach (['open'=>'فعال','new'=>'منتظر دریافت','in_progress'=>'در حال انجام','overdue'=>'معوق','critical'=>'بحرانی','review'=>'منتظر تأیید من','closed'=>'مختومه'] as $key => $label)
                 <x-filament::section>
@@ -36,7 +39,7 @@
                     <tbody>
                     @forelse ($snapshot['overdue_rows'] as $directive)
                         <tr class="border-t border-gray-200 dark:border-gray-700">
-                            <td style="padding:.5rem;white-space:normal">{{ $directive->title }}</td>
+                            <td style="padding:.5rem;white-space:normal"><button type="button" class="text-primary-600 font-medium" wire:click="openDirective('{{ $directive->public_id }}')">{{ $directive->title }}</button></td>
                             <td>{{ $directive->department?->name ?? '—' }}</td>
                             <td>{{ $directive->assignee?->name ?? '—' }}</td>
                             <td dir="ltr">{{ $directive->due_at?->toJalali() }}</td>
@@ -71,7 +74,7 @@
                     <thead><tr><th>دستور</th><th>مسئول</th><th>وضعیت</th></tr></thead>
                     <tbody>
                     @forelse ($snapshot['recent'] as $directive)
-                        <tr class="border-t border-gray-200 dark:border-gray-700"><td>{{ $directive->title }}</td><td>{{ $directive->assignee?->name ?? '—' }}</td><td>{{ $directive->status->label() }}</td></tr>
+                        <tr class="border-t border-gray-200 dark:border-gray-700"><td><button type="button" class="text-primary-600 font-medium" wire:click="openDirective('{{ $directive->public_id }}')">{{ $directive->title }}</button></td><td>{{ $directive->assignee?->name ?? '—' }}</td><td>{{ $directive->status->label() }}</td></tr>
                     @empty <tr><td colspan="3" class="text-gray-500">دستوری در محدوده دسترسی شما وجود ندارد.</td></tr>
                     @endforelse
                     </tbody>

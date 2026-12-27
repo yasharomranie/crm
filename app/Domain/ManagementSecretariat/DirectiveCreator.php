@@ -47,6 +47,9 @@ final class DirectiveCreator
                 }
             }
 
+            if (isset($data['assigned_to']) && (int) $data['assigned_to'] === (int) $actor->id) {
+                throw ValidationException::withMessages(['assigned_to' => 'صادرکننده نمی‌تواند مسئول اجرای قابل تأیید توسط خودش باشد.']);
+            }
             $directive = ManagementDirective::forceCreate([
                 'company_id' => $companyId,
                 'department_id' => $data['department_id'] ?? null,
