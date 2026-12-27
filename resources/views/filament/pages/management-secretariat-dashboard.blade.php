@@ -60,6 +60,38 @@
                 <p class="text-sm text-gray-500">داده کافی برای محاسبه درصد وجود ندارد.</p>
             @endif
         </x-filament::section>
+        <x-filament::section heading="کنترل کیفیت اجرا و زمان پاسخ">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem">
+                @foreach(['registered'=>'ثبت‌شده','draft'=>'پیش‌نویس','cancelled'=>'لغوشده','blocked'=>'دارای مانع','awaiting_commission'=>'منتظر کمیسیون','awaiting_review'=>'منتظر بررسی','missing_assignee'=>'باز بدون مسئول','missing_deadline'=>'باز بدون مهلت','without_report'=>'فعال بدون گزارش','returned_events'=>'دفعات برگشت'] as $key=>$label)
+                    <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-3"><span class="text-sm text-gray-500">{{ $label }}</span><div style="font-size:1.35rem;font-weight:700">{{ \Illuminate\Support\Number::format($snapshot[$key]) }}</div></div>
+                @endforeach
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem;margin-top:1rem">
+                @foreach(['completion_hours'=>'میانگین زمان انجام','delay_hours'=>'میانگین تأخیر موارد دیرکرد','review_hours'=>'میانگین زمان بررسی نهایی'] as $key=>$label)
+                    <div class="rounded-lg bg-gray-100 dark:bg-gray-800 p-3"><span>{{ $label }}</span><div style="font-size:1.35rem;font-weight:700">{{ $snapshot[$key]['hours']===null?'—':\Illuminate\Support\Number::format($snapshot[$key]['hours']).' ساعت' }}</div><small>بر اساس {{ $snapshot[$key]['n'] }} دستور با زمان معتبر</small></div>
+                @endforeach
+            </div>
+        </x-filament::section>
+        <x-filament::section heading="روند هفت روز اخیر">
+            <p class="text-sm text-gray-500">شمار دستورهای ثبت و مختومه در محدوده فیلتر انتخابی. دو شاخص مستقل هستند و الزاماً به دستورهای یکسان اشاره نمی‌کنند.</p>
+            @php($maxTrend=max(1,collect($snapshot['trend'])->flatMap(fn($item)=>[$item['registered'],$item['closed']])->max()))
+            <div style="display:grid;gap:.6rem;margin-top:1rem">
+                @foreach($snapshot['trend'] as $day)
+                    <div style="display:grid;grid-template-columns:70px 1fr;gap:.5rem;align-items:center">
+                        <bdi>{{ $day['day'] }}</bdi><div style="display:grid;gap:.25rem">
+                            <div style="display:flex;align-items:center;gap:.5rem"><span style="display:inline-block;width:{{ 100*$day['registered']/$maxTrend }}%;max-width:85%;height:8px;background:#6366f1;border-radius:4px"></span><small>{{ $day['registered'] }} ثبت</small></div>
+                            <div style="display:flex;align-items:center;gap:.5rem"><span style="display:inline-block;width:{{ 100*$day['closed']/$maxTrend }}%;max-width:85%;height:8px;background:#0891b2;border-radius:4px"></span><small>{{ $day['closed'] }} اتمام</small></div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </x-filament::section>
+        <x-filament::section heading="آخرین موانع مستند">
+            <p class="text-sm text-gray-500">فقط علت‌هایی که کاربران ثبت کرده‌اند؛ استنباط یا مقصرسازی خودکار انجام نمی‌شود.</p>
+            @forelse($snapshot['latest_blockers'] as $event)
+                <div style="border-top:1px solid #8883;padding-block:.5rem"><strong>{{ $event->directive?->title }}</strong> · {{ $event->occurred_at?->toJalali() }}<p>{{ $event->note }}</p></div>
+            @empty<p class="text-sm text-gray-500">مانع مستندی در محدوده گزارش وجود ندارد.</p>@endforelse
+        </x-filament::section>
         @if ($mySubtasks->isNotEmpty())
             <x-filament::section heading="زیرکارهای ارجاع‌شده به من">
                 @foreach ($mySubtasks as $subtask)
