@@ -25,7 +25,7 @@ return new class extends Migration
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
 
-            $table->index(['digital_project_id', 'metric', 'recorded_on']);
+            $table->index(['digital_project_id', 'metric', 'recorded_on'], 'dps_project_metric_recorded_idx');
         });
     }
 
