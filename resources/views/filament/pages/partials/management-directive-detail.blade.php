@@ -17,6 +17,11 @@
         @if ($worker && in_array($status,['received','returned','blocked'],true))
             <x-filament::button wire:click="perform('start')">شروع یا ادامه کار</x-filament::button>
         @endif
+        @if ($issuer && $status === 'draft')
+            <label>مسئول <select wire:model="targetUser" class="rounded-md dark:bg-gray-800"><option value="">انتخاب مسئول</option>@foreach ($this->participantChoices() as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+            <label>مهلت <input type="datetime-local" wire:model="newDue" class="rounded-md dark:bg-gray-800"></label>
+            <x-filament::button wire:click="perform('issue_draft')" wire:confirm="این پیش‌نویس به دستور اجرایی تبدیل می‌شود.">صدور پیش‌نویس</x-filament::button>
+        @endif
         @if (($worker || $issuer || $supervisor) && $active)
             <label for="management-note">گزارش یا دلیل اقدام</label>
             <textarea id="management-note" wire:model="note" rows="4" class="rounded-md dark:bg-gray-800"></textarea>
@@ -45,6 +50,50 @@
                     @endif
                 </div>
             @endif
+        @endif
+        @if (($issuer || $supervisor) && $active && in_array($status,['issued','received','in_progress','blocked','returned'],true))
+            <label>ارجاع مجدد <select wire:model="targetUser" class="rounded-md dark:bg-gray-800"><option value="">مسئول جدید</option>@foreach ($this->participantChoices() as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+            <x-filament::button wire:click="perform('reassign')" wire:confirm="مسئول دستور تغییر کرده و دریافت جدید لازم خواهد بود." color="gray">ثبت تغییر مسئول با دلیل بالا</x-filament::button>
+        @endif
+        @if ($issuer && $active)
+            <x-filament::button wire:click="perform('cancel')" wire:confirm="دستور لغو می‌شود و سابقه محفوظ می‌ماند." color="danger">لغو دستور با دلیل بالا</x-filament::button>
+        @endif
+        @if ($issuer && $directive->status->isTerminal())
+            <label>دلیل بازگشایی <textarea rows="2" wire:model="note" class="rounded-md dark:bg-gray-800"></textarea></label>
+            <label>مهلت تازه <input type="datetime-local" wire:model="newDue" class="rounded-md dark:bg-gray-800"></label>
+            <x-filament::button wire:click="perform('reopen')" wire:confirm="دستور با حفظ سابقه دوباره فعال می‌شود.">بازگشایی کنترل‌شده</x-filament::button>
+        @endif
+        <h3 style="font-weight:bold">چک‌لیست و زیرکارها</h3>
+        <ul style="display:grid;gap:.5rem">
+            @foreach ($directive->items()->with('assignee')->orderBy('id')->get() as $item)
+                <li wire:key="work-item-{{ $item->id }}" class="border-t border-gray-200 dark:border-gray-700" style="padding-block:.5rem">
+                    <strong>{{ $item->title }}</strong> · {{ $item->kind === 'subtask' ? 'زیرکار' : 'چک‌لیست' }} · {{ $item->assignee?->name ?? '—' }} · {{ $item->due_at?->toJalali() ?? '—' }}
+                    @if ($item->completed_at)<span>تکمیل‌شده: {{ $item->result_note }}</span>
+                    @elseif (($item->kind === 'checklist' && $worker) || ($item->kind === 'subtask' && (int)$item->assigned_to === (int)$me))
+                        <x-filament::button size="xs" wire:click="completeWorkItem({{ $item->id }})" color="success">تکمیل با گزارش بالا</x-filament::button>
+                    @endif
+                </li>
+            @endforeach
+        </ul>
+        @if (($issuer || $supervisor) && ! $directive->status->isTerminal() && $status !== 'awaiting_review')
+            <div style="display:grid;gap:.5rem">
+                <label>عنوان <input wire:model="itemTitle" class="rounded-md dark:bg-gray-800"></label>
+                <label>نوع <select wire:model="itemKind" class="rounded-md dark:bg-gray-800"><option value="checklist">چک‌لیست</option><option value="subtask">زیرکار</option></select></label>
+                <label>مسئول زیرکار <select wire:model="itemAssignee" class="rounded-md dark:bg-gray-800"><option value="">انتخاب مسئول</option>@foreach ($this->participantChoices() as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>مهلت زیرکار <input type="datetime-local" wire:model="itemDue" class="rounded-md dark:bg-gray-800"></label>
+                <x-filament::button wire:click="addWorkItem" color="gray">افزودن آیتم</x-filament::button>
+            </div>
+        @endif
+        <h3 style="font-weight:bold">مستندات خصوصی دستور</h3>
+        <ul>
+        @foreach ($directive->attachments()->latest('id')->limit(100)->get() as $attachment)
+            <li><a class="text-primary-600" href="{{ route('management-secretariat.attachments.show',['attachment'=>$attachment->id]) }}">{{ $attachment->original_name }}</a> · {{ $attachment->created_at->toJalali() }}</li>
+        @endforeach
+        </ul>
+        @if (($worker || $issuer || $supervisor) && ! $directive->status->isTerminal())
+            <label>بارگذاری مستند (PDF، عکس یا سند، حداکثر ۱۰ مگابایت) <input type="file" wire:model="evidence"></label>
+            @error('evidence')<p class="text-danger-600">{{ $message }}</p>@enderror
+            <x-filament::button wire:click="uploadEvidence" wire:loading.attr="disabled" color="gray">ثبت مستند</x-filament::button>
         @endif
         <h3 style="font-weight:bold">تاریخچه و گزارش‌ها</h3>
         <ol style="display:grid;gap:.5rem">

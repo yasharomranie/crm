@@ -32,6 +32,19 @@
                 </x-filament::section>
             @endforeach
         </div>
+        @if ($mySubtasks->isNotEmpty())
+            <x-filament::section heading="زیرکارهای ارجاع‌شده به من">
+                @foreach ($mySubtasks as $subtask)
+                    <div wire:key="my-subtask-{{ $subtask->id }}" style="padding:.75rem;border-bottom:1px solid #ddd">
+                        <strong>{{ $subtask->title }}</strong> · {{ $subtask->due_at?->toJalali() ?? '—' }}
+                        @if ($subtask->completed_at)<span>انجام شده</span>@else
+                            <input wire:model="subtaskNotes.{{ $subtask->id }}" class="rounded-md dark:bg-gray-800" placeholder="نتیجه انجام">
+                            <x-filament::button wire:click="completeWorkItem({{ $subtask->id }})">ثبت نتیجه</x-filament::button>
+                        @endif
+                    </div>
+                @endforeach
+            </x-filament::section>
+        @endif
         <x-filament::section heading="موارد معوق">
             <div style="overflow:auto">
                 <table style="width:100%;text-align:right;white-space:nowrap;line-height:2.5">

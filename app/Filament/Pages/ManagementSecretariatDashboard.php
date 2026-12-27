@@ -5,6 +5,8 @@ namespace App\Filament\Pages;
 use App\Domain\ManagementSecretariat\DirectiveDashboard;
 use App\Domain\ManagementSecretariat\DirectiveAccess;
 use App\Domain\ManagementSecretariat\DirectiveWorkflow;
+use App\Domain\ManagementSecretariat\DirectiveExtras;
+use Livewire\WithFileUploads;
 use App\Models\ManagementDirective;
 use Livewire\Attributes\Locked;
 use Filament\Notifications\Notification;
@@ -18,6 +20,7 @@ use Illuminate\Support\Facades\Auth;
 class ManagementSecretariatDashboard extends Page
 {
     use HasAccessControlledPage { canAccess as private moduleAccess; }
+    use WithFileUploads;
 
     public static function accessControlPermission(): string { return 'management-secretariat-dashboard.access'; }
 
@@ -34,6 +37,54 @@ class ManagementSecretariatDashboard extends Page
     public string $note = '';
     public int $progress = 0;
     public string $newDue = '';
+    public ?int $targetUser = null;
+    public string $itemTitle = '';
+    public string $itemKind = 'checklist';
+    public ?int $itemAssignee = null;
+    public ?string $itemDue = null;
+    public $evidence = null;
+    public array $subtaskNotes = [];
+
+    public function participantChoices(): array
+    {
+        $record = $this->selected();
+        $user = Auth::user();
+        if (! $record || ! in_array((int)$user->id,[(int)$record->issued_by,(int)$record->supervisor_id],true)) { return []; }
+        return SecretariatMembership::where('company_id',$record->company_id)->where('is_active',true)
+            ->whereHas('user',fn($q)=>$q->where('is_active',true))->with('user')->get()
+            ->mapWithKeys(fn($m)=>[$m->user_id=>$m->user->name])->all();
+    }
+
+    public function addWorkItem(): void
+    {
+        abort_unless(static::canAccess(),403);
+        $record=$this->selected();
+        abort_unless($record,404);
+        app(DirectiveExtras::class)->addWorkItem(Auth::user(),$record,[
+            'title'=>$this->itemTitle,'kind'=>$this->itemKind,'assigned_to'=>$this->itemAssignee,'due_at'=>$this->itemDue ?: null,
+        ]);
+        $this->itemTitle=''; $this->itemAssignee=null; $this->itemDue=null;
+        Notification::make()->title('آیتم ثبت شد')->success()->send();
+    }
+
+    public function completeWorkItem(int $id): void
+    {
+        abort_unless(static::canAccess(),403);
+        app(DirectiveExtras::class)->completeWorkItem(Auth::user(),$id,$this->subtaskNotes[$id] ?? $this->note);
+        unset($this->subtaskNotes[$id]);
+        Notification::make()->title('نتیجه زیرکار ثبت شد')->success()->send();
+    }
+
+    public function uploadEvidence(): void
+    {
+        abort_unless(static::canAccess(),403);
+        $record=$this->selected();
+        abort_unless($record,404);
+        $this->validate(['evidence'=>'required|file|max:10240']);
+        app(DirectiveExtras::class)->upload(Auth::user(),$record,$this->evidence);
+        $this->reset('evidence');
+        Notification::make()->title('مستند ثبت شد')->success()->send();
+    }
 
     public function openDirective(string $id): void
     {
@@ -43,6 +94,7 @@ class ManagementSecretariatDashboard extends Page
         $this->progress = min($record->progress, 99);
         $this->note = '';
         $this->newDue = '';
+        $this->targetUser = $record->assigned_to;
     }
 
     private function selected(): ?ManagementDirective
@@ -59,6 +111,10 @@ class ManagementSecretariatDashboard extends Page
         $actor = Auth::user();
         $workflow = app(DirectiveWorkflow::class);
         match ($action) {
+            'issue_draft' => $workflow->issueDraft($actor,$directive,(int)$this->targetUser,$this->newDue),
+            'reassign' => $workflow->reassign($actor,$directive,(int)$this->targetUser,$this->note),
+            'cancel' => $workflow->cancel($actor,$directive,$this->note),
+            'reopen' => $workflow->reopen($actor,$directive,$this->newDue,$this->note),
             'receive' => $workflow->receive($actor,$directive),
             'start' => $workflow->start($actor,$directive),
             'report' => $workflow->report($actor,$directive,$this->note,$this->progress),
@@ -91,6 +147,6 @@ class ManagementSecretariatDashboard extends Page
     protected function getViewData(): array
     {
         abort_unless(static::canAccess(), 403);
-        return ['snapshot' => app(DirectiveDashboard::class)->snapshot(Auth::user(), $this->companyFilter), 'selected' => $this->selected()];
+        return ['snapshot' => app(DirectiveDashboard::class)->snapshot(Auth::user(), $this->companyFilter), 'selected' => $this->selected(), 'mySubtasks' => app(DirectiveExtras::class)->mySubtasks(Auth::user())->orderBy('due_at')->limit(50)->get()];
     }
 }

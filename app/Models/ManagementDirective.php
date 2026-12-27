@@ -42,6 +42,8 @@ class ManagementDirective extends Model
     public function company(): BelongsTo { return $this->belongsTo(Company::class); }
     public function department(): BelongsTo { return $this->belongsTo(Department::class); }
     public function task(): BelongsTo { return $this->belongsTo(Task::class); }
+    public function items(): HasMany { return $this->hasMany(ManagementDirectiveItem::class,'directive_id'); }
+    public function attachments(): HasMany { return $this->hasMany(ManagementDirectiveAttachment::class,'directive_id'); }
     public function events(): HasMany { return $this->hasMany(ManagementDirectiveEvent::class, 'directive_id'); }
 
     public function isOverdue(): bool
