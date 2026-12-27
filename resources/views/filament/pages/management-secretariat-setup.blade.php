@@ -53,6 +53,8 @@
             <p class="text-sm text-gray-500">سازمان را انتخاب کنید. از بازوی پدر در بله یک بازوی اختصاصی بسازید؛ بازو نباید هم‌زمان در سرویس دیگری استفاده شود. توکن فقط رمزنگاری‌شده ذخیره می‌شود. در حالت خاموش هیچ اتصال شبکه‌ای برقرار نمی‌شود. فعال‌سازی، دریافت پیام از بازو را آغاز می‌کند.</p>
             <label>توکن جدید (برای حفظ توکن قبلی خالی بگذارید) <input type="password" wire:model="baleToken" autocomplete="new-password" class="rounded-md dark:bg-gray-800"></label>
             <label><input type="checkbox" wire:model="baleEnabled"> بازو فعال شود</label>
+            <label><input type="checkbox" wire:model="baleDirectory"> نمایش نام کارکنان و کمیسیون‌های مجاز به مدیر در گفتگوی خصوصی (در حالت خاموش فقط شناسه)</label>
+            <label><input type="checkbox" wire:model="baleDetails"> اجازه نمایش عنوان و نتیجه دستورهای غیرمحرمانه پس از رضایت جداگانه هر کاربر</label>
             <x-filament::button wire:click="saveBale" wire:confirm="توکن جدید اتصال کاربران قبلی را لغو می‌کند؛ مطمئن هستید؟">ثبت تنظیم بازو</x-filament::button>
         </x-filament::section>
         <x-filament::section heading="وضعیت ارسال هفت روز اخیر">

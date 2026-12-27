@@ -21,7 +21,7 @@ class ManagementSecretariatReports extends Page
     protected string $view='filament.pages.management-secretariat-reports';
     protected static string|BackedEnum|null $navigationIcon=Heroicon::OutlinedCalendarDays;
     protected static string|\UnitEnum|null $navigationGroup='دبیرخانه هوشمند مدیریت';
-    protected static ?string $navigationLabel='گزارش‌های زمان‌بندی‌شده';
+    protected static ?string $navigationLabel='گزارش‌های پیام‌رسان و دوره‌ای';
     protected static ?string $title='تنظیم گزارش‌های دوره‌ای دبیرخانه';
     protected static ?int $navigationSort=9;
     #[Locked] public ?int $editing=null;
@@ -42,6 +42,13 @@ class ManagementSecretariatReports extends Page
         $this->baleCode=app(\App\Domain\ManagementSecretariat\SecretariatBaleBinding::class)->issue(Auth::user(),$company);
         $this->baleCompany=$company;
     }
+    public function baleDetailsConsent(int $company,bool $enabled): void
+    {
+        abort_unless(static::canAccess(),403);
+        app(\App\Domain\ManagementSecretariat\SecretariatBaleBinding::class)->detailsConsent(Auth::user(),$company,$enabled);
+        Notification::make()->title($enabled?'رضایت نمایش جزئیات غیرمحرمانه ثبت شد':'رضایت نمایش جزئیات لغو شد')->success()->send();
+    }
+
     public function baleReportsConsent(int $company,bool $enabled): void
     {
         abort_unless(static::canAccess(),403);
@@ -93,6 +100,7 @@ class ManagementSecretariatReports extends Page
         $preferences=\App\Models\SecretariatSmsPreference::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->get()->keyBy('company_id');
         $baleLinks=\App\Models\SecretariatBaleLink::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->get()->keyBy('company_id');
         $baleCompanies=\App\Models\SecretariatBaleSetting::where('is_enabled',true)->whereIn('company_id',$companies->keys())->pluck('company_id')->all();
-        return compact('companies','schedules','preferences','baleLinks','baleCompanies')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
+        $baleDetailCompanies=\App\Models\SecretariatBaleSetting::where('is_enabled',true)->where('directive_details_enabled',true)->whereIn('company_id',$companies->keys())->pluck('company_id')->all();
+        return compact('companies','schedules','preferences','baleLinks','baleCompanies','baleDetailCompanies')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
     }
 }

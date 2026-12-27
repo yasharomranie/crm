@@ -34,6 +34,9 @@
                             <span>گزارش دوره‌ای: {{ $link->reports_enabled ? 'فعال' : 'خاموش' }}</span>
                             <x-filament::button size="sm" wire:click="baleReportsConsent({{ $id }},true)" wire:confirm="رضایت ارسال آمار گزارش‌های فعال به گفتگوی خصوصی خود را می‌دهید؟">فعال‌سازی گزارش در بله</x-filament::button>
                             <x-filament::button size="sm" color="gray" wire:click="baleReportsConsent({{ $id }},false)">لغو رضایت گزارش</x-filament::button>
+                            <span>جزئیات غیرمحرمانه: {{ $link->details_consent ? 'مجاز' : 'خاموش' }}</span>
+                            @if(in_array((int)$id,$baleDetailCompanies))<x-filament::button size="sm" color="gray" wire:click="baleDetailsConsent({{ $id }},true)" wire:confirm="در صورت اجازه سازمان، عنوان و نتیجه غیرمحرمانه در بازوی بله نمایش داده می‌شود.">رضایت جزئیات دستور</x-filament::button>@else<span class="text-sm text-gray-500">سازمان نمایش جزئیات را فعال نکرده است.</span>@endif
+                            <x-filament::button size="sm" color="gray" wire:click="baleDetailsConsent({{ $id }},false)">لغو رضایت جزئیات</x-filament::button>
                         @endif
                         @if($link)<x-filament::button size="sm" color="gray" wire:click="confirmBale({{ $id }},false)">لغو اتصال</x-filament::button>@endif
                         @if($baleCompany===$id && $baleCode)<p dir="ltr" style="user-select:all;word-break:break-all"><code>/link {{ $baleCode }}</code></p><p class="text-sm">این پیام را در گفتگوی خصوصی بازو ارسال کنید و صفحه را پس از دریافت پاسخ تازه کنید.</p>@endif
