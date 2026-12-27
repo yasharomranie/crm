@@ -50,12 +50,13 @@
             <x-filament::button wire:click="verifyPhone" wire:confirm="وضعیت تأیید شماره همان کاربر تغییر می‌کند و رضایت قبلی پاک می‌شود.">ثبت یا لغو تأیید شماره</x-filament::button>
         </x-filament::section>
         <x-filament::section heading="بازوی اختصاصی بله">
-            <p class="text-sm text-gray-500">سازمان را انتخاب کنید. از بازوی پدر در بله یک بازوی اختصاصی بسازید؛ بازو نباید هم‌زمان در سرویس دیگری استفاده شود. توکن فقط رمزنگاری‌شده ذخیره می‌شود. در حالت خاموش هیچ اتصال شبکه‌ای برقرار نمی‌شود. فعال‌سازی، دریافت پیام از بازو را آغاز می‌کند.</p>
+            <p class="text-sm text-gray-500">سازمان را انتخاب کنید. از بازوی پدر در بله یک بازوی اختصاصی بسازید؛ بازو نباید هم‌زمان در سرویس دیگری استفاده شود. توکن فقط رمزنگاری‌شده ذخیره می‌شود. در حالت خاموش دریافت خودکار متوقف است. فقط دکمه آزمون اتصال، درخواست بررسی بدون ارسال پیام می‌فرستد. فعال‌سازی، دریافت پیام از بازو را آغاز می‌کند.</p>
             <label>توکن جدید (برای حفظ توکن قبلی خالی بگذارید) <input type="password" wire:model="baleToken" autocomplete="new-password" class="rounded-md dark:bg-gray-800"></label>
             <label><input type="checkbox" wire:model="baleEnabled"> بازو فعال شود</label>
             <label><input type="checkbox" wire:model="baleDirectory"> نمایش نام کارکنان و کمیسیون‌های مجاز به مدیر در گفتگوی خصوصی (در حالت خاموش فقط شناسه)</label>
             <label><input type="checkbox" wire:model="baleDetails"> اجازه نمایش عنوان و نتیجه دستورهای غیرمحرمانه پس از رضایت جداگانه هر کاربر</label>
             <x-filament::button wire:click="saveBale" wire:confirm="توکن جدید اتصال کاربران قبلی را لغو می‌کند؛ مطمئن هستید؟">ثبت تنظیم بازو</x-filament::button>
+            <x-filament::button color="gray" wire:click="testBaleConnection" wire:confirm="توکن ذخیره‌شده فقط برای بررسی هویت بازو و وضعیت وب‌هوک استفاده شود؟ هیچ پیام یا تغییری در بازو ایجاد نمی‌شود.">آزمون اتصال بازو</x-filament::button>
         </x-filament::section>
         <x-filament::section heading="وضعیت ارسال هفت روز اخیر">
             <p class="text-sm text-gray-500">پذیرش درگاه به معنای رسیدن قطعی به دستگاه نیست. نتیجه نامشخص دوباره خودکار ارسال نمی‌شود.</p>

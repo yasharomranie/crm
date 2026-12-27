@@ -54,6 +54,23 @@ class ManagementSecretariatSetup extends Page
         Notification::make()->title('تنظیم بازوی اختصاصی ثبت شد')->success()->send();
     }
 
+    public function testBaleConnection(): void
+    {
+        abort_unless(static::canAccess(),403);
+        Validator::make(['company'=>$this->company],['company'=>'required|integer'])->validate();
+        $result=app(\App\Domain\ManagementSecretariat\BaleApi::class)->diagnose(Auth::user(),$this->company);
+        $message=match($result) {
+            'ok'=>'اتصال و نبود وب‌هوک فعال تأیید شد؛ پیامی ارسال نشد.',
+            'webhook'=>'بازو پاسخ می‌دهد اما وب‌هوک دارد؛ قبل از فعال‌سازی، تداخل سرویس را بررسی کنید.',
+            'webhook_unknown'=>'بازو پاسخ می‌دهد اما وضعیت وب‌هوک قابل تأیید نیست.',
+            'missing'=>'ابتدا توکن اختصاصی را ذخیره کنید.',
+            'limited'=>'برای آزمون دوباره یک دقیقه صبر کنید.',
+            default=>'اتصال تأیید نشد؛ توکن و دسترسی شبکه بررسی شود.',
+        };
+        $notice=Notification::make()->title($message);
+        ($result==='ok'?$notice->success():$notice->warning())->send();
+    }
+
     public bool $verifiedPhone=false;
     public function verifyPhone(): void
     {
