@@ -3,9 +3,11 @@
         <x-filament::section heading="برنامه گزارش شخصی">
             <p class="text-sm text-gray-500">برنامه فقط برای حساب خودتان است. گزارش در زمان تهران و با دسترسی معتبر همان زمان تولید می‌شود. اعلان داخل پنل ثبت می‌شود. ارسال گزارش در بله تنها با اتصال شخصی، رضایت جداگانه و گزینه خود برنامه انجام می‌شود.</p>
             <form wire:submit="save" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem;margin-top:1rem">
-                <label>سازمان <select wire:model="company" @disabled($editing) class="rounded-md dark:bg-gray-800"><option value="">انتخاب</option>@foreach($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>سازمان <select wire:model.live="company" @disabled($editing) class="rounded-md dark:bg-gray-800"><option value="">انتخاب</option>@foreach($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
                 <label>نام گزارش <input wire:model="form.name" maxlength="100" class="rounded-md dark:bg-gray-800" placeholder="گزارش صبحگاهی مدیر"></label>
                 <label>نوع گزارش <select wire:model="form.focus" class="rounded-md dark:bg-gray-800">@foreach($focuses as $id=>$label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select></label>
+                <label>واحد <select wire:model="form.department_id" class="rounded-md dark:bg-gray-800"><option value="">همه مجاز</option>@foreach($choices['department'] as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>مسئول <select wire:model="form.assignee_id" class="rounded-md dark:bg-gray-800"><option value="">همه مجاز</option>@foreach($choices['assignee'] as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
                 <label>بازه داده <select wire:model="form.period" class="rounded-md dark:bg-gray-800"><option value="all">همه دستورها</option><option value="today">امروز</option><option value="week">این هفته</option><option value="month">این ماه</option></select></label>
                 <label>تناوب <select wire:model.live="form.frequency" class="rounded-md dark:bg-gray-800"><option value="daily">روزانه</option><option value="weekly">هفتگی</option><option value="monthly">ماهانه شمسی</option></select></label>
                 @if($form['frequency']==='weekly')<label>روز هفته <select wire:model="form.day_of_week" class="rounded-md dark:bg-gray-800">@foreach([6=>'شنبه',0=>'یکشنبه',1=>'دوشنبه',2=>'سه‌شنبه',3=>'چهارشنبه',4=>'پنجشنبه',5=>'جمعه'] as $id=>$label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select></label>@endif
@@ -13,6 +15,7 @@
                 <label>ساعت <input type="time" wire:model="form.time" class="rounded-md dark:bg-gray-800"></label>
                 <label><input type="checkbox" wire:model="form.is_active"> برنامه فعال باشد</label>
                 <label><input type="checkbox" wire:model="form.bale_enabled"> ارسال خلاصه آماری در بازوی بله</label>
+                <label><input type="checkbox" wire:model="form.include_ai"> تحلیل آماری اختیاری AI (با سقف مصرف سازمان)</label>
                 <div>@foreach($errors->all() as $error)<p class="text-danger-600">{{ $error }}</p>@endforeach
                     <x-filament::button type="submit">ذخیره برنامه</x-filament::button>
                     @if($editing)<x-filament::button color="gray" type="button" wire:click="clearForm">انصراف</x-filament::button>@endif
@@ -34,6 +37,9 @@
                             <span>گزارش دوره‌ای: {{ $link->reports_enabled ? 'فعال' : 'خاموش' }}</span>
                             <x-filament::button size="sm" wire:click="baleReportsConsent({{ $id }},true)" wire:confirm="رضایت ارسال آمار گزارش‌های فعال به گفتگوی خصوصی خود را می‌دهید؟">فعال‌سازی گزارش در بله</x-filament::button>
                             <x-filament::button size="sm" color="gray" wire:click="baleReportsConsent({{ $id }},false)">لغو رضایت گزارش</x-filament::button>
+                            <span>جزئیات غیرمحرمانه: {{ $link->details_consent ? 'مجاز' : 'خاموش' }}</span>
+                            @if(in_array((int)$id,$baleDetailCompanies))<x-filament::button size="sm" color="gray" wire:click="baleDetailsConsent({{ $id }},true)" wire:confirm="در صورت اجازه سازمان، عنوان و نتیجه غیرمحرمانه در بازوی بله نمایش داده می‌شود.">رضایت جزئیات دستور</x-filament::button>@else<span class="text-sm text-gray-500">سازمان نمایش جزئیات را فعال نکرده است.</span>@endif
+                            <x-filament::button size="sm" color="gray" wire:click="baleDetailsConsent({{ $id }},false)">لغو رضایت جزئیات</x-filament::button>
                         @endif
                         @if($link)<x-filament::button size="sm" color="gray" wire:click="confirmBale({{ $id }},false)">لغو اتصال</x-filament::button>@endif
                         @if($baleCompany===$id && $baleCode)<p dir="ltr" style="user-select:all;word-break:break-all"><code>/link {{ $baleCode }}</code></p><p class="text-sm">این پیام را در گفتگوی خصوصی بازو ارسال کنید و صفحه را پس از دریافت پاسخ تازه کنید.</p>@endif
@@ -55,7 +61,9 @@
                 <div style="border-bottom:1px solid #8883;padding-block:1rem">
                     <strong>{{ $schedule->name }}</strong> · {{ $schedule->company->name }} · {{ $schedule->time }} · {{ $schedule->is_active ? 'فعال' : 'غیرفعال' }}
                     <x-filament::button color="gray" size="sm" wire:click="edit({{ $schedule->id }})">ویرایش</x-filament::button>
-                    @foreach($schedule->runs as $run)<p class="text-sm text-gray-500">{{ \Morilog\Jalali\Jalalian::fromCarbon($run->slot_date)->format('Y/m/d') }}: {{ $run->status==='generated'?'گزارش تولید شد':'دسترسی نامعتبر؛ ارسال نشد' }} @if($run->baleDelivery) · بله: {{ ['pending'=>'در صف','sending'=>'در حال تلاش','accepted'=>'پذیرفته‌شده توسط بازو','uncertain'=>'نامشخص؛ ارسال دوباره خودکار نیست','skipped'=>'ارسال نشد'][$run->baleDelivery->state] ?? '—' }} @endif</p>@endforeach
+                    @foreach($schedule->runs as $run)<p class="text-sm text-gray-500">{{ \Morilog\Jalali\Jalalian::fromCarbon($run->slot_date)->format('Y/m/d') }}: {{ $run->status==='generated'?'گزارش تولید شد':'دسترسی نامعتبر؛ ارسال نشد' }} @if($run->baleDelivery) · بله: {{ ['pending'=>'در صف','sending'=>'در حال تلاش','accepted'=>'پذیرفته‌شده توسط بازو','uncertain'=>'نامشخص؛ ارسال دوباره خودکار نیست','skipped'=>'ارسال نشد'][$run->baleDelivery->state] ?? '—' }} @endif @if($run->analysis) · تحلیل: {{ ['pending'=>'در صف','processing'=>'در حال تحلیل','completed'=>'آماده','local'=>'فقط گزارش محلی','skipped'=>'اجرا نشد','uncertain'=>'نامشخص'][$run->analysis->state]??'—' }} @endif</p>
+                    @if($run->analysis?->state==='completed' && $run->analysis->scope_role===($roles[$schedule->company_id]??null) && $run->analysis->suggestion)<details class="text-sm"><summary>پیشنهاد مدل در زمان گزارش</summary><p style="white-space:pre-wrap">{{ $run->analysis->suggestion }}</p></details>@endif
+                    @endforeach
                 </div>
             @empty<p>هنوز برنامه‌ای تعریف نشده است.</p>@endforelse
             <a href="{{ \App\Filament\Pages\ManagementSecretariatAssistant::getUrl() }}" class="text-primary-600">مشاهده گزارش به‌روز در دبیر هوشمند</a>

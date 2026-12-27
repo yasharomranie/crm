@@ -12,6 +12,7 @@ use App\Models\SecretariatCommission;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -60,6 +61,7 @@ final class CommissionAgenda
 
         return DB::transaction(function () use ($submission, $commission): int {
             $saved = FormSubmission::whereKey($submission->id)->lockForUpdate()->firstOrFail();
+            abort_unless(! $this->isCancelledDraft($saved->id),409);
             abort_unless($saved->status === FormSubmissionStatus::Draft && (int) $saved->form_template_id === (int) $commission->form_template_id, 409);
             $entries = $commission->agenda()->where('state', 'queued')->whereNotNull('active_key')->with('directive')->lockForUpdate()->get();
             foreach ($entries as $entry) {
@@ -105,7 +107,7 @@ final class CommissionAgenda
             $entry = SecretariatAgendaEntry::whereKey($entry->id)->lockForUpdate()->firstOrFail();
             abort_unless((int) $entry->form_submission_id === (int) $submission->id && (int) $entry->commission->form_template_id === (int) $submission->form_template_id, 409);
             abort_unless($this->isSecretary($actor, $entry->commission) && (int) $submission->submitted_by === (int) $actor->id, 403);
-            abort_unless($entry->state === 'attached' && $submission->status === FormSubmissionStatus::Draft, 409);
+            abort_unless($entry->state === 'attached' && $submission->status === FormSubmissionStatus::Draft && ! $this->isCancelledDraft($submission->id), 409);
             if ($data['decision'] === 'approved_for_execution') {
                 $assignee = User::whereKey($data['proposed_assignee'])->where('is_active', true)->first();
                 if (! $assignee || (int) $assignee->id === (int) $entry->directive->issued_by || ! $this->access->membership($assignee, (int) $entry->commission->company_id)) {
@@ -137,9 +139,11 @@ final class CommissionAgenda
                     continue;
                 }
                 $decision = $entry->decision ?? 'deferred';
+                if (!$entry->decision) $entry->forceFill(['decision_note'=>'تصمیم ثبت نشده بود؛ دستور بدون خاتمه به صف جلسه بعد بازگشت.']);
                 $assignee = $entry->proposed_assignee ? User::find($entry->proposed_assignee) : null;
-                if ($decision === 'approved_for_execution' && (! $assignee || ! $this->access->membership($assignee, (int) $directive->company_id))) {
+                if ($decision === 'approved_for_execution' && (! $assignee || (int)$assignee->id===(int)$directive->issued_by || ! $this->access->membership($assignee, (int) $directive->company_id) || ! $entry->proposed_due_at?->isFuture())) {
                     $decision = 'deferred';
+                    $entry->forceFill(['decision_note'=>trim(($entry->decision_note??'')."\nبازگشت خودکار به صف: مسئول یا موعد پیشنهادی در زمان تأیید نهایی دیگر معتبر نبود.")]);
                 }
                 $entry->forceFill(['state' => 'finalized', 'decision' => $decision, 'active_key' => null, 'finalized_at' => now()])->save();
                 if ($decision === 'approved_for_execution') {
@@ -155,6 +159,55 @@ final class CommissionAgenda
             }
             return $entries->count();
         });
+    }
+
+    public function isCancelledDraft(int $id): bool
+    {
+        return Schema::hasTable('secretariat_cancelled_drafts') && DB::table('secretariat_cancelled_drafts')->where('form_submission_id',$id)->exists();
+    }
+
+    public function assertReady(FormSubmission $draft): void
+    {
+        abort_unless(! $this->isCancelledDraft($draft->id),409);
+        if (SecretariatAgendaEntry::where('form_submission_id',$draft->id)->where('state','attached')->whereNull('decision')->exists()) {
+            throw ValidationException::withMessages(['data.form_template_id'=>'برای همه دستورهای متصل، تصمیم صریح ثبت کنید؛ در صورت نیاز «جلسه بعد» را انتخاب کنید.']);
+        }
+    }
+
+    /** Cancel a private unsubmitted draft, keep its values and immutable agenda history, requeue active directives. */
+    public function cancelDraft(User $actor,FormSubmission $submission): void
+    {
+        DB::transaction(function () use ($actor,$submission): void {
+            $record=FormSubmission::whereKey($submission->id)->lockForUpdate()->firstOrFail();
+            abort_unless($record->isUnsubmittedDraft() && (int)$record->submitted_by===(int)$actor->id && $actor->is_active,403);
+            if ($this->isCancelledDraft($record->id)) { return; }
+            $entries=SecretariatAgendaEntry::where('form_submission_id',$record->id)->where('state','attached')->lockForUpdate()->get();
+            foreach($entries as $entry) {
+                abort_unless($this->isSecretary($actor,$entry->commission),403);
+                $key=$entry->active_key;
+                $entry->forceFill(['state'=>'cancelled_session','active_key'=>null,'finalized_at'=>now()])->save();
+                if ($key!==null) {
+                    SecretariatAgendaEntry::forceCreate(['directive_id'=>$entry->directive_id,'commission_id'=>$entry->commission_id,'state'=>'queued','active_key'=>$key]);
+                }
+            }
+            DB::table('secretariat_cancelled_drafts')->insert(['form_submission_id'=>$record->id,'cancelled_by'=>$actor->id,'reason'=>'لغو پیش‌نویس کمیسیون با حفظ خصوصی سابقه','cancelled_at'=>now()]);
+        });
+    }
+
+    /** Recovery after an interrupted observer; replays only unfinalized entries from actual final form statuses. */
+    public function reconcile(): int
+    {
+        if (! Schema::hasTable('secretariat_agenda_entries')) { return 0; }
+        $count=0;
+        FormSubmission::whereIn('id',SecretariatAgendaEntry::where('state','attached')->whereNotNull('form_submission_id')->select('form_submission_id'))
+            ->whereIn('status',[FormSubmissionStatus::Approved->value,FormSubmissionStatus::Rejected->value,FormSubmissionStatus::Cancelled->value])
+            ->chunkById(50,function($submissions) use (&$count): void {
+                foreach($submissions as $submission) {
+                    if ($submission->status===FormSubmissionStatus::Approved) { $count+=$this->finalizeApproved($submission); }
+                    else { $this->requeueCancelled($submission); }
+                }
+            });
+        return $count;
     }
 
     public function requeueCancelled(FormSubmission $submission): void

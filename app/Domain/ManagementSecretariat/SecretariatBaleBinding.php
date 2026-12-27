@@ -14,13 +14,13 @@ final class SecretariatBaleBinding
     public function __construct(private readonly DirectiveAccess $access) {}
 
     /** A dedicated bot token, never reused across organizations; rotation revokes all old pairings. */
-    public function configure(User $actor,int $company,?string $token,bool $enabled): void
+    public function configure(User $actor,int $company,?string $token,bool $enabled,?bool $directory=null,?bool $details=null): void
     {
         abort_unless($actor->is_active && $actor->isDeveloper() && $actor->can('management-secretariat-setup.access'),403);
         if ($token!==null && ! preg_match('/^\d{1,20}:[A-Za-z0-9_-]{10,150}$/D',$token)) {
             throw ValidationException::withMessages(['baleToken'=>'قالب توکن بازو نامعتبر است.']);
         }
-        DB::transaction(function () use ($actor,$company,$token,$enabled): void {
+        DB::transaction(function () use ($actor,$company,$token,$enabled,$directory,$details): void {
             Company::whereKey($company)->lockForUpdate()->firstOrFail();
             $setting=Setting::where('company_id',$company)->lockForUpdate()->first()??Setting::forceCreate(['company_id'=>$company]);
             $fingerprint=$token!==null?hash_hmac('sha256',$token,(string)config('app.key')):$setting->token_fingerprint;
@@ -28,12 +28,15 @@ final class SecretariatBaleBinding
                 throw ValidationException::withMessages(['baleToken'=>'برای هر سازمان یک بازوی اختصاصی و مستقل تعریف کنید.']);
             }
             if ($token!==null && $fingerprint!==$setting->token_fingerprint) {
-                Link::where('company_id',$company)->update(['code_hash'=>null,'expires_at'=>null,'chat_id'=>null,'bale_user_id'=>null,'confirmed_at'=>null,'reports_enabled'=>false]);
+                Link::where('company_id',$company)->update(['code_hash'=>null,'expires_at'=>null,'chat_id'=>null,'bale_user_id'=>null,'confirmed_at'=>null,'reports_enabled'=>false,'details_consent'=>false]);
                 $setting->forceFill(['token'=>$token,'token_fingerprint'=>$fingerprint,'next_offset'=>0,'last_result'=>null,'last_checked_at'=>null]);
             }
             if ($enabled && ! $fingerprint) { throw ValidationException::withMessages(['baleToken'=>'ابتدا توکن اختصاصی بازو را ثبت کنید.']); }
-            $setting->forceFill(['is_enabled'=>$enabled])->save();
-            DB::table('secretariat_configuration_events')->insert(['actor_id'=>$actor->id,'company_id'=>$company,'action'=>'bale_configured','metadata'=>json_encode(['enabled'=>$enabled,'token_changed'=>$token!==null],JSON_THROW_ON_ERROR),'occurred_at'=>now()]);
+            $setting->forceFill(['is_enabled'=>$enabled]);
+            if ($directory!==null) $setting->forceFill(['directory_enabled'=>$directory]);
+            if ($details!==null) $setting->forceFill(['directive_details_enabled'=>$details]);
+            $setting->save();
+            DB::table('secretariat_configuration_events')->insert(['actor_id'=>$actor->id,'company_id'=>$company,'action'=>'bale_configured','metadata'=>json_encode(['enabled'=>$enabled,'token_changed'=>$token!==null,'directory'=>$setting->directory_enabled,'details'=>$setting->directive_details_enabled],JSON_THROW_ON_ERROR),'occurred_at'=>now()]);
         });
     }
 
@@ -45,7 +48,7 @@ final class SecretariatBaleBinding
             abort_unless($setting?->is_enabled && $setting->token_fingerprint,422);
             $code=bin2hex(random_bytes(16));
             $link=Link::unguarded(fn()=>Link::firstOrCreate(['company_id'=>$company,'user_id'=>$user->id]));
-            $link->forceFill(['code_hash'=>hash('sha256',$code),'expires_at'=>now()->addMinutes(10),'chat_id'=>null,'bale_user_id'=>null,'confirmed_at'=>null,'reports_enabled'=>false])->save();
+            $link->forceFill(['code_hash'=>hash('sha256',$code),'expires_at'=>now()->addMinutes(10),'chat_id'=>null,'bale_user_id'=>null,'confirmed_at'=>null,'reports_enabled'=>false,'details_consent'=>false])->save();
             return $code;
         });
     }
@@ -73,7 +76,7 @@ final class SecretariatBaleBinding
                 abort_unless($link->chat_id && $link->bale_user_id && $link->expires_at?->isFuture(),422);
                 $link->forceFill(['confirmed_at'=>now(),'expires_at'=>null])->save();
             } else {
-                $link->forceFill(['confirmed_at'=>null,'code_hash'=>null,'expires_at'=>null,'chat_id'=>null,'bale_user_id'=>null,'reports_enabled'=>false])->save();
+                $link->forceFill(['confirmed_at'=>null,'code_hash'=>null,'expires_at'=>null,'chat_id'=>null,'bale_user_id'=>null,'reports_enabled'=>false,'details_consent'=>false])->save();
             }
         });
     }
@@ -86,6 +89,17 @@ final class SecretariatBaleBinding
             $link=Link::where('company_id',$company)->where('user_id',$user->id)->lockForUpdate()->firstOrFail();
             abort_if($enabled && (! $setting?->is_enabled || ! $link->confirmed_at || ! $link->chat_id),422);
             $link->forceFill(['reports_enabled'=>$enabled])->save();
+        });
+    }
+
+    public function detailsConsent(User $user,int $company,bool $enabled): void
+    {
+        abort_unless($this->access->membership($user,$company) && $user->can('management-secretariat-reports.access'),403);
+        DB::transaction(function () use ($user,$company,$enabled): void {
+            $setting=Setting::where('company_id',$company)->lockForUpdate()->first();
+            $link=Link::where('company_id',$company)->where('user_id',$user->id)->lockForUpdate()->firstOrFail();
+            abort_if($enabled && (! $setting?->is_enabled || ! $setting->directive_details_enabled || ! $link->confirmed_at),422);
+            $link->forceFill(['details_consent'=>$enabled])->save();
         });
     }
 

@@ -28,6 +28,7 @@ const text=(p,v)=>p.getByText(v,{exact:true}).first();
 const button=(p,v)=>p.getByRole('button',{name:v,exact:true}).first();
 const wire=(p,v)=>p.locator('[wire\\:model="'+v+'"],[wire\\:model\\.live="'+v+'"]').first();
 const results=[];
+const selected=(process.env.TRAINING_IDS||'').split(',').map(x=>x.trim()).filter(Boolean);
 const titles=JSON.parse(JSON.stringify({
  '01':'آشنایی با داشبورد و نقش‌ها','02':'جستجو و فیلتر','03':'ساخت پیش‌نویس','04':'صدور و مسئول','05':'ارجاع کمیسیون','06':'جدول فرم کمیسیون',
  '07':'نگاشت فرم و دبیر','08':'اعلام دریافت','09':'شروع کار','10':'گزارش پیشرفت','11':'اعلام مانع','12':'مستند خصوصی','13':'چک‌لیست','14':'زیرکار',
@@ -35,6 +36,7 @@ const titles=JSON.parse(JSON.stringify({
  '22':'پیگیری و پوش','23':'رضایت پیامک','24':'بازوی بله','25':'اتصال حساب بله','26':'گزارش دوره‌ای'
 }));
 async function capture(id,role,section,perform) {
+  if(selected.length && !selected.includes(id)) return;
   const events=[];
   let ctx,page,started=Date.now(),status='passed',error=null;
   try {
@@ -87,6 +89,10 @@ async function capture(id,role,section,perform) {
     await page.waitForTimeout(500);
   } catch(e) {
     status='failed';error=String(e?.message??e).slice(0,1200);
+    if(page)try{
+      const diag=await page.evaluate(()=>({url:location.pathname,labels:[...document.querySelectorAll('label')].map(e=>e.innerText.trim()).filter(Boolean).slice(0,40),formFields:[...document.querySelectorAll('main input, main select, main textarea, main button')].map(e=>({tag:e.tagName,id:e.id,name:e.name,wire:[...e.attributes].filter(a=>a.name.startsWith('wire:model')).map(a=>a.value),bs:e.getBoundingClientRect().width>0})).slice(0,55),body:document.body.innerText.slice(0,900)}));
+      console.log('DIAGNOSTIC',id,JSON.stringify(diag).slice(0,5000));
+    }catch{}
     if(page)try{await page.screenshot({path:path.join(out,id+'-failure.png'),fullPage:true});}catch{}
   } finally {
     if(page&&ctx) {
@@ -101,7 +107,7 @@ async function capture(id,role,section,perform) {
 }
 const h=(p,v)=>p.getByText(v,{exact:true}).first();
 const label=(p,v)=>p.getByText(v,{exact:true}).first();
-const field=(p,k)=>p.locator('input[id$="data.'+k+'"],textarea[id$="data.'+k+'"],select[id$="data.'+k+'"],input[wire\\:model="data.'+k+'"],textarea[wire\\:model="data.'+k+'"],select[wire\\:model="data.'+k+'"]').first();
+const field=(p,k)=>p.locator('input[id$="'+k+'"],textarea[id$="'+k+'"],select[id$="'+k+'"],input[name$="'+k+'"],textarea[name$="'+k+'"],select[name$="'+k+'"],input[wire\\:model$="'+k+'"],textarea[wire\\:model$="'+k+'"],select[wire\\:model$="'+k+'"],input[wire\\:model\\.live$="'+k+'"],textarea[wire\\:model\\.live$="'+k+'"],select[wire\\:model\\.live$="'+k+'"]').filter({visible:true}).first();
 const byAttr=(p,attr,value)=>p.locator('['+attr+'="'+value+'"]').first();
 const choose=async(p,v,id)=>{let l=wire(p,v);await l.selectOption(String(id));};
 const due=()=>{

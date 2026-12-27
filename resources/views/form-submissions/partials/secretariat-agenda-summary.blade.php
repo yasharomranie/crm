@@ -5,6 +5,12 @@
 @if ($agendaRows->isNotEmpty())
     <section dir="rtl" style="margin-block:1rem">
         <h2 class="section" style="font-size:1.1rem;font-weight:bold">دستورات ارجاع‌شده از مدیریت</h2>
+        @if($submission->status===\App\Enums\FormSubmissionStatus::Approved && $agendaRows->where('state','finalized')->isNotEmpty())
+            <p class="text-sm">ضمیمه رسمی دبیرخانه با کنترل دسترسی مستقل:
+                <a href="{{ route('management-secretariat.commission-annex',['submission'=>$submission->id]) }}" target="_blank" rel="noopener">چاپ / PDF</a> ·
+                <a href="{{ route('management-secretariat.commission-annex',['submission'=>$submission->id,'word'=>1]) }}">Word</a>
+            </p>
+        @endif
         <table style="width:100%;border-collapse:collapse;font-size:90%">
             <thead><tr>@foreach (['شماره دستور','مرجع','تاریخ صدور','شرح','اولویت','تصمیم','توضیح','مسئول پیشنهادی','مهلت پیشنهادی'] as $label)<th style="border:1px solid #ccc;padding:4px">{{ $label }}</th>@endforeach</tr></thead>
             <tbody>

@@ -3,6 +3,9 @@
 namespace App\Domain\ManagementSecretariat;
 
 use App\Models\SecretariatBaleSetting as Setting;
+use App\Models\SecretariatBaleLink as Link;
+use App\Models\SecretariatMembership;
+use App\Models\SecretariatCommission;
 use App\Models\SecretariatBaleUpdate as Receipt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -16,6 +19,9 @@ final class SecretariatBalePoller
     {
         if (! Schema::hasTable('secretariat_bale_settings')) { return 0; }
         $count=0;
+        if (Schema::hasTable('secretariat_bale_actions')) {
+            \App\Models\SecretariatBaleAction::whereNotNull('payload')->where('expires_at','<',now())->update(['payload'=>null]);
+        }
         foreach (Setting::where('is_enabled',true)->get() as $setting) {
             $result=$this->api->request($setting,'getUpdates',['offset'=>$setting->next_offset,'limit'=>25,'timeout'=>0]);
             $updates=$result['result']??null;
@@ -56,7 +62,7 @@ final class SecretariatBalePoller
         $key='secretariat-bale:'.hash('sha256',$setting->company_id.'|'.$sender);
         if (RateLimiter::tooManyAttempts($key,8)) { $receipt->forceFill(['state'=>'limited'])->save(); return false; }
         RateLimiter::hit($key,60);
-        $reply=null;
+        $reply=null;$detailsShared=false;
         if (preg_match('/^\/link ([a-f0-9]{32})$/D',$text,$match)) {
             if ($this->binding->pair($setting,$match[1],$chat,$sender)) {
                 $reply='درخواست اتصال دریافت شد. در پنل دبیرخانه، اتصال را تأیید کنید. هنوز اطلاعاتی در بازو قابل مشاهده نیست.';
@@ -64,15 +70,42 @@ final class SecretariatBalePoller
         } else {
             $user=$this->binding->recipient($setting,$chat,$sender);
             if ($user) {
-                if ($text==='/help' || $text==='/start') { $reply="دبیرخانه مدیریت\n/report گزارش کلی\n/overdue معوقات\n/critical موارد بحرانی\n/commission کمیسیون\n/ask پرسش آماری\n/analyze پرسش و تحلیل اختیاری مدل\n/my فهرست شناسه دستورهای من\n/receive شناسه\n/start شناسه\n/progress شناسه درصد توضیح\n/draft عنوان|شرح|خروجی\nتغییرات فقط با تأیید جداگانه ثبت می‌شوند."; }
+                if ($text==='/help' || $text==='/start') { $reply="دبیرخانه مدیریت\n/report گزارش کلی\n/overdue معوقات\n/critical موارد بحرانی\n/commission کمیسیون\n/ask پرسش آماری\n/analyze پرسش و تحلیل اختیاری مدل\n/my فهرست شناسه دستورهای من\n/receive شناسه\n/start شناسه\n/progress شناسه درصد توضیح\n/block شناسه درصد شرح مانع\n/submit شناسه گزارش نهایی\n/draft عنوان|شرح|خروجی\n/staff شناسه کارکنان مجاز\n/commissions شناسه کمیسیون‌های مجاز\n/issue شناسه‌کارمند تاریخ‌و‌ساعت‌شمسی|عنوان|شرح|خروجی\n/refer شناسه‌کمیسیون|عنوان|شرح|خروجی\n/task شناسه دستور (جزئیات با رضایت مستقل)\nتغییرات فقط با تأیید جداگانه ثبت می‌شوند."; }
+                elseif (in_array($text,['/staff','/commissions'],true)) {
+                    if (! $this->access->canIssue($user,(int)$setting->company_id)) { $reply='این فرمان مخصوص صادرکننده مجاز است.'; }
+                    else {
+                        $showNames=$setting->directory_enabled;
+                        if ($text==='/staff') {
+                            $items=SecretariatMembership::where('company_id',$setting->company_id)->where('is_active',true)->where('user_id','!=',$user->id)
+                                ->whereHas('user',fn($q)=>$q->where('is_active',true))->with('user')->orderBy('user_id')->limit(50)->get();
+                            $reply=$items->map(fn($m)=>$m->user_id.($showNames?' · '.$m->user->name:''))->implode("\n");
+                        } else {
+                            $items=SecretariatCommission::where('company_id',$setting->company_id)->where('is_active',true)->orderBy('id')->limit(50)->get();
+                            $reply=$items->map(fn($m)=>$m->id.($showNames?' · '.$m->name:''))->implode("\n");
+                        }
+                        $reply=$reply!==''?$reply."\n".($showNames?'حداکثر ۵۰ مورد از فهرست مجاز':'فقط شناسه؛ نام‌ها در این بازو غیرفعال‌اند. برای تطبیق از پنل استفاده کنید.'):'مورد مجاز موجود نیست.';
+                    }
+                }
+                elseif (preg_match('/^\/task ([a-f0-9-]{36})$/D',$text,$match)) {
+                    $link=Link::where('company_id',$setting->company_id)->where('user_id',$user->id)->whereNotNull('confirmed_at')->first();
+                    $record=$this->access->visible($user)->where('company_id',$setting->company_id)->where('public_id',$match[1])->first();
+                    if (! $record) { $reply='دستور معتبر یا مجاز نیست.'; }
+                    else {
+                        $reply=$record->public_id."\nوضعیت: ".$record->status->label()."\nپیشرفت: ".$record->progress."٪";
+                        if ($setting->directive_details_enabled && $link?->details_consent && ! $record->confidential) {
+                            $detailsShared=true;
+                            $reply.="\nعنوان: ".mb_substr($record->title,0,180)."\nنتیجه مورد انتظار: ".mb_substr($record->expected_result,0,400);
+                        } else { $reply.="\nمتن و مستندات فقط در پنل CRM در دسترس است."; }
+                    }
+                }
                 elseif ($text==='/my') {
                     $drafts=$this->access->visible($user)->where('company_id',$setting->company_id)->where('assigned_to',$user->id)->whereNotIn('status',['draft','closed','cancelled'])->latest('id')->limit(10)->get();
                     $reply=$drafts->isEmpty()?'دستور باز برای شما ثبت نشده است.':$drafts->map(fn($d)=>$d->public_id.' · '.$d->status->label())->implode("\n");
                 }
                 elseif (str_starts_with($text,'/confirm ')) {
-                    $reply=$this->actions->confirm($user,$setting,substr($text,9));
+                    $reply=$this->actions->confirm($user,$setting,substr($text,9),$chat,$sender);
                 }
-                elseif (preg_match('/^\/(receive|start|progress|draft) /',$text)) {
+                elseif (preg_match('/^\/(receive|start|progress|block|submit|draft|issue|refer) /',$text)) {
                     try { $reply=$this->actions->propose($user,$setting,$text)??'قالب یا شناسه معتبر نیست.'; }
                     catch (\Throwable) { $reply='درخواست مجاز نیست یا قالب نادرست است.'; }
                 }
@@ -94,6 +127,15 @@ final class SecretariatBalePoller
         $current=Setting::find($setting->id);
         if (! $current?->is_enabled || $current->token_fingerprint!==$setting->token_fingerprint) { $receipt->forceFill(['state'=>'revoked'])->save(); return false; }
         if (! str_starts_with($text,'/link ') && ! $this->binding->recipient($current,$chat,$sender)) { $receipt->forceFill(['state'=>'revoked'])->save(); return false; }
+        if (in_array($text,['/staff','/commissions'],true) && $setting->directory_enabled && ! $current->directory_enabled) {
+            $receipt->forceFill(['state'=>'revoked'])->save();return false;
+        }
+        if ($detailsShared) {
+            $consent=Link::where('company_id',$current->company_id)->where('chat_id',$chat)->where('bale_user_id',$sender)->whereNotNull('confirmed_at')->value('details_consent');
+            if (! $current->directive_details_enabled || ! $consent) {
+                $receipt->forceFill(['state'=>'revoked'])->save();return false;
+            }
+        }
         $ok=$this->api->send($current,$chat,$reply);
         $receipt->forceFill(['state'=>$ok?'accepted':'uncertain'])->save();
         return $ok;
