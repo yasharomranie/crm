@@ -40,7 +40,7 @@ return new class extends Migration {
             $table->unsignedBigInteger('update_id');
             $table->string('state',32);
             $table->timestamps();
-            $table->unique(['company_id','bot_fingerprint','update_id']);
+            $table->unique(['company_id','bot_fingerprint','update_id'],'sec_bale_replay_unique');
         });
     }
     public function down(): void
