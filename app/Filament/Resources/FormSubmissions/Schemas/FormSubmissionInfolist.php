@@ -12,6 +12,7 @@ class FormSubmissionInfolist
         return $schema
             ->components([
                 View::make('filament.infolists.form-submission-detail'),
+                View::make('filament.infolists.secretariat-agenda-summary'),
             ]);
     }
 }

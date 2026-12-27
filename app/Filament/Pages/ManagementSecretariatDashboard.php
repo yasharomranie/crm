@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Domain\ManagementSecretariat\DirectiveDashboard;
 use App\Models\SecretariatMembership;
+use App\Filament\Pages\Concerns\HasAccessControlledPage;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -11,6 +12,10 @@ use Illuminate\Support\Facades\Auth;
 
 class ManagementSecretariatDashboard extends Page
 {
+    use HasAccessControlledPage { canAccess as private moduleAccess; }
+
+    public static function accessControlPermission(): string { return 'management-secretariat-dashboard.access'; }
+
     protected string $view = 'filament.pages.management-secretariat-dashboard';
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
     protected static string|\UnitEnum|null $navigationGroup = 'دبیرخانه هوشمند مدیریت';
@@ -23,7 +28,7 @@ class ManagementSecretariatDashboard extends Page
     public static function canAccess(): bool
     {
         $user = Auth::user();
-        return $user && $user->is_active && SecretariatMembership::where('user_id', $user->id)->where('is_active', true)->exists();
+        return $user && $user->is_active && static::moduleAccess() && SecretariatMembership::where('user_id', $user->id)->where('is_active', true)->exists();
     }
 
     public function companies(): array

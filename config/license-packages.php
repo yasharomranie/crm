@@ -116,6 +116,8 @@ return [
         'customer-app-auth-settings' => PackageTier::Silver->value,
         'customer-app-nav-settings' => PackageTier::Silver->value,
         // طلایی (کامل)
+        'management-secretariat-dashboard' => PackageTier::Gold->value,
+        'management-directive-create' => PackageTier::Gold->value,
         'deal-automation-rules' => PackageTier::Gold->value,
         'ai-providers' => PackageTier::Gold->value,
         'ai-scheduled-reports' => PackageTier::Gold->value,

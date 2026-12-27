@@ -1,0 +1,36 @@
+<div dir="rtl" style="border:1px solid #d6d3d1;border-radius:12px;padding:1rem;overflow:auto">
+    <h3 style="font-weight:700;font-size:1.1rem">دستورات ارجاع‌شده از مدیریت</h3>
+    <p class="text-sm text-gray-500">دستورهای در صف جلسه با ذخیره پیش‌نویس به همین فرم متصل می‌شوند؛ تصمیم‌های ثبت‌نشده پس از تأیید جلسه برای جلسه بعد در صف می‌مانند.</p>
+    <table style="width:100%;text-align:right;margin-top:.75rem;min-width:540px">
+        <thead><tr><th>عنوان دستور</th><th>مرجع صدور</th><th>اولویت</th><th>وضعیت و تصمیم</th></tr></thead>
+        <tbody>
+        @foreach ($this->agendaRows() as $agenda)
+            <tr wire:key="agenda-{{ $agenda->id }}" class="border-t border-gray-200 dark:border-gray-700">
+                <td style="padding:.5rem">{{ $agenda->snapshot['title'] ?? $agenda->directive->title }}<br><span class="text-xs">{{ $agenda->directive->public_id }}</span></td>
+                <td>{{ ($agenda->snapshot['issuer_role'] ?? $agenda->directive->issuer_role->value) === 'chair' ? 'رئیس هیئت‌مدیره' : 'مدیر داخلی' }}</td>
+                <td>{{ $agenda->snapshot['priority'] ?? $agenda->directive->priority }}</td>
+                <td style="padding:.5rem">
+                    @if ($agenda->state === 'queued')
+                        <span class="text-sm">در صف — ابتدا پیش‌نویس جلسه را ذخیره کنید.</span>
+                    @else
+                        @if ($agenda->decision)<p class="text-sm">تصمیم ثبت‌شده: {{ ['approved_for_execution'=>'مصوب برای اجرا','deferred'=>'جلسه بعد','rejected'=>'رد با دلیل'][$agenda->decision] ?? '—' }} — {{ $agenda->decision_note }}</p>@endif
+                        <label class="text-xs" for="decision-{{ $agenda->id }}">تصمیم</label>
+                        <select id="decision-{{ $agenda->id }}" wire:model="agendaDecisions.{{ $agenda->id }}.decision" class="rounded-md dark:bg-gray-800">
+                            <option value="">انتخاب تصمیم</option><option value="approved_for_execution">مصوب برای اجرا</option><option value="deferred">انتقال به جلسه بعد</option><option value="rejected">رد با دلیل</option>
+                        </select>
+                        <label class="text-xs" for="agenda-assignee-{{ $agenda->id }}">مسئول پیشنهادی</label>
+                        <select id="agenda-assignee-{{ $agenda->id }}" wire:model="agendaDecisions.{{ $agenda->id }}.proposed_assignee" class="rounded-md dark:bg-gray-800">
+                            <option value="">انتخاب مسئول</option>@foreach ($this->agendaAssignees($agenda->id) as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
+                        </select>
+                        <label class="text-xs" for="agenda-due-{{ $agenda->id }}">مهلت پیشنهادی</label>
+                        <input id="agenda-due-{{ $agenda->id }}" type="datetime-local" wire:model="agendaDecisions.{{ $agenda->id }}.proposed_due_at" class="rounded-md dark:bg-gray-800">
+                        <label class="text-xs" for="agenda-note-{{ $agenda->id }}">شرح تصمیم</label>
+                        <textarea id="agenda-note-{{ $agenda->id }}" wire:model="agendaDecisions.{{ $agenda->id }}.decision_note" class="rounded-md dark:bg-gray-800 w-full"></textarea>
+                        <button type="button" wire:click="saveAgendaDecision({{ $agenda->id }})" class="text-primary-600 font-medium">ثبت تصمیم</button>
+                    @endif
+                </td>
+            </tr>
+        @endforeach
+        </tbody>
+    </table>
+</div>

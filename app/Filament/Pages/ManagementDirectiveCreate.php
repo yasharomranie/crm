@@ -3,9 +3,14 @@
 namespace App\Filament\Pages;
 
 use App\Domain\ManagementSecretariat\DirectiveCreator;
+use App\Domain\ManagementSecretariat\CommissionAgenda;
+use App\Models\SecretariatCommission;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Enums\SecretariatRole;
 use App\Models\Department;
 use App\Models\SecretariatMembership;
+use App\Filament\Pages\Concerns\HasAccessControlledPage;
 use BackedEnum;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
@@ -23,6 +28,10 @@ use Illuminate\Support\Facades\Auth;
 
 class ManagementDirectiveCreate extends Page implements HasForms
 {
+    use HasAccessControlledPage { canAccess as private moduleAccess; }
+
+    public static function accessControlPermission(): string { return 'management-directive-create.access'; }
+
     use InteractsWithForms;
 
     protected string $view = 'filament.pages.management-directive-create';
@@ -37,7 +46,7 @@ class ManagementDirectiveCreate extends Page implements HasForms
     public static function canAccess(): bool
     {
         $user = Auth::user();
-        return $user && $user->is_active && static::issuerMemberships()->exists();
+        return $user && $user->is_active && static::moduleAccess() && static::issuerMemberships()->exists();
     }
 
     private static function issuerMemberships()
@@ -49,7 +58,7 @@ class ManagementDirectiveCreate extends Page implements HasForms
     public function mount(): void
     {
         abort_unless(static::canAccess(), 403);
-        $this->form->fill(['priority' => 'normal', 'confidential' => false]);
+        $this->form->fill(['priority' => 'normal', 'confidential' => false, 'route' => 'direct']);
     }
 
     public function form(Schema $schema): Schema
@@ -61,6 +70,10 @@ class ManagementDirectiveCreate extends Page implements HasForms
             Select::make('department_id')->label('واحد')->searchable()
                 ->options(fn (Get $get) => $get('company_id') && static::issuerMemberships()->where('company_id', $get('company_id'))->exists()
                     ? Department::where('company_id', $get('company_id'))->orderBy('name')->pluck('name', 'id')->all() : []),
+            Select::make('route')->label('مسیر ارجاع')->options(['direct'=>'مستقیم','commission'=>'کمیسیون'])->required()->live(),
+            Select::make('commission_id')->label('کمیسیون مقصد')->visible(fn (Get $get) => $get('route') === 'commission')
+                ->options(fn (Get $get) => $get('company_id') && static::issuerMemberships()->where('company_id', $get('company_id'))->exists()
+                    ? SecretariatCommission::where('company_id', $get('company_id'))->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all() : []),
             TextInput::make('title')->label('عنوان دستور')->required()->maxLength(191),
             Textarea::make('description')->label('شرح دستور')->required()->maxLength(12000),
             Textarea::make('expected_result')->label('نتیجه مورد انتظار و معیار تحویل')->required()->maxLength(6000),
@@ -93,7 +106,19 @@ class ManagementDirectiveCreate extends Page implements HasForms
     private function submitDirective(bool $issue): void
     {
         abort_unless(static::canAccess(), 403);
-        app(DirectiveCreator::class)->create(Auth::user(), $this->form->getState(), $issue);
+        $data = $this->form->getState();
+        DB::transaction(function () use ($data, $issue): void {
+            if ($issue && ($data['route'] ?? 'direct') === 'commission') {
+                $commission = SecretariatCommission::whereKey($data['commission_id'] ?? 0)->first();
+                if (! $commission) {
+                    throw ValidationException::withMessages(['data.commission_id' => 'کمیسیون مقصد را انتخاب کنید.']);
+                }
+                $directive = app(DirectiveCreator::class)->create(Auth::user(), $data, false);
+                app(CommissionAgenda::class)->queue(Auth::user(), $directive, $commission);
+                return;
+            }
+            app(DirectiveCreator::class)->create(Auth::user(), $data, $issue);
+        });
         Notification::make()->title($issue ? 'دستور صادر شد' : 'پیش‌نویس ثبت شد')->success()->send();
         $this->redirect(ManagementSecretariatDashboard::getUrl());
     }

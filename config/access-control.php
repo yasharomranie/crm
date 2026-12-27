@@ -241,6 +241,8 @@ return [
     |
     */
     'pages' => [
+        'management-secretariat-dashboard' => ['page' => \App\Filament\Pages\ManagementSecretariatDashboard::class, 'label' => 'داشبورد دبیرخانه', 'group' => 'دبیرخانه هوشمند مدیریت'],
+        'management-directive-create' => ['page' => \App\Filament\Pages\ManagementDirectiveCreate::class, 'label' => 'ثبت دستور مدیریت', 'group' => 'دبیرخانه هوشمند مدیریت'],
         'ai-assistants-hub' => ['page' => AiAssistantsHub::class, 'label' => 'مرکز دستیاران هوشمند', 'group' => 'دستیار هوشمند مدیریتی'],
         'ai-mission-room' => ['page' => AiMissionRoom::class, 'label' => 'اتاق عملیات دستیاران', 'group' => 'دستیار هوشمند مدیریتی'],
         'ai-team-map' => ['page' => AiTeamMap::class, 'label' => 'نقشهٔ تیم دستیاران', 'group' => 'دستیار هوشمند مدیریتی'],
