@@ -84,6 +84,7 @@ class ManagementSecretariatDashboard extends Page
     }
     #[Locked]
     public ?string $selectedPublicId = null;
+    public ?int $linkedTask=null;
     public string $note = '';
     public int $progress = 0;
     public string $newDue = '';
@@ -111,7 +112,7 @@ class ManagementSecretariatDashboard extends Page
         $record=$this->selected();
         abort_unless($record,404);
         app(DirectiveExtras::class)->addWorkItem(Auth::user(),$record,[
-            'title'=>$this->itemTitle,'kind'=>$this->itemKind,'assigned_to'=>$this->itemAssignee,'due_at'=>$this->itemDue ?: null,
+            'title'=>$this->itemTitle,'kind'=>$this->itemKind,'assigned_to'=>$this->itemAssignee,'due_at'=>$this->itemDue ? \App\Domain\ManagementSecretariat\DirectiveDates::parse($this->itemDue,'itemDue') : null,
         ]);
         $this->itemTitle=''; $this->itemAssignee=null; $this->itemDue=null;
         Notification::make()->title('آیتم ثبت شد')->success()->send();
@@ -145,12 +146,30 @@ class ManagementSecretariatDashboard extends Page
         $this->note = '';
         $this->newDue = '';
         $this->targetUser = $record->assigned_to;
+        $this->linkedTask=$record->task_id;
     }
 
     private function selected(): ?ManagementDirective
     {
         return $this->selectedPublicId === null ? null : app(DirectiveAccess::class)->visible(Auth::user())
             ->where('public_id', $this->selectedPublicId)->with(['issuer','assignee','supervisor','department'])->firstOrFail();
+    }
+
+    public function taskChoices(): array
+    {
+        $directive=$this->selected();
+        return $directive?app(\App\Domain\ManagementSecretariat\DirectiveTaskLink::class)->choices(Auth::user(),$directive):[];
+    }
+
+    public function linkTask(bool $unlink=false): void
+    {
+        abort_unless(static::canAccess(),403);
+        $directive=$this->selected();
+        abort_unless($directive,404);
+        abort_if(! $unlink && ! $this->linkedTask,422);
+        app(\App\Domain\ManagementSecretariat\DirectiveTaskLink::class)->link(Auth::user(),$directive,$unlink?null:$this->linkedTask,$this->note);
+        $this->note=''; if($unlink)$this->linkedTask=null;
+        Notification::make()->title('ارتباط تسک ثبت شد')->success()->send();
     }
 
     public function perform(string $action): void
@@ -161,17 +180,17 @@ class ManagementSecretariatDashboard extends Page
         $actor = Auth::user();
         $workflow = app(DirectiveWorkflow::class);
         match ($action) {
-            'issue_draft' => $workflow->issueDraft($actor,$directive,(int)$this->targetUser,$this->newDue),
+            'issue_draft' => $workflow->issueDraft($actor,$directive,(int)$this->targetUser,\App\Domain\ManagementSecretariat\DirectiveDates::parse($this->newDue)),
             'reassign' => $workflow->reassign($actor,$directive,(int)$this->targetUser,$this->note),
             'cancel' => $workflow->cancel($actor,$directive,$this->note),
-            'reopen' => $workflow->reopen($actor,$directive,$this->newDue,$this->note),
+            'reopen' => $workflow->reopen($actor,$directive,\App\Domain\ManagementSecretariat\DirectiveDates::parse($this->newDue),$this->note),
             'receive' => $workflow->receive($actor,$directive),
             'start' => $workflow->start($actor,$directive),
             'report' => $workflow->report($actor,$directive,$this->note,$this->progress),
             'block' => $workflow->report($actor,$directive,$this->note,$this->progress,true),
             'submit' => $workflow->submit($actor,$directive,$this->note),
-            'extend' => $workflow->requestExtension($actor,$directive,$this->newDue,$this->note),
-            'change_due' => $workflow->changeDueDate($actor,$directive,$this->newDue,$this->note),
+            'extend' => $workflow->requestExtension($actor,$directive,\App\Domain\ManagementSecretariat\DirectiveDates::parse($this->newDue),$this->note),
+            'change_due' => $workflow->changeDueDate($actor,$directive,\App\Domain\ManagementSecretariat\DirectiveDates::parse($this->newDue),$this->note),
             'return' => $workflow->review($actor,$directive,false,$this->note),
             'close' => $workflow->review($actor,$directive,true,$this->note),
             default => abort(422),

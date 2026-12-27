@@ -75,6 +75,7 @@ final class DirectiveWorkflow
         return $this->act($actor, $directive, function ($record) use ($actor, $input): void {
             $this->executor($actor, $record);
             abort_unless(in_array($record->status, [Status::InProgress, Status::Returned], true), 409);
+            app(DirectiveTaskLink::class)->requireCompletion($record);
             if ($record->items()->whereNull('completed_at')->exists()) {
                 throw ValidationException::withMessages(['note'=>'ابتدا چک‌لیست و زیرکارهای باز را تکمیل کنید.']);
             }
@@ -193,6 +194,7 @@ final class DirectiveWorkflow
             abort_unless($record->status === Status::AwaitingReview,409);
             if ($close) {
                 abort_unless($this->access->canClose($actor,$record),403);
+                app(DirectiveTaskLink::class)->requireCompletion($record);
                 $record->forceFill(['status'=>Status::Closed,'closed_at'=>now(),'progress'=>100])->save();
             } else {
                 $record->forceFill(['status'=>Status::Returned,'progress'=>min($record->progress,99)])->save();

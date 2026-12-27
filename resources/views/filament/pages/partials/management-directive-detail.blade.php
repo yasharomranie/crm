@@ -19,7 +19,7 @@
         @endif
         @if ($issuer && $status === 'draft')
             <label>مسئول <select wire:model="targetUser" class="rounded-md dark:bg-gray-800"><option value="">انتخاب مسئول</option>@foreach ($this->participantChoices() as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
-            <label>مهلت <input type="datetime-local" wire:model="newDue" class="rounded-md dark:bg-gray-800"></label>
+            <label>مهلت <input type="text" inputmode="numeric" placeholder="۱۴۰۵/۱۰/۰۷ ۱۲:۳۰" wire:model="newDue" class="rounded-md dark:bg-gray-800"></label>
             <x-filament::button wire:click="perform('issue_draft')" wire:confirm="این پیش‌نویس به دستور اجرایی تبدیل می‌شود.">صدور پیش‌نویس</x-filament::button>
         @endif
         @if (($worker || $issuer || $supervisor) && $active)
@@ -60,8 +60,19 @@
         @endif
         @if ($issuer && $directive->status->isTerminal())
             <label>دلیل بازگشایی <textarea rows="2" wire:model="note" class="rounded-md dark:bg-gray-800"></textarea></label>
-            <label>مهلت تازه <input type="datetime-local" wire:model="newDue" class="rounded-md dark:bg-gray-800"></label>
+            <label>مهلت تازه <input type="text" inputmode="numeric" placeholder="۱۴۰۵/۱۰/۰۷ ۱۲:۳۰" wire:model="newDue" class="rounded-md dark:bg-gray-800"></label>
             <x-filament::button wire:click="perform('reopen')" wire:confirm="دستور با حفظ سابقه دوباره فعال می‌شود.">بازگشایی کنترل‌شده</x-filament::button>
+        @endif
+                @if(!$directive->confidential)
+            @php($existingTask=app(\App\Domain\ManagementSecretariat\DirectiveTaskLink::class)->visibleTask(auth()->user(),$directive))
+            @if($existingTask)
+                <p>تسک اجرایی مرتبط: {{ $existingTask->title }} · {{ $existingTask->status->getLabel() }} @if(auth()->user()->can('update',$existingTask))<a class="text-primary-600" href="{{ \App\Filament\Resources\Tasks\TaskResource::getUrl('edit',['record'=>$existingTask]) }}">باز کردن تسک موجود</a>@endif</p>
+            @elseif($directive->task_id)<p class="text-sm text-gray-500">ارتباط تسک نیازمند بازبینی دسترسی یا مسئول است.</p>@endif
+            @if(($issuer || $supervisor) && $active && ($directive->task_id || count($this->taskChoices())))
+                <label>اتصال به تسک اجرایی موجود <select wire:model="linkedTask" class="rounded-md dark:bg-gray-800"><option value="">انتخاب تسک مجاز</option>@foreach($this->taskChoices() as $id=>$title)<option value="{{ $id }}">{{ $title }}</option>@endforeach</select></label>
+                <x-filament::button wire:click="linkTask" color="gray" wire:confirm="فقط ارتباط ثبت می‌شود؛ هیچ محتوای دستور در تسک کپی نمی‌شود.">ثبت ارتباط با دلیل بالا</x-filament::button>
+                @if($directive->task_id)<x-filament::button wire:click="linkTask(true)" color="gray" wire:confirm="ارتباط حذف می‌شود، اما تسک و دستور حفظ می‌شوند.">لغو ارتباط با دلیل بالا</x-filament::button>@endif
+            @endif
         @endif
         <h3 style="font-weight:bold">چک‌لیست و زیرکارها</h3>
         <ul style="display:grid;gap:.5rem">
@@ -80,7 +91,7 @@
                 <label>عنوان <input wire:model="itemTitle" class="rounded-md dark:bg-gray-800"></label>
                 <label>نوع <select wire:model="itemKind" class="rounded-md dark:bg-gray-800"><option value="checklist">چک‌لیست</option><option value="subtask">زیرکار</option></select></label>
                 <label>مسئول زیرکار <select wire:model="itemAssignee" class="rounded-md dark:bg-gray-800"><option value="">انتخاب مسئول</option>@foreach ($this->participantChoices() as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
-                <label>مهلت زیرکار <input type="datetime-local" wire:model="itemDue" class="rounded-md dark:bg-gray-800"></label>
+                <label>مهلت زیرکار <input type="text" inputmode="numeric" placeholder="۱۴۰۵/۱۰/۰۷ ۱۲:۳۰" wire:model="itemDue" class="rounded-md dark:bg-gray-800"></label>
                 <x-filament::button wire:click="addWorkItem" color="gray">افزودن آیتم</x-filament::button>
             </div>
         @endif
