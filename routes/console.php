@@ -348,3 +348,9 @@ Schedule::call(fn () => Booking::releaseExpiredHolds())
     ->name('booking-release-expired-holds')
     ->everyTenMinutes()
     ->withoutOverlapping();
+
+
+// Private self-scheduled reports, current role revalidated; no external delivery.
+Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\SecretariatReportScheduler::class)->run())
+    ->name('management-secretariat-scheduled-reports')->everyFiveMinutes()
+    ->when($packageIncludes('management-secretariat-reports'))->withoutOverlapping();

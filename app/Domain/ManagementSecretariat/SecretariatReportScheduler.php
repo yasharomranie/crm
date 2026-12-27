@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Domain\ManagementSecretariat;
+
+use App\Models\SecretariatReportSchedule as Schedule;
+use App\Models\SecretariatReportRun as Run;
+use App\Models\User;
+use App\Notifications\SecretariatReportReady;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use Morilog\Jalali\Jalalian;
+
+final class SecretariatReportScheduler
+{
+    public const QUESTIONS=['all'=>'خلاصه عملکرد','overdue'=>'دستورهای معوق','critical'=>'دستورهای بحرانی','review_mine'=>'منتظر تأیید','blocked'=>'دارای مانع','commission'=>'وضعیت کمیسیون','upcoming'=>'هفته آینده'];
+    public function __construct(private readonly DirectiveAccess $access,private readonly SecretariatAssistant $assistant) {}
+
+    public function save(User $user,int $company,array $input,?int $id=null): Schedule
+    {
+        abort_unless($this->access->membership($user,$company) && $user->can('management-secretariat-reports.access'),403);
+        $data=Validator::make($input,[
+            'name'=>'required|string|max:100','focus'=>'required|in:all,overdue,critical,review_mine,blocked,commission,upcoming',
+            'period'=>'required|in:all,today,week,month','frequency'=>'required|in:daily,weekly,monthly',
+            'day_of_week'=>'required|integer|min:0|max:6','jalali_day'=>'required|integer|min:1|max:28',
+            'time'=>'required|date_format:H:i','is_active'=>'required|boolean',
+        ])->validate();
+        return DB::transaction(function () use ($user,$company,$id,$data): Schedule {
+            User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $row=$id?Schedule::where('user_id',$user->id)->where('company_id',$company)->whereKey($id)->lockForUpdate()->firstOrFail():null;
+            if ($row) { $row->forceFill($data)->save(); return $row; }
+            if (Schedule::where('user_id',$user->id)->count()>=10) {
+                throw ValidationException::withMessages(['name'=>'حداکثر ۱۰ برنامه گزارش مجاز است؛ برنامه قبلی را ویرایش کنید.']);
+            }
+            return Schedule::forceCreate(['user_id'=>$user->id,'company_id'=>$company]+$data);
+        });
+    }
+
+    private function due(Schedule $schedule,Carbon $now): bool
+    {
+        if (! $schedule->is_active || $now->format('H:i') < $schedule->time) { return false; }
+        return match($schedule->frequency) {
+            'daily'=>true,
+            'weekly'=>$now->dayOfWeek===$schedule->day_of_week,
+            'monthly'=>(int)Jalalian::fromCarbon($now)->format('d')===$schedule->jalali_day,
+            default=>false,
+        };
+    }
+
+    public function run(?Carbon $now=null): int
+    {
+        if (! Schema::hasTable('secretariat_report_schedules')) { return 0; }
+        $now=($now??now())->copy()->timezone('Asia/Tehran');
+        $count=0;
+        Schedule::where('is_active',true)->chunkById(50,function ($schedules) use ($now,&$count): void {
+            foreach ($schedules as $candidate) {
+                if (! $this->due($candidate,$now)) { continue; }
+                $count+=(int)DB::transaction(function () use ($candidate,$now): bool {
+                    $schedule=Schedule::whereKey($candidate->id)->lockForUpdate()->firstOrFail();
+                    if (! $this->due($schedule,$now) || $schedule->runs()->where('slot_date',$now->toDateString())->exists()) { return false; }
+                    $recipient=$schedule->user;
+                    if (! $recipient || ! $recipient->can('management-secretariat-reports.access') || ! $this->access->membership($recipient,(int)$schedule->company_id)) {
+                        Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'revoked']);
+                        return false;
+                    }
+                    $result=$this->assistant->evidence($recipient,(int)$schedule->company_id,self::QUESTIONS[$schedule->focus],['period'=>$schedule->period]);
+                    Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'generated','metrics'=>$result['metrics']]);
+                    Notification::sendNow($recipient,new SecretariatReportReady);
+                    return true;
+                });
+            }
+        });
+        return $count;
+    }
+}

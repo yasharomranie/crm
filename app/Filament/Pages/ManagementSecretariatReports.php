@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Domain\ManagementSecretariat\DirectiveAccess;
+use App\Domain\ManagementSecretariat\SecretariatReportScheduler;
+use App\Filament\Pages\Concerns\HasAccessControlledPage;
+use App\Models\SecretariatMembership;
+use App\Models\SecretariatReportSchedule;
+use BackedEnum;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
+use Livewire\Attributes\Locked;
+
+class ManagementSecretariatReports extends Page
+{
+    use HasAccessControlledPage { canAccess as private moduleAccess; }
+    protected string $view='filament.pages.management-secretariat-reports';
+    protected static string|BackedEnum|null $navigationIcon=Heroicon::OutlinedCalendarDays;
+    protected static string|\UnitEnum|null $navigationGroup='دبیرخانه هوشمند مدیریت';
+    protected static ?string $navigationLabel='گزارش‌های زمان‌بندی‌شده';
+    protected static ?string $title='تنظیم گزارش‌های دوره‌ای دبیرخانه';
+    protected static ?int $navigationSort=9;
+    #[Locked] public ?int $editing=null;
+    public ?int $company=null;
+    public array $form=['name'=>'','focus'=>'all','period'=>'all','frequency'=>'daily','day_of_week'=>6,'jalali_day'=>1,'time'=>'08:00','is_active'=>false];
+
+    public static function accessControlPermission(): string { return 'management-secretariat-reports.access'; }
+    public static function canAccess(): bool
+    {
+        $user=Auth::user();
+        return (bool)($user?->is_active && static::moduleAccess() && SecretariatMembership::where('user_id',$user->id)->where('is_active',true)->exists());
+    }
+    public function clearForm(): void
+    {
+        abort_unless(static::canAccess(),403);
+        $this->editing=null;
+        $this->reset('form','company');
+    }
+    public function edit(int $id): void
+    {
+        abort_unless(static::canAccess(),403);
+        $row=SecretariatReportSchedule::where('user_id',Auth::id())->findOrFail($id);
+        abort_unless(app(DirectiveAccess::class)->membership(Auth::user(),(int)$row->company_id),403);
+        $this->editing=$row->id;
+        $this->company=$row->company_id;
+        $this->form=array_intersect_key($row->toArray(),$this->form);
+    }
+    public function save(): void
+    {
+        abort_unless(static::canAccess(),403);
+        Validator::make(['company'=>$this->company],['company'=>'required|integer'])->validate();
+        app(SecretariatReportScheduler::class)->save(Auth::user(),$this->company,$this->form,$this->editing);
+        $this->clearForm();
+        Notification::make()->title('برنامه گزارش ثبت شد')->success()->send();
+    }
+    protected function getViewData(): array
+    {
+        abort_unless(static::canAccess(),403);
+        $companies=SecretariatMembership::where('user_id',Auth::id())->where('is_active',true)->with('company')->get()->pluck('company.name','company_id');
+        $schedules=SecretariatReportSchedule::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->with(['company','runs'=>fn($q)=>$q->latest('id')->limit(5)])->get();
+        return compact('companies','schedules')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
+    }
+}
