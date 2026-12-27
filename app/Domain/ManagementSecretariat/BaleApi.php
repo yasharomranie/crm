@@ -21,6 +21,21 @@ final class BaleApi
         } catch (\Throwable) { return null; }
     }
 
+    /** Explicit operator action; read-only provider requests, no delivery. */
+    public function diagnose(\App\Models\User $actor,int $company): string
+    {
+        abort_unless($actor->is_active && $actor->isDeveloper() && $actor->can('management-secretariat-setup.access'),403);
+        $setting=SecretariatBaleSetting::where('company_id',$company)->first();
+        if (! $setting?->token_fingerprint) { return 'missing'; }
+        if (! \Illuminate\Support\Facades\Cache::add('secretariat:bale:diagnose:'.$company,1,now()->addMinute())) { return 'limited'; }
+        $me=$this->request($setting,'getMe');
+        if (! is_array($me['result']??null) || ($me['result']['is_bot']??null)!==true) { return 'failed'; }
+        $webhook=$this->request($setting,'getWebhookInfo');
+        $url=$webhook['result']['url']??null;
+        if (! is_string($url)) { return 'webhook_unknown'; }
+        return $url===''?'ok':'webhook';
+    }
+
     public function send(SecretariatBaleSetting $setting,string $chat,string $text): bool
     {
         if (! preg_match('/^\d{1,20}$/D',$chat)) { return false; }

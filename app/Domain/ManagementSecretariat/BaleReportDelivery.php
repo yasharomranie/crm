@@ -14,7 +14,7 @@ final class BaleReportDelivery
 
     private function target(Outbox $row): ?array
     {
-        $run=$row->run;
+        $run=$row->run()->with('schedule')->first();
         $schedule=$run?->schedule;
         if (! $schedule?->is_active || ! $schedule->bale_enabled || $run->status!=='generated' || $row->created_at->lt(now()->subDay())) { return null; }
         $setting=Setting::where('company_id',$schedule->company_id)->where('is_enabled',true)->first();
@@ -22,7 +22,8 @@ final class BaleReportDelivery
         if (! $setting || ! $link?->chat_id || ! $link->bale_user_id) { return null; }
         $user=$this->binding->recipient($setting,$link->chat_id,$link->bale_user_id);
         $filters=$user?app(SecretariatReportScheduler::class)->filters($schedule,$user):null;
-        return $user && (int)$user->id===(int)$schedule->user_id && $filters!==null?[$setting,$link,$user,$schedule,$filters]:null;
+        $hash=$user?app(SecretariatReportScheduler::class)->scopeHash($schedule,$user):null;
+        return $user && (int)$user->id===(int)$schedule->user_id && $filters!==null && $hash!==null && $run->scope_hash===$hash?[$setting,$link,$user,$schedule,$filters]:null;
     }
 
     /** At most one outbound attempt per report. No external delivery if consent or scope is revoked. */

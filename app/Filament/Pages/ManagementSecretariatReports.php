@@ -26,6 +26,7 @@ class ManagementSecretariatReports extends Page
     protected static ?int $navigationSort=9;
     #[Locked] public ?int $editing=null;
     public ?int $company=null;
+    public ?int $recipient=null;
     public array $form=['name'=>'','focus'=>'all','period'=>'all','frequency'=>'daily','day_of_week'=>6,'jalali_day'=>1,'time'=>'08:00','is_active'=>false,'bale_enabled'=>false,'include_ai'=>false,'department_id'=>null,'assignee_id'=>null];
 
     public static function accessControlPermission(): string { return 'management-secretariat-reports.access'; }
@@ -69,12 +70,12 @@ class ManagementSecretariatReports extends Page
         app(\App\Domain\ManagementSecretariat\SecretariatSms::class)->consent(Auth::user(),$company,$enabled);
         Notification::make()->title($enabled?'رضایت دریافت پیامک ثبت شد':'رضایت دریافت پیامک لغو شد')->success()->send();
     }
-    public function updatedCompany(): void { $this->form['department_id']=null;$this->form['assignee_id']=null; }
+    public function updatedCompany(): void { $this->recipient=null; $this->form['department_id']=null;$this->form['assignee_id']=null; }
     public function clearForm(): void
     {
         abort_unless(static::canAccess(),403);
         $this->editing=null;
-        $this->reset('form','company');
+        $this->reset('form','company','recipient');
     }
     public function edit(int $id): void
     {
@@ -93,6 +94,23 @@ class ManagementSecretariatReports extends Page
         $this->clearForm();
         Notification::make()->title('برنامه گزارش ثبت شد')->success()->send();
     }
+    public function propose(): void
+    {
+        abort_unless(static::canAccess(),403);
+        Validator::make(['company'=>$this->company,'recipient'=>$this->recipient],['company'=>'required|integer','recipient'=>'required|integer'])->validate();
+        abort_if($this->editing!==null,422);
+        app(\App\Domain\ManagementSecretariat\SecretariatReportProposals::class)->propose(Auth::user(),$this->company,$this->recipient,$this->form);
+        $this->clearForm();
+        Notification::make()->title('پیشنهاد در کارتابل گیرنده ثبت شد؛ هیچ پیامی ارسال نشد')->success()->send();
+    }
+
+    public function resolveProposal(int $id,bool $accept): void
+    {
+        abort_unless(static::canAccess(),403);
+        app(\App\Domain\ManagementSecretariat\SecretariatReportProposals::class)->resolve(Auth::user(),$id,$accept);
+        Notification::make()->title($accept?'برنامه داخلی شخصی فعال شد':'پیشنهاد رد شد')->success()->send();
+    }
+
     protected function getViewData(): array
     {
         abort_unless(static::canAccess(),403);
@@ -104,6 +122,12 @@ class ManagementSecretariatReports extends Page
         $baleDetailCompanies=\App\Models\SecretariatBaleSetting::where('is_enabled',true)->where('directive_details_enabled',true)->whereIn('company_id',$companies->keys())->pluck('company_id')->all();
         $choices=$this->company && app(DirectiveAccess::class)->membership(Auth::user(),$this->company)?app(\App\Domain\ManagementSecretariat\SecretariatAssistant::class)->choices(Auth::user(),$this->company):['department'=>[],'assignee'=>[]];
         $roles=SecretariatMembership::where('user_id',Auth::id())->where('is_active',true)->get()->mapWithKeys(fn($row)=>[$row->company_id=>$row->role->value])->all();
-        return compact('companies','schedules','preferences','baleLinks','baleCompanies','baleDetailCompanies','choices','roles')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
+        $recipients=$this->company && !$this->editing ? app(\App\Domain\ManagementSecretariat\SecretariatReportProposals::class)->recipients(Auth::user(),$this->company):[];
+        $managerCompanies=collect($roles)->filter(fn($role)=>in_array($role,['chair','internal_manager'],true))->keys();
+        $proposals=\App\Models\SecretariatReportProposal::where('recipient_id',Auth::id())->whereIn('company_id',$managerCompanies)
+            ->where('state','pending')->where('expires_at','>',now())->with(['company','proposer'])->latest('id')->get();
+        $sentProposals=\App\Models\SecretariatReportProposal::where('proposer_id',Auth::id())->whereIn('company_id',$managerCompanies)
+            ->with(['company','recipient'])->latest('id')->limit(10)->get();
+        return compact('recipients','proposals','sentProposals','companies','schedules','preferences','baleLinks','baleCompanies','baleDetailCompanies','choices','roles')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
     }
 }

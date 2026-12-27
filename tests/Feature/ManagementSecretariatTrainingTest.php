@@ -29,5 +29,13 @@ class ManagementSecretariatTrainingTest extends TestCase
         $this->actingAs($executor)->get('/management-secretariat/training/01/php')->assertNotFound();
         $response=$this->actingAs($executor)->get('/management-secretariat/training/01/mp4');
         $response->assertStatus(SecretariatTraining::ready('01')?200:404);
+        if (SecretariatTraining::ready('01')) {
+            $response->assertHeader('Content-Type','video/mp4');
+            $this->actingAs($executor)->get('/management-secretariat/training/01/mp4',['Range'=>'bytes=0-63'])
+                ->assertStatus(206)->assertHeader('Content-Range','bytes 0-63/'.filesize(SecretariatTraining::file('01','mp4')));
+            $this->actingAs($executor)->get('/management-secretariat/training/01/vtt')->assertOk()->assertHeader('Content-Type','text/vtt; charset=utf-8');
+            SecretariatMembership::where('user_id',$executor->id)->update(['is_active'=>false]);
+            $this->actingAs($executor)->get('/management-secretariat/training/01/mp4',['Range'=>'bytes=0-63'])->assertForbidden();
+        }
     }
 }

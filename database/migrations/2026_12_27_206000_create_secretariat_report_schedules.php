@@ -28,6 +28,7 @@ return new class extends Migration {
             $table->date('slot_date');
             $table->string('status',32);
             $table->json('metrics')->nullable();
+            $table->string('scope_hash',64)->nullable();
             $table->timestamps();
             $table->unique(['schedule_id','slot_date'],'secretariat_report_unique_slot');
         });
