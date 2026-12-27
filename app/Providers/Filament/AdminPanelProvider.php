@@ -86,6 +86,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('حقوقی و قرارداد')->collapsed($collapseGroups),
                 NavigationGroup::make('زیرساخت سازمانی')->collapsed($collapseGroups),
                 NavigationGroup::make('فرم‌ساز و گردش‌کار')->collapsed($collapseGroups),
+                NavigationGroup::make('دبیرخانه هوشمند مدیریت')->collapsed($collapseGroups),
                 NavigationGroup::make('وظایف و پروژه‌ها')->collapsed($collapseGroups),
                 NavigationGroup::make('اقامتی و هتلداری')->collapsed($collapseGroups),
                 NavigationGroup::make('CRM و مشتریان')->collapsed($collapseGroups),

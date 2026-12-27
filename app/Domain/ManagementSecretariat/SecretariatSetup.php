@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Domain\ManagementSecretariat;
+
+use App\Enums\ManagementDirectiveStatus as Status;
+use App\Enums\SecretariatRole;
+use App\Models\Company;
+use App\Models\FormTemplate;
+use App\Models\ManagementDirective;
+use App\Models\SecretariatCommission;
+use App\Models\SecretariatMembership;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/** Administrative provisioning only, not a way to acquire authority over directives. */
+final class SecretariatSetup
+{
+    private function authorize(User $actor): void
+    {
+        abort_unless($actor->is_active && $actor->isDeveloper(), 403);
+    }
+
+    private function log(User $actor, int $company, string $action, array $metadata): void
+    {
+        DB::table('secretariat_configuration_events')->insert([
+            'actor_id'=>$actor->id,'company_id'=>$company,'action'=>$action,
+            'metadata'=>json_encode($metadata,JSON_THROW_ON_ERROR),'occurred_at'=>now(),
+        ]);
+    }
+
+    public function setMembership(User $actor, int $company, int $target, SecretariatRole $role, bool $enabled): void
+    {
+        $this->authorize($actor);
+        abort_if((int)$actor->id === $target, 403, 'Cannot grant management authority to oneself.');
+        DB::transaction(function () use ($actor,$company,$target,$role,$enabled): void {
+            Company::whereKey($company)->lockForUpdate()->firstOrFail();
+            User::whereKey($target)->where('is_active',true)->firstOrFail();
+            $member = SecretariatMembership::where('company_id',$company)->where('user_id',$target)->lockForUpdate()->first();
+            if ($member && ($member->role !== $role || ! $enabled)
+                && ManagementDirective::where('company_id',$company)->where('issued_by',$target)
+                    ->whereNotIn('status',[Status::Closed->value,Status::Cancelled->value])->exists()) {
+                throw ValidationException::withMessages(['role'=>'ابتدا تکلیف دستورهای باز صادرشده توسط این مدیر را مشخص کنید.']);
+            }
+            $before = $member ? ['role'=>$member->role->value,'is_active'=>$member->is_active] : null;
+            if ($member) { $member->forceFill(['role'=>$role,'is_active'=>$enabled])->save(); }
+            else { SecretariatMembership::forceCreate(['company_id'=>$company,'user_id'=>$target,'role'=>$role,'is_active'=>$enabled]); }
+            $this->log($actor,$company,'membership_changed',['user_id'=>$target,'before'=>$before,'role'=>$role->value,'active'=>$enabled]);
+        });
+    }
+
+    public function mapCommission(User $actor, int $company, int $templateId, string $name): SecretariatCommission
+    {
+        $this->authorize($actor);
+        if (trim($name)==='' || mb_strlen($name)>191) {
+            throw ValidationException::withMessages(['name'=>'نام معتبر کمیسیون را وارد کنید.']);
+        }
+        return DB::transaction(function () use ($actor,$company,$templateId,$name): SecretariatCommission {
+            Company::whereKey($company)->lockForUpdate()->firstOrFail();
+            $template = FormTemplate::with('department')->whereKey($templateId)->where('is_active',true)->firstOrFail();
+            if ($template->department_id && (int)$template->department?->company_id !== $company) {
+                throw ValidationException::withMessages(['template_id'=>'فرم متعلق به سازمان انتخاب‌شده نیست.']);
+            }
+            $mapping = SecretariatCommission::where('form_template_id',$templateId)->first();
+            if ($mapping) {
+                abort_unless((int)$mapping->company_id === $company,409);
+                $mapping->forceFill(['name'=>$name,'is_active'=>true])->save();
+            } else {
+                $mapping = SecretariatCommission::forceCreate(['company_id'=>$company,'form_template_id'=>$templateId,'name'=>$name,'is_active'=>true]);
+            }
+            $this->log($actor,$company,'commission_mapped',['commission_id'=>$mapping->id,'form_template_id'=>$templateId]);
+            return $mapping;
+        });
+    }
+
+    public function setSecretary(User $actor,int $commissionId,int $target,bool $enabled): void
+    {
+        $this->authorize($actor);
+        abort_if((int)$actor->id === $target,403);
+        DB::transaction(function () use ($actor,$commissionId,$target,$enabled): void {
+            $commission=SecretariatCommission::whereKey($commissionId)->lockForUpdate()->firstOrFail();
+            abort_unless(SecretariatMembership::where('company_id',$commission->company_id)->where('user_id',$target)
+                ->where('role',SecretariatRole::CommissionSecretary->value)->where('is_active',true)->whereHas('user',fn($q)=>$q->where('is_active',true))->exists(),422);
+            $enabled ? $commission->secretaries()->syncWithoutDetaching([$target]) : $commission->secretaries()->detach($target);
+            $this->log($actor,(int)$commission->company_id,'secretary_changed',['commission_id'=>$commissionId,'user_id'=>$target,'active'=>$enabled]);
+        });
+    }
+}
