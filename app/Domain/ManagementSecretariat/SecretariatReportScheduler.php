@@ -22,12 +22,7 @@ final class SecretariatReportScheduler
     public function save(User $user,int $company,array $input,?int $id=null): Schedule
     {
         abort_unless($this->access->membership($user,$company) && $user->can('management-secretariat-reports.access'),403);
-        $data=Validator::make($input,[
-            'name'=>'required|string|max:100','focus'=>'required|in:all,overdue,critical,review_mine,blocked,commission,upcoming',
-            'period'=>'required|in:all,today,week,month','frequency'=>'required|in:daily,weekly,monthly',
-            'day_of_week'=>'required|integer|min:0|max:6','jalali_day'=>'required|integer|min:1|max:28',
-            'time'=>'required|date_format:H:i','is_active'=>'required|boolean','bale_enabled'=>'sometimes|boolean','include_ai'=>'sometimes|boolean','department_id'=>'nullable|integer|min:1','assignee_id'=>'nullable|integer|min:1',
-        ])->validate();
+        $data=$this->validateInput($input);
         $choices=$this->assistant->choices($user,$company);
         foreach (['department_id'=>'department','assignee_id'=>'assignee'] as $field=>$relation) {
             if (!empty($data[$field]) && !array_key_exists((int)$data[$field],$choices[$relation])) {
@@ -45,6 +40,16 @@ final class SecretariatReportScheduler
         });
     }
 
+    public function validateInput(array $input): array
+    {
+        return Validator::make($input,[
+            'name'=>'required|string|max:100','focus'=>'required|in:all,overdue,critical,review_mine,blocked,commission,upcoming',
+            'period'=>'required|in:all,today,week,month','frequency'=>'required|in:daily,weekly,monthly',
+            'day_of_week'=>'required|integer|min:0|max:6','jalali_day'=>'required|integer|min:1|max:28',
+            'time'=>'required|date_format:H:i','is_active'=>'required|boolean','bale_enabled'=>'sometimes|boolean','include_ai'=>'sometimes|boolean','department_id'=>'nullable|integer|min:1','assignee_id'=>'nullable|integer|min:1',
+        ])->validate();
+    }
+
     public function filters(Schedule $schedule,User $user): ?array
     {
         if (! $this->access->membership($user,(int)$schedule->company_id)) { return null; }
@@ -52,6 +57,19 @@ final class SecretariatReportScheduler
         if (($schedule->department_id && ! array_key_exists((int)$schedule->department_id,$choices['department']))
             || ($schedule->assignee_id && ! array_key_exists((int)$schedule->assignee_id,$choices['assignee']))) { return null; }
         return ['period'=>$schedule->period,'department'=>$schedule->department_id,'assignee'=>$schedule->assignee_id];
+    }
+
+    /** Snapshot scope and settings; queued work must not silently use a different report. */
+    public function scopeHash(Schedule $schedule,User $user): ?string
+    {
+        $member=$this->access->membership($user,(int)$schedule->company_id);
+        $filters=$this->filters($schedule,$user);
+        if (! $member || $filters===null || ! $user->can('management-secretariat-reports.access')) { return null; }
+        return hash('sha256',json_encode([
+            (int)$schedule->company_id,(int)$user->id,$member->role->value,$schedule->focus,$filters,
+            $schedule->frequency,(int)$schedule->day_of_week,(int)$schedule->jalali_day,$schedule->time,
+            (bool)$schedule->is_active,(bool)$schedule->bale_enabled,(bool)$schedule->include_ai,
+        ],JSON_THROW_ON_ERROR));
     }
 
     private function due(Schedule $schedule,Carbon $now): bool
@@ -83,8 +101,10 @@ final class SecretariatReportScheduler
                     }
                     $filters=$this->filters($schedule,$recipient);
                     if ($filters===null) { Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'scope_revoked']); return false; }
+                    $scopeHash=$this->scopeHash($schedule,$recipient);
+                    if ($scopeHash===null) { Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'scope_revoked']); return false; }
                     $result=$this->assistant->evidence($recipient,(int)$schedule->company_id,self::QUESTIONS[$schedule->focus],$filters);
-                    $run=Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'generated','metrics'=>$result['metrics']]);
+                    $run=Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'generated','metrics'=>$result['metrics'],'scope_hash'=>$scopeHash]);
                     if ($schedule->bale_enabled && Schema::hasTable('secretariat_bale_report_outbox')) {
                         \App\Models\SecretariatBaleReportOutbox::forceCreate(['run_id'=>$run->id,'state'=>'pending']);
                     }

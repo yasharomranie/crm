@@ -51,6 +51,12 @@ class ManagementSecretariatScheduledAnalysisTest extends TestCase
         $this->assertNotSame($row->suggestion,$row->getRawOriginal('suggestion'));
         Http::assertSentCount(1);
         Http::assertSent(fn($request)=>!str_contains($request->body(),'SYNTH-PRIVATE-ANALYSIS')&&!isset($request['tools']));
+        $next=$tomorrow->copy()->addDay();$this->travelTo($next);
+        $this->assertSame(1,$scheduler->run($next));
+        \App\Models\SecretariatReportSchedule::sole()->forceFill(['focus'=>'critical'])->save();
+        $this->assertSame(0,$dispatch->dispatch());
+        $this->assertSame('skipped',SecretariatReportAnalysis::latest('id')->firstOrFail()->state);
+        Http::assertSentCount(1);
         $this->travelBack();
     }
 }

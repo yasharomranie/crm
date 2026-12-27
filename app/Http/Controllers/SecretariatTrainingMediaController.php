@@ -14,7 +14,7 @@ final class SecretariatTrainingMediaController extends Controller
         abort_unless($entry && SecretariatTraining::allowed($request->user(),$entry),403);
         abort_unless(SecretariatTraining::ready($lesson),404);
         return response()->file(SecretariatTraining::file($lesson,$type),[
-            'Content-Type'=>$type==='mp4'?'video/mp4':'text/vtt; charset=utf-8','Cache-Control'=>'private, max-age=3600',
+            'Content-Type'=>$type==='mp4'?'video/mp4':'text/vtt; charset=utf-8','Cache-Control'=>'private, no-store',
             'X-Content-Type-Options'=>'nosniff',
         ]);
     }

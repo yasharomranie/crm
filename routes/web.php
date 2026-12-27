@@ -248,7 +248,6 @@ Route::middleware(['package:web-app-sections', 'auth:customer'])->prefix('app')-
     Route::get('/trip-planner/{plan}/calendar.ics', [CustomerAppTripPlannerController::class, 'calendar'])->name('trip-planner.calendar')->middleware('package:trip-planner-settings');
 });
 
-
 // Capture-only fixture login. Never merged into the release candidate.
 if (getenv('GITHUB_ACTIONS')==='true' && app()->environment('local')
     && config('database.default')==='sqlite'

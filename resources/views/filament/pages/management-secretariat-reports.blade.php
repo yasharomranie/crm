@@ -21,6 +21,24 @@
                     @if($editing)<x-filament::button color="gray" type="button" wire:click="clearForm">انصراف</x-filament::button>@endif
                 </div>
             </form>
+            @if(!$editing && count($recipients))
+                <div style="margin-top:1rem;display:grid;gap:.5rem">
+                    <p class="text-sm text-gray-500">پیشنهاد همین برنامه به مدیر دیگر فقط در کارتابل او ثبت می‌شود. هیچ فیلتر خصوصی یا رضایت ارسال پیام‌رسان/تحلیل AI منتقل نمی‌شود.</p>
+                    <label>گیرنده پیشنهاد <select wire:model="recipient" class="rounded-md dark:bg-gray-800"><option value="">انتخاب مدیر</option>@foreach($recipients as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                    <x-filament::button type="button" color="gray" wire:click="propose" wire:confirm="پیشنهاد برنامه داخلی برای این مدیر ثبت شود؟">پیشنهاد به مدیر</x-filament::button>
+                </div>
+            @endif
+        </x-filament::section>
+        <x-filament::section heading="پیشنهادهای گزارش مدیریتی">
+            @forelse($proposals as $proposal)
+                <div style="padding-block:.75rem;border-bottom:1px solid #8883">
+                    <strong>{{ $proposal->payload['name'] }}</strong> · {{ $proposal->company->name }} · {{ $proposal->proposer->name }}
+                    <p>{{ $focuses[$proposal->payload['focus']] }} · {{ ['daily'=>'روزانه','weekly'=>'هفتگی','monthly'=>'ماهانه شمسی'][$proposal->payload['frequency']] }} · {{ $proposal->payload['time'] }}</p>
+                    <x-filament::button size="sm" wire:click="resolveProposal({{ $proposal->id }},true)" wire:confirm="برنامه داخلی شخصی با همین تناوب فعال شود؟ ارسال بله و تحلیل AI خاموش می‌مانند.">پذیرش و فعال‌سازی</x-filament::button>
+                    <x-filament::button size="sm" color="gray" wire:click="resolveProposal({{ $proposal->id }},false)">رد پیشنهاد</x-filament::button>
+                </div>
+            @empty<p class="text-sm text-gray-500">پیشنهاد در انتظار پاسخ ندارید.</p>@endforelse
+            @if($sentProposals->isNotEmpty())<h3 class="font-semibold">پیشنهادهای اخیر ارسال‌شده</h3>@foreach($sentProposals as $proposal)<p class="text-sm">{{ $proposal->payload['name'] }} · {{ $proposal->recipient->name }} · {{ $proposal->company->name }} · {{ $proposal->state==='pending' && $proposal->expires_at->isPast()?'منقضی':(['pending'=>'در انتظار','accepted'=>'پذیرفته','declined'=>'رد شده'][$proposal->state]??'—') }}</p>@endforeach @endif
         </x-filament::section>
         <x-filament::section heading="اتصال حساب شخصی به بازوی بله">
             <p class="text-sm text-gray-500">کد یک‌بارمصرف ۱۰ دقیقه اعتبار دارد. آن را فقط به بازوی اختصاصی سازمان در گفتگوی خصوصی ارسال کنید. سپس در همین صفحه اتصال را تأیید کنید. کد را برای هیچ فرد دیگری نفرستید.</p>

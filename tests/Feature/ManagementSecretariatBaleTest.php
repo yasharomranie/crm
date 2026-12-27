@@ -17,6 +17,30 @@ use Tests\TestCase;
 class ManagementSecretariatBaleTest extends TestCase
 {
     use RefreshDatabase;
+    public function test_explicit_connection_check_never_sends_or_modifies_webhook(): void
+    {
+        $company=Company::factory()->create();
+        $dev=User::factory()->create(['is_active'=>true]);
+        $dev->assignRole(Role::findOrCreate('developer'));
+        $binding=app(SecretariatBaleBinding::class);
+        $binding->configure($dev,$company->id,'123456789:synthetic_test_token',false);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://tapi.bale.ai/*/getMe'=>Http::response(['ok'=>true,'result'=>['id'=>99,'is_bot'=>true]]),
+            'https://tapi.bale.ai/*/getWebhookInfo'=>Http::response(['ok'=>true,'result'=>['url'=>'https://example.test/other-service']]),
+        ]);
+        $api=app(\App\Domain\ManagementSecretariat\BaleApi::class);
+        $this->assertSame('webhook',$api->diagnose($dev,$company->id));
+        $this->assertSame('limited',$api->diagnose($dev,$company->id));
+        $this->assertFalse(SecretariatBaleSetting::sole()->is_enabled);
+        Http::assertSentCount(2);
+        Http::assertNotSent(fn($request)=>str_contains($request->url(),'sendMessage') || str_contains($request->url(),'deleteWebhook'));
+        $user=User::factory()->create(['is_active'=>true]);
+        try { $api->diagnose($user,$company->id);$this->fail('Unauthorized provider call'); }
+        catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) { $this->assertSame(403,$e->getStatusCode()); }
+        Http::assertSentCount(2);
+    }
+
     public function test_private_pair_requires_second_confirmation_and_update_is_idempotent(): void
     {
         $company=Company::factory()->create();

@@ -48,6 +48,13 @@ class ManagementSecretariatBaleReportDeliveryTest extends TestCase
         Http::assertSentCount(1);
         Http::assertSent(fn($request)=>!str_contains($request->body(),'SYNTH-PRIVATE-SCHEDULE'));
         $this->assertSame('accepted',SecretariatBaleReportOutbox::latest('id')->firstOrFail()->state);
+        // Queued report must not change its original scope on an edit.
+        $next=$tomorrow->copy()->addDay();$this->travelTo($next);
+        $this->assertSame(1,$scheduler->run($next));
+        \App\Models\SecretariatReportSchedule::sole()->forceFill(['focus'=>'critical'])->save();
+        $this->assertSame(0,$delivery->dispatch());
+        $this->assertSame('skipped',SecretariatBaleReportOutbox::latest('id')->firstOrFail()->state);
+        Http::assertSentCount(1);
         $this->travelBack();
     }
 }

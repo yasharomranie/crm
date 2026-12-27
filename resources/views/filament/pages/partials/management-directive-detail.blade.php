@@ -37,8 +37,8 @@
                 </div>
             @endif
             @if ($issuer || ($worker && in_array($status,['issued','received','in_progress','blocked','returned'],true)))
-                <label for="management-due">مهلت پیشنهادی جدید</label>
-                <input id="management-due" type="datetime-local" wire:model="newDue" class="rounded-md dark:bg-gray-800">
+                <label for="management-due">مهلت پیشنهادی جدید (شمسی، ساعت تهران)</label>
+                <input id="management-due" type="text" inputmode="numeric" placeholder="۱۴۰۵/۱۰/۰۷ ۱۲:۳۰" wire:model="newDue" class="rounded-md dark:bg-gray-800">
                 @if ($worker)<x-filament::button wire:click="perform('extend')" color="gray">درخواست تمدید</x-filament::button>@endif
                 @if ($issuer)<x-filament::button wire:click="perform('change_due')" color="gray">ثبت تغییر مهلت</x-filament::button>@endif
             @endif
