@@ -21,7 +21,8 @@ final class BaleReportDelivery
         $link=Link::where('company_id',$schedule->company_id)->where('user_id',$schedule->user_id)->where('reports_enabled',true)->whereNotNull('confirmed_at')->first();
         if (! $setting || ! $link?->chat_id || ! $link->bale_user_id) { return null; }
         $user=$this->binding->recipient($setting,$link->chat_id,$link->bale_user_id);
-        return $user && (int)$user->id===(int)$schedule->user_id?[$setting,$link,$user,$schedule]:null;
+        $filters=$user?app(SecretariatReportScheduler::class)->filters($schedule,$user):null;
+        return $user && (int)$user->id===(int)$schedule->user_id && $filters!==null?[$setting,$link,$user,$schedule,$filters]:null;
     }
 
     /** At most one outbound attempt per report. No external delivery if consent or scope is revoked. */
@@ -34,6 +35,8 @@ final class BaleReportDelivery
             $row=DB::transaction(function () use ($id): ?Outbox {
                 $row=Outbox::whereKey($id)->lockForUpdate()->firstOrFail();
                 if ($row->state!=='pending') { return null; }
+                $analysis=$row->run?->analysis;
+                if ($analysis && in_array($analysis->state,['pending','processing'],true) && $row->created_at->gt(now()->subMinutes(15))) { return null; }
                 if (! $this->target($row)) {
                     $row->forceFill(['state'=>'skipped','resolved_at'=>now()])->save();return null;
                 }
@@ -44,10 +47,15 @@ final class BaleReportDelivery
             try {
                 $target=$this->target($row);
                 if (! $target) { $row->forceFill(['state'=>'skipped','resolved_at'=>now()])->save();continue; }
-                [$setting,$link,$user,$schedule]=$target;
-                $result=$this->assistant->evidence($user,(int)$setting->company_id,SecretariatReportScheduler::QUESTIONS[$schedule->focus],['period'=>$schedule->period]);
+                [$setting,$link,$user,$schedule,$filters]=$target;
+                $result=$this->assistant->evidence($user,(int)$setting->company_id,SecretariatReportScheduler::QUESTIONS[$schedule->focus],$filters);
                 // Fresh evidence only. No raw titles, names, report notes, or historical-scope snapshot.
                 $text="گزارش زمان‌بندی‌شده دبیرخانه (آمار به‌روز)\n".$result['summary']."\nدارای مانع: ".$result['metrics']['blocked']."\nدر صف کمیسیون: ".$result['metrics']['agenda_queued'];
+                $analysis=$row->run?->analysis;
+                $role=app(DirectiveAccess::class)->membership($user,(int)$setting->company_id)?->role->value;
+                if ($schedule->include_ai && $analysis?->state==='completed' && $analysis->scope_role===$role && $analysis->resolved_at?->gt(now()->subHour()) && $analysis->suggestion) {
+                    $text.="\nپیشنهاد مدل در زمان تولید گزارش (نیازمند قضاوت مدیر):\n".mb_substr($analysis->suggestion,0,1800);
+                }
                 $fresh=$this->target($row);
                 if (! $fresh || $fresh[0]->token_fingerprint!==$setting->token_fingerprint || $fresh[1]->chat_id!==$link->chat_id) {
                     $row->forceFill(['state'=>'skipped','resolved_at'=>now()])->save();continue;

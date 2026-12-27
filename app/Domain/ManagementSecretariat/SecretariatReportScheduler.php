@@ -26,8 +26,14 @@ final class SecretariatReportScheduler
             'name'=>'required|string|max:100','focus'=>'required|in:all,overdue,critical,review_mine,blocked,commission,upcoming',
             'period'=>'required|in:all,today,week,month','frequency'=>'required|in:daily,weekly,monthly',
             'day_of_week'=>'required|integer|min:0|max:6','jalali_day'=>'required|integer|min:1|max:28',
-            'time'=>'required|date_format:H:i','is_active'=>'required|boolean','bale_enabled'=>'sometimes|boolean',
+            'time'=>'required|date_format:H:i','is_active'=>'required|boolean','bale_enabled'=>'sometimes|boolean','include_ai'=>'sometimes|boolean','department_id'=>'nullable|integer|min:1','assignee_id'=>'nullable|integer|min:1',
         ])->validate();
+        $choices=$this->assistant->choices($user,$company);
+        foreach (['department_id'=>'department','assignee_id'=>'assignee'] as $field=>$relation) {
+            if (!empty($data[$field]) && !array_key_exists((int)$data[$field],$choices[$relation])) {
+                throw ValidationException::withMessages([$field=>'فیلتر خارج از محدوده دسترسی شماست.']);
+            }
+        }
         return DB::transaction(function () use ($user,$company,$id,$data): Schedule {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $row=$id?Schedule::where('user_id',$user->id)->where('company_id',$company)->whereKey($id)->lockForUpdate()->firstOrFail():null;
@@ -37,6 +43,15 @@ final class SecretariatReportScheduler
             }
             return Schedule::forceCreate(['user_id'=>$user->id,'company_id'=>$company]+$data);
         });
+    }
+
+    public function filters(Schedule $schedule,User $user): ?array
+    {
+        if (! $this->access->membership($user,(int)$schedule->company_id)) { return null; }
+        $choices=$this->assistant->choices($user,(int)$schedule->company_id);
+        if (($schedule->department_id && ! array_key_exists((int)$schedule->department_id,$choices['department']))
+            || ($schedule->assignee_id && ! array_key_exists((int)$schedule->assignee_id,$choices['assignee']))) { return null; }
+        return ['period'=>$schedule->period,'department'=>$schedule->department_id,'assignee'=>$schedule->assignee_id];
     }
 
     private function due(Schedule $schedule,Carbon $now): bool
@@ -66,10 +81,15 @@ final class SecretariatReportScheduler
                         Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'revoked']);
                         return false;
                     }
-                    $result=$this->assistant->evidence($recipient,(int)$schedule->company_id,self::QUESTIONS[$schedule->focus],['period'=>$schedule->period]);
+                    $filters=$this->filters($schedule,$recipient);
+                    if ($filters===null) { Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'scope_revoked']); return false; }
+                    $result=$this->assistant->evidence($recipient,(int)$schedule->company_id,self::QUESTIONS[$schedule->focus],$filters);
                     $run=Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'generated','metrics'=>$result['metrics']]);
                     if ($schedule->bale_enabled && Schema::hasTable('secretariat_bale_report_outbox')) {
                         \App\Models\SecretariatBaleReportOutbox::forceCreate(['run_id'=>$run->id,'state'=>'pending']);
+                    }
+                    if ($schedule->include_ai && Schema::hasTable('secretariat_report_analysis')) {
+                        \App\Models\SecretariatReportAnalysis::forceCreate(['run_id'=>$run->id,'state'=>'pending']);
                     }
                     Notification::sendNow($recipient,new SecretariatReportReady);
                     return true;
