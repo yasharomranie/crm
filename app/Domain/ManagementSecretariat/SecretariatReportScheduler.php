@@ -26,7 +26,7 @@ final class SecretariatReportScheduler
             'name'=>'required|string|max:100','focus'=>'required|in:all,overdue,critical,review_mine,blocked,commission,upcoming',
             'period'=>'required|in:all,today,week,month','frequency'=>'required|in:daily,weekly,monthly',
             'day_of_week'=>'required|integer|min:0|max:6','jalali_day'=>'required|integer|min:1|max:28',
-            'time'=>'required|date_format:H:i','is_active'=>'required|boolean',
+            'time'=>'required|date_format:H:i','is_active'=>'required|boolean','bale_enabled'=>'sometimes|boolean',
         ])->validate();
         return DB::transaction(function () use ($user,$company,$id,$data): Schedule {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
@@ -67,7 +67,10 @@ final class SecretariatReportScheduler
                         return false;
                     }
                     $result=$this->assistant->evidence($recipient,(int)$schedule->company_id,self::QUESTIONS[$schedule->focus],['period'=>$schedule->period]);
-                    Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'generated','metrics'=>$result['metrics']]);
+                    $run=Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'generated','metrics'=>$result['metrics']]);
+                    if ($schedule->bale_enabled && Schema::hasTable('secretariat_bale_report_outbox')) {
+                        \App\Models\SecretariatBaleReportOutbox::forceCreate(['run_id'=>$run->id,'state'=>'pending']);
+                    }
                     Notification::sendNow($recipient,new SecretariatReportReady);
                     return true;
                 });

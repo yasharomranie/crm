@@ -78,6 +78,17 @@ final class SecretariatBaleBinding
         });
     }
 
+    public function reportsConsent(User $user,int $company,bool $enabled): void
+    {
+        abort_unless($this->access->membership($user,$company) && $user->can('management-secretariat-reports.access'),403);
+        DB::transaction(function () use ($user,$company,$enabled): void {
+            $setting=Setting::where('company_id',$company)->lockForUpdate()->first();
+            $link=Link::where('company_id',$company)->where('user_id',$user->id)->lockForUpdate()->firstOrFail();
+            abort_if($enabled && (! $setting?->is_enabled || ! $link->confirmed_at || ! $link->chat_id),422);
+            $link->forceFill(['reports_enabled'=>$enabled])->save();
+        });
+    }
+
     public function recipient(Setting $setting,string $chat,string $sender): ?User
     {
         if (! $setting->is_enabled) { return null; }

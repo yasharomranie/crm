@@ -26,7 +26,7 @@ class ManagementSecretariatReports extends Page
     protected static ?int $navigationSort=9;
     #[Locked] public ?int $editing=null;
     public ?int $company=null;
-    public array $form=['name'=>'','focus'=>'all','period'=>'all','frequency'=>'daily','day_of_week'=>6,'jalali_day'=>1,'time'=>'08:00','is_active'=>false];
+    public array $form=['name'=>'','focus'=>'all','period'=>'all','frequency'=>'daily','day_of_week'=>6,'jalali_day'=>1,'time'=>'08:00','is_active'=>false,'bale_enabled'=>false];
 
     public static function accessControlPermission(): string { return 'management-secretariat-reports.access'; }
     public static function canAccess(): bool
@@ -41,6 +41,12 @@ class ManagementSecretariatReports extends Page
         abort_unless(static::canAccess(),403);
         $this->baleCode=app(\App\Domain\ManagementSecretariat\SecretariatBaleBinding::class)->issue(Auth::user(),$company);
         $this->baleCompany=$company;
+    }
+    public function baleReportsConsent(int $company,bool $enabled): void
+    {
+        abort_unless(static::canAccess(),403);
+        app(\App\Domain\ManagementSecretariat\SecretariatBaleBinding::class)->reportsConsent(Auth::user(),$company,$enabled);
+        Notification::make()->title($enabled?'دریافت گزارش در بله فعال شد':'دریافت گزارش در بله لغو شد')->success()->send();
     }
     public function confirmBale(int $company,bool $confirm): void
     {
@@ -83,7 +89,7 @@ class ManagementSecretariatReports extends Page
     {
         abort_unless(static::canAccess(),403);
         $companies=SecretariatMembership::where('user_id',Auth::id())->where('is_active',true)->with('company')->get()->pluck('company.name','company_id');
-        $schedules=SecretariatReportSchedule::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->with(['company','runs'=>fn($q)=>$q->latest('id')->limit(5)])->get();
+        $schedules=SecretariatReportSchedule::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->with(['company','runs'=>fn($q)=>$q->with('baleDelivery')->latest('id')->limit(5)])->get();
         $preferences=\App\Models\SecretariatSmsPreference::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->get()->keyBy('company_id');
         $baleLinks=\App\Models\SecretariatBaleLink::where('user_id',Auth::id())->whereIn('company_id',$companies->keys())->get()->keyBy('company_id');
         $baleCompanies=\App\Models\SecretariatBaleSetting::where('is_enabled',true)->whereIn('company_id',$companies->keys())->pluck('company_id')->all();

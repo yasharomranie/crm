@@ -360,3 +360,9 @@ Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\SecretariatReportSche
 Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\SecretariatBalePoller::class)->poll())
     ->name('management-secretariat-bale-poll')->everyMinute()
     ->when($packageIncludes('management-secretariat-reports'))->withoutOverlapping();
+
+
+// Scheduled Bale reports use a separate at-most-once outbox and explicit user consent.
+Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\BaleReportDelivery::class)->dispatch())
+    ->name('management-secretariat-bale-reports')->everyFiveMinutes()
+    ->when($packageIncludes('management-secretariat-reports'))->withoutOverlapping();
