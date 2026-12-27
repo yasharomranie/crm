@@ -26,6 +26,10 @@ class ManagementSecretariatAssistant extends Page
     public ?int $company=null;
     public string $question='';
     public string $period='all';
+    public ?int $department=null;
+    public ?int $assignee=null;
+    #[Locked] public array $askedFilters=[];
+    public function updatedCompany(): void { $this->department=null;$this->assignee=null; }
     public bool $analyzeWithAi=false;
     #[Locked] public string $asked='';
     #[Locked] public ?int $askedCompany=null;
@@ -44,18 +48,20 @@ class ManagementSecretariatAssistant extends Page
         $data=Validator::make(['company'=>$this->company,'question'=>$this->question,'period'=>$this->period],[
             'company'=>'required|integer','question'=>'required|string|max:500','period'=>'required|in:all,today,week,month'])->validate();
         $service=app(SecretariatAssistant::class);
-        $result=$this->analyzeWithAi?$service->analyze(Auth::user(),$data['company'],$data['question'],['period'=>$data['period']]):$service->evidence(Auth::user(),$data['company'],$data['question'],['period'=>$data['period']]);
+        $result=$this->analyzeWithAi?$service->analyze(Auth::user(),$data['company'],$data['question'],['period'=>$data['period'],'department'=>$this->department,'assignee'=>$this->assignee]):$service->evidence(Auth::user(),$data['company'],$data['question'],['period'=>$data['period'],'department'=>$this->department,'assignee'=>$this->assignee]);
         $this->asked=$data['question'];
         $this->askedCompany=$data['company'];
         $this->askedPeriod=$data['period'];
+        $this->askedFilters=['period'=>$data['period'],'department'=>$this->department,'assignee'=>$this->assignee];
         $this->suggestion=$result['suggestion']??null;
     }
     protected function getViewData(): array
     {
         abort_unless(static::canAccess(),403);
         $companies=SecretariatMembership::where('user_id',Auth::id())->where('is_active',true)->with('company')->get()->pluck('company.name','company_id');
+        $choices=$this->company && app(DirectiveAccess::class)->membership(Auth::user(),$this->company)?app(SecretariatAssistant::class)->choices(Auth::user(),$this->company):['department'=>[],'assignee'=>[]];
         $result=$this->askedCompany && app(DirectiveAccess::class)->membership(Auth::user(),$this->askedCompany)
-            ? app(SecretariatAssistant::class)->evidence(Auth::user(),$this->askedCompany,$this->asked,['period'=>$this->askedPeriod]) : null;
-        return compact('companies','result');
+            ? app(SecretariatAssistant::class)->evidence(Auth::user(),$this->askedCompany,$this->asked,$this->askedFilters ?: ['period'=>$this->askedPeriod]) : null;
+        return compact('companies','result','choices');
     }
 }

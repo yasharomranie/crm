@@ -3,7 +3,9 @@
         <x-filament::section heading="گزارش تخصصی و پیگیری دستورها">
             <p class="text-sm text-gray-500">سؤال خود را مطرح کنید؛ پاسخ قطعی از دستورهای قابل مشاهده شما تهیه می‌شود. تمرکزهای قابل تشخیص: معوق، بحرانی، مانع، منتظر تأیید، کمیسیون، بسته و هفته آینده. تحلیل هوشمند اختیاری و فقط آماری است.</p>
             <form wire:submit="ask" style="display:grid;gap:.75rem;margin-top:1rem">
-                <label>سازمان <select wire:model="company" class="rounded-md dark:bg-gray-800"><option value="">انتخاب کنید</option>@foreach($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>سازمان <select wire:model.live="company" class="rounded-md dark:bg-gray-800"><option value="">انتخاب کنید</option>@foreach($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>واحد <select wire:model="department" class="rounded-md dark:bg-gray-800"><option value="">همه واحدهای مجاز</option>@foreach($choices['department'] as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>مسئول <select wire:model="assignee" class="rounded-md dark:bg-gray-800"><option value="">همه مسئولان مجاز</option>@foreach($choices['assignee'] as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
                 <label>بازه ثبت دستور <select wire:model="period" class="rounded-md dark:bg-gray-800"><option value="all">همه</option><option value="today">امروز</option><option value="week">این هفته</option><option value="month">این ماه</option></select></label>
                 <label>پرسش <textarea wire:model="question" maxlength="500" rows="3" placeholder="چه کارهایی عقب افتاده؟" class="w-full rounded-md dark:bg-gray-800"></textarea></label>
                 <label><input type="checkbox" wire:model="analyzeWithAi"> پیشنهاد تکمیلی هوش مصنوعی (فقط اعداد، بدون نام و متن)</label>
@@ -14,6 +16,9 @@
         @if($result)
             <x-filament::section heading="گزارش مستند و قابل پیگیری">
                 <p>{{ $result['summary'] }}</p>
+                <p class="text-sm text-gray-500">محدوده: {{ $result['scopeNote'] }}</p>
+                @foreach($result['scopeWarnings'] as $warning)<p class="text-warning-600">{{ $warning }}</p>@endforeach
+                @if($result['focus']==='commission')<div>@foreach($result['snapshot']['commissions'] as $entry)<p>{{ $entry->commission?->name }}: {{ $entry->queued_count }} در صف، {{ $entry->attached_count }} در فرم جلسه، {{ $entry->final_count }} نهایی</p>@endforeach</div>@endif
                 <p class="text-sm text-gray-500">دارای مانع: {{ $result['metrics']['blocked'] }} | در صف کمیسیون: {{ $result['metrics']['agenda_queued'] }} | ثبت در جلسه: {{ $result['metrics']['agenda_attached'] }}</p>
                 <div style="overflow:auto;margin-top:1rem">
                     <table style="width:100%;text-align:right;line-height:2.5"><thead><tr><th>دستور</th><th>مسئول</th><th>وضعیت</th><th>موعد</th><th>شناسه پیگیری</th></tr></thead><tbody>

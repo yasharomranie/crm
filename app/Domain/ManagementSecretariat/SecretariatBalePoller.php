@@ -83,7 +83,8 @@ final class SecretariatBalePoller
                     if ($analyze) { $question=mb_substr($text,9,500); }
                     if ($question!==null) {
                         $report=$analyze?$this->assistant->analyze($user,(int)$setting->company_id,$question):$this->assistant->evidence($user,(int)$setting->company_id,$question);
-                        $reply=$report['summary']."\nدارای مانع: ".$report['metrics']['blocked']."\nدر صف کمیسیون: ".$report['metrics']['agenda_queued']."\nبرای جزئیات وارد پنل شوید.";
+                        $reply=($report['scopeFiltered']?'آمار محدوده محدودشده در پرسش.':'آمار کل دستورهای مجاز سازمان.')."\n".$report['summary']."\nدارای مانع: ".$report['metrics']['blocked']."\nدر صف کمیسیون: ".$report['metrics']['agenda_queued']."\nبرای جزئیات وارد پنل شوید.";
+                        if (!empty($report['scopeWarnings'])) { $reply.="\nنام واحد یا مسئول مبهم بود؛ برای محدود کردن دقیق از پنل استفاده کنید."; }
                         if (!empty($report['suggestion'])) { $reply.="\nپیشنهاد مدل (نیازمند بررسی):\n".$report['suggestion']; }
                     } else { $reply='برای گزارش‌ها /help را ارسال کنید.'; }
                 }
