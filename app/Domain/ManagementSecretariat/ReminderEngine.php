@@ -77,7 +77,24 @@ final class ReminderEngine
             if ($record->due_at && $record->due_at->lte($now)) { $result[]=[$record->issued_by,'escalation',$date]; }
             return $result;
         }
+        if (! $record->assigned_to) {
+            return [[$record->issued_by,'missing_assignee',$date]];
+        }
+        $assignee=User::find($record->assigned_to);
+        if (! $assignee || ! $this->access->membership($assignee,(int)$record->company_id)) {
+            $result[]=[$record->issued_by,'inactive_assignee',$date];
+            if ($record->supervisor_id && $record->supervisor_id!==$record->issued_by) { $result[]=[$record->supervisor_id,'inactive_assignee',$date]; }
+            return $result;
+        }
         if ($record->assigned_to) {
+            if (in_array($record->status,[Status::Received,Status::InProgress,Status::Blocked,Status::Returned],true)) {
+                $last=$record->events()->whereIn('event_type',['received','started','progress_reported','blocker_reported','returned_for_correction'])->latest('id')->first();
+                if (($last?->occurred_at ?? $record->issued_at)?->lte($now->copy()->subHours($setting->escalation_hours))) {
+                    $result[]=[$record->assigned_to,'stale_report',$date];
+                    if ($record->supervisor_id && $record->supervisor_id!==$record->assigned_to) { $result[]=[$record->supervisor_id,'stale_report',$date]; }
+                    else { $result[]=[$record->issued_by,'stale_report',$date]; }
+                }
+            }
             if ($record->status === Status::Issued) {
                 $latest=$record->events()->whereIn('event_type',['issued','reassigned','commission_decision','reopened'])->latest('id')->first();
                 $key='event:'.($latest?->id ?? 'original');
@@ -112,8 +129,15 @@ final class ReminderEngine
         Outbox::where('state','sending')->where('claimed_at','<',$now->copy()->subMinutes(20))->update([
             'state'=>'uncertain','result_code'=>'interrupted_attempt','resolved_at'=>$now,
         ]);
+        $enabled=Setting::where('is_enabled',true)->get();
+        $enabledIds=$enabled->pluck('company_id')->all();
+        Outbox::where('state','pending')->whereHas('directive',fn($q)=>$q->whereNotIn('company_id',$enabledIds))
+            ->update(['state'=>'skipped','result_code'=>'disabled','resolved_at'=>$now]);
+        $eligible=$enabled->filter(fn($s)=>$this->withinWindow($s,$now))->pluck('company_id')->all();
+        if (! $eligible) { return 0; }
         $sent=0;
-        foreach(Outbox::where('state','pending')->oldest('id')->limit(min(500,max(1,$limit)))->pluck('id') as $id) {
+        foreach(Outbox::where('state','pending')->whereHas('directive',fn($q)=>$q->whereIn('company_id',$eligible))
+            ->oldest('id')->limit(min(500,max(1,$limit)))->pluck('id') as $id) {
             $claimed=DB::transaction(function () use ($id,$now): ?Outbox {
                 $row=Outbox::whereKey($id)->lockForUpdate()->firstOrFail();
                 if ($row->state !== 'pending') { return null; }
@@ -151,7 +175,7 @@ final class ReminderEngine
             }
             try {
                 Notification::sendNow($claimed->recipient,new SecretariatDirectiveReminder($claimed->kind,$claimed->directive->public_id,'webpush'));
-                $claimed->forceFill(['state'=>'accepted','result_code'=>'push_attempted','resolved_at'=>$now])->save();
+                $claimed->forceFill(['state'=>'attempted','result_code'=>'push_attempted','resolved_at'=>$now])->save();
                 $sent++;
             } catch (Throwable) {
                 $claimed->forceFill(['state'=>'uncertain','result_code'=>'push_exception','resolved_at'=>$now])->save();

@@ -128,7 +128,9 @@ class ManagementSecretariatSetup extends Page
     protected function getViewData(): array
     {
         abort_unless(static::canAccess(),403);
-        return ['companies'=>Company::orderBy('name')->pluck('name','id'),'users'=>User::where('is_active',true)->where('id','!=',Auth::id())->orderBy('name')->pluck('name','id'),
+        $deliverySummary=$this->company?\App\Models\SecretariatNotificationOutbox::whereHas('directive',fn($q)=>$q->where('company_id',$this->company))->where('created_at','>=',now()->subDays(7))->selectRaw('channel,state,COUNT(*) AS total')->groupBy('channel','state')->get():collect();
+        $baleStatus=$this->company?\App\Models\SecretariatBaleSetting::where('company_id',$this->company)->first():null;
+        return ['deliverySummary'=>$deliverySummary,'baleStatus'=>$baleStatus,'companies'=>Company::orderBy('name')->pluck('name','id'),'users'=>User::where('is_active',true)->where('id','!=',Auth::id())->orderBy('name')->pluck('name','id'),
             'templates'=>FormTemplate::where('is_active',true)->orderBy('title')->pluck('title','id'),
             'commissions'=>SecretariatCommission::where('is_active',true)->orderBy('name')->pluck('name','id'),
             'members'=>SecretariatMembership::with(['user','company'])->when($this->company,fn($q)=>$q->where('company_id',$this->company))->limit(100)->get()];

@@ -55,6 +55,13 @@
             <label><input type="checkbox" wire:model="baleEnabled"> بازو فعال شود</label>
             <x-filament::button wire:click="saveBale" wire:confirm="توکن جدید اتصال کاربران قبلی را لغو می‌کند؛ مطمئن هستید؟">ثبت تنظیم بازو</x-filament::button>
         </x-filament::section>
+        <x-filament::section heading="وضعیت ارسال هفت روز اخیر">
+            <p class="text-sm text-gray-500">پذیرش درگاه به معنای رسیدن قطعی به دستگاه نیست. نتیجه نامشخص دوباره خودکار ارسال نمی‌شود.</p>
+            <div style="overflow:auto;margin-block:.6rem"><table style="width:100%;text-align:right"><thead><tr><th>کانال</th><th>وضعیت</th><th>تعداد</th></tr></thead><tbody>
+            @forelse($deliverySummary as $entry)<tr><td>{{ ['database'=>'داخلی','webpush'=>'پوش','sms'=>'پیامک'][$entry->channel]??$entry->channel }}</td><td>{{ ['pending'=>'در صف','sending'=>'در حال تلاش','accepted'=>'ثبت / پذیرفته شده','attempted'=>'تلاش پوش، تحویل نامشخص','uncertain'=>'نامشخص','failed'=>'رد شده','skipped'=>'ارسال نشد'][$entry->state]??$entry->state }}</td><td>{{ $entry->total }}</td></tr>@empty<tr><td colspan="3">سابقه ارسال در این سازمان موجود نیست.</td></tr>@endforelse
+            </tbody></table></div>
+            @if($baleStatus)<p class="text-sm">آخرین بررسی بازوی بله: {{ $baleStatus->last_checked_at?->toJalali()??'هنوز بررسی نشده' }} · {{ $baleStatus->last_result==='ok'?'پاسخ قابل خواندن':'نتیجه نامشخص یا بررسی نشده' }}</p>@endif
+        </x-filament::section>
         <x-filament::section heading="سیاست تحلیل هوشمند دبیرخانه">
             <p class="text-sm text-gray-500">با فعال‌سازی، فقط آمار عددی بدون نام، عنوان یا متن دستور به ارائه‌دهنده هوش مصنوعی ارسال می‌شود. در حالت خاموش، گزارش قطعی از داده‌های محلی تولید می‌شود.</p>
             <label><input type="checkbox" wire:model="ai.is_enabled"> اجازه تحلیل آماری با ارائه‌دهنده</label>

@@ -39,7 +39,7 @@ final class SecretariatAssistant
             'overdue'=>$snapshot['overdue_rows'],
             default=>$snapshot['recent']->take(15),
         };
-        $metrics=array_intersect_key($snapshot,array_flip(['open','new','in_progress','overdue','critical','review','closed','ontime','ontime_denominator','ontime_rate','matching']));
+        $metrics=array_intersect_key($snapshot,array_flip(['open','new','in_progress','overdue','critical','review','closed','ontime','ontime_denominator','ontime_rate','matching','registered','cancelled','draft','awaiting_commission','awaiting_review','missing_assignee','missing_deadline','without_report','returned_events','completion_hours','delay_hours','review_hours']));
         $metrics['blocked']=$this->report->base($user,$filters)->where('status','blocked')->count();
         $metrics['agenda_queued']=(int)$snapshot['commissions']->sum('queued_count');
         $metrics['agenda_attached']=(int)$snapshot['commissions']->sum('attached_count');
