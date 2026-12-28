@@ -21,9 +21,9 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
     </aside>
     <main class="sa-main">
         <header class="sa-header">
-            <div class="sa-avatar" aria-hidden="true">
-                <img class="sa-idle" src="{{ asset('icons/mascot-triangle-v1.webp') }}" alt="" wire:loading.remove wire:target="ask,quickQuestion,revisit">
-                <img class="sa-thinking" src="{{ asset('icons/mascot-triangle-thinking-v1.webp') }}" alt="" wire:loading wire:target="ask,quickQuestion,revisit">
+            <div class="sa-avatar" aria-hidden="true" wire:key="secretariat-persistent-mascot" wire:loading.class="sa-is-thinking" wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport">
+                <img class="sa-idle" src="{{ asset('icons/mascot-triangle-v1.webp') }}" alt="" width="58" height="58" loading="eager" decoding="async">
+                <i class="sa-mascot-signal"><b></b><b></b><b></b></i>
             </div>
             <div class="sa-identity"><strong>دبیر هوشمند</strong><span wire:loading.remove wire:target="ask,quickQuestion,revisit">دستیار پیگیری مدیریت</span><span wire:loading wire:target="ask,quickQuestion,revisit" role="status">در حال بررسی درخواست…</span></div>
             <span class="sa-tag">FarsiWP</span>
@@ -72,21 +72,34 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
                         <p>{{ $result['summary'] }}</p>
                         <small class="sa-muted">محدوده: {{ $result['scopeNote'] }} | بازه ثبت: {{ ['all'=>'همه','today'=>'امروز','week'=>'این هفته','month'=>'این ماه'][$askedPeriod] ?? 'همه' }}</small>
                         @foreach($result['scopeWarnings'] as $warning)<p role="alert" class="sa-warning">{{ $warning }}</p>@endforeach
+                        @if(!($result['scopeAmbiguous']??false))
+                        @if($result['focus']==='all')
                         <div class="sa-kpis">
                             @foreach(['overdue'=>'معوق','review'=>'منتظر تأیید شما','blocked'=>'دارای مانع','without_report'=>'بدون گزارش'] as $key=>$label)
                             <div><strong>{{ $result['metrics'][$key] }}</strong><span>{{ $label }}</span></div>
                             @endforeach
                         </div>
+                        @else
+                        <div class="sa-direct-count"><strong>{{ $result['matching'] }}</strong><span>{{ $result['label'] }}</span></div>
+                        @endif
+                        @if(!empty($result['groups']))
+                        <div class="sa-evidence"><strong>تفکیک موارد منطبق</strong>@foreach($result['groups'] as $group)<div class="sa-op-row"><span>{{ $group['name'] }}</span><strong>{{ $group['total'] }}</strong></div>@endforeach</div>
+                        @endif
                         @if($result['focus']==='commission')<div class="sa-evidence">@foreach($result['snapshot']['commissions'] as $entry)<p>{{ $entry->commission?->name }}: {{ $entry->queued_count }} در صف، {{ $entry->attached_count }} در جلسه، {{ $entry->final_count }} نهایی</p>@endforeach</div>@endif
-                        <details class="sa-evidence" open><summary>دستورهای مرتبط ({{ $result['rows']->count() }} مورد نمایش داده‌شده)</summary>
+                        <details class="sa-evidence" open><summary>دستورهای مرتبط ({{ $result['rows']->count() }} از {{ $result['matching'] }} مورد)</summary>
                             @forelse($result['rows'] as $row)
-                            <div class="sa-record"><strong>{{ $row->title }}</strong><span>{{ $row->status->label() }} · {{ $row->assignee?->name ?? 'بدون مسئول' }}</span><small>موعد: {{ $row->due_at ? \Morilog\Jalali\Jalalian::fromCarbon($row->due_at)->format('Y/m/d') : '—' }} | {{ $row->public_id }}</small></div>
+                            <div class="sa-record"><strong>{{ $row->title }}</strong><span>{{ $row->status->label() }} · {{ $row->assignee?->name ?? 'بدون مسئول' }}</span><small>موعد: {{ $row->due_at ? \Morilog\Jalali\Jalalian::fromCarbon($row->due_at->copy()->timezone('Asia/Tehran'))->format('Y/m/d H:i') : '—' }} | {{ $row->public_id }}</small>
+                            @if($canFollowup && $row->assignee && in_array($row->status->value,\App\Domain\ManagementSecretariat\SecretariatAgentFollowup::ACTIVE,true))
+                            <button class="sa-history" type="button" wire:click="prepareFollowup('{{ $row->public_id }}')" wire:loading.attr="disabled">درخواست پیگیری داخلی</button>
+                            @endif
+                            </div>
                             @empty<p class="sa-muted">دستور منطبق موجود نیست.</p>@endforelse
                         </details>
+                        @endif
                         @if($suggestion && $aiStatus==='ai')
                         <div class="sa-model"><strong>تحلیل تکمیلی مدل</strong><p style="white-space:pre-wrap">{{ $suggestion }}</p></div>
                         @elseif($aiStatus!=='not_requested')
-                        <p class="sa-warning">{{ ['provider_unavailable'=>'ارائه‌دهنده هوش مصنوعی فعال نیست.','policy_disabled'=>'سیاست تحلیل آماری سازمان غیرفعال است.','global_cap'=>'سقف مصرف مدل پر شده است.','limit_or_policy'=>'سقف روزانه یا سیاست سازمان اجازه تحلیل مدل را نداد.','provider_failed'=>'ارتباط با مدل موفق نشد.','empty'=>'مدل پاسخی ارائه نکرد.'][$aiStatus] ?? 'تحلیل مدل در دسترس نبود.' }} گزارش بالا از داده واقعی سیستم تهیه شده است.</p>
+                        <p class="sa-warning">{{ ['ambiguous_scope'=>'ابتدا محدوده گزارش را مشخص کنید.','provider_unavailable'=>'ارائه‌دهنده هوش مصنوعی فعال نیست.','policy_disabled'=>'سیاست تحلیل آماری سازمان غیرفعال است.','global_cap'=>'سقف مصرف مدل پر شده است.','limit_or_policy'=>'سقف روزانه یا سیاست سازمان اجازه تحلیل مدل را نداد.','provider_failed'=>'ارتباط با مدل موفق نشد.','empty'=>'مدل پاسخی ارائه نکرد.'][$aiStatus] ?? 'تحلیل مدل در دسترس نبود.' }} گزارش بالا از داده واقعی سیستم تهیه شده است.</p>
                         @endif
                         @if($previewVisible)
                         <div class="sa-model"><strong>پیش‌نمایش پیگیری</strong><p>دستور: {{ $followupPreview['title'] }}<br>گیرنده: {{ $followupPreview['recipient'] }}<br>ارسال فقط در کارتابل داخلی، در ساعات مجاز و حداکثر یک بار در روز برای همین دستور.</p>

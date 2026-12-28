@@ -84,7 +84,8 @@ class ManagementSecretariatAssistant extends Page
         $entry=session($this->historyKey(),[])[$index]??null;
         abort_unless(is_array($entry),404);
         // Replay the original question using current permissions, not stored results.
-        $this->question=$entry['asked'];
+        $this->question=in_array($entry['mode']??null,['report','followup'],true)?($entry['query']?:$entry['asked']):$entry['asked'];
+        $this->period=$entry['period']??'all';
         $this->ask();
     }
     public bool $analyzeWithAi=false;
@@ -109,7 +110,7 @@ class ManagementSecretariatAssistant extends Page
         $history=session($this->historyKey(),[]);
         $conversation=app(\App\Domain\ManagementSecretariat\SecretariatConversation::class);
         $request=$conversation->interpret($data['question'],$history ? end($history) : null,$data['period']);
-        $this->reset('suggestion','reply','asked','askedFilters','askedCompany','aiStatus','scheduleCompany');
+        $this->reset('suggestion','reply','asked','askedFilters','askedCompany','aiStatus','scheduleCompany','followupPreview');
         $this->reply=$request['reply'];
         $entry=['asked'=>$data['question'],'mode'=>$request['mode'],'query'=>$request['query'],'period'=>$request['period']];
         if ($request['mode']==='schedule') {
