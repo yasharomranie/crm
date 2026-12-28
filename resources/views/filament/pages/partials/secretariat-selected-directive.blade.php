@@ -3,5 +3,9 @@
         <h2 class="font-semibold">جزئیات دستور</h2>
         <x-filament::button color="gray" size="sm" wire:click="closeDirective">بستن جزئیات</x-filament::button>
     </div>
-    @include('filament.pages.partials.management-directive-detail', ['directive' => $directive])
+    @if(($employeeView ?? false) && (int)$directive->assigned_to === (int)auth()->id())
+        @include('filament.pages.partials.secretariat-worker-detail', ['directive' => $directive])
+    @else
+        @include('filament.pages.partials.management-directive-detail', ['directive' => $directive])
+    @endif
 </div>

@@ -63,7 +63,7 @@ class ManagementSecretariatEmployeeInboxTest extends TestCase
             ->call('openDirective',$critical->public_id)
             ->assertDispatched('secretariat-directive-opened')->assertSeeHtml('id="secretariat-directive-detail"')
             ->assertSee('اعلام دریافت')->call('perform','receive')
-            ->assertDispatched('secretariat-inbox-changed')->assertSee('شروع یا ادامه کار')
+            ->assertDispatched('secretariat-inbox-changed')->assertSee('شروع کار')
             ->call('closeDirective')->assertDontSeeHtml('id="secretariat-directive-detail"')
             ->call('setInboxFilter','new')->assertSee('دستور عادی من')->assertDontSee('دستور بحرانی من');
         $this->assertSame(1,ManagementSecretariatDashboard::pendingNavigationCount());
@@ -85,4 +85,34 @@ class ManagementSecretariatEmployeeInboxTest extends TestCase
         Livewire::test(ManagementSecretariatDashboard::class)
             ->assertSee('عملکرد واحدها')->assertSee('فیلتر و خروجی گزارش')->assertSee('دستور مدیریتی');
     }
+
+    public function test_worker_form_exposes_required_report_and_preserves_extension_reason_separately(): void
+    {
+        $company=Company::factory()->create();
+        $chair=$this->member($company,SecretariatRole::Chair);
+        $worker=$this->member($company,SecretariatRole::Executor);
+        $directive=$this->issue($company,$chair,$worker,'آزمون رابط فرم دستور');
+        $this->actingAs($worker);
+        $component=Livewire::test(ManagementSecretariatDashboard::class)->call('openDirective',$directive->public_id)
+            ->assertSeeHtml('data-worker-directive-form')->assertSee('اعلام دریافت')
+            ->assertDontSeeHtml('id="management-note"')->call('perform','receive')
+            ->assertSee('شروع کار')->call('perform','start')
+            ->assertSee('متن گزارش یا دلیل اقدام')->assertSee('الزامی')->assertSeeHtml('id="management-note"')
+            ->call('perform','submit')->assertHasErrors(['note'=>'required'])
+            ->assertSee('متن گزارش یا دلیل اقدام را وارد کنید.');
+        $this->assertSame('in_progress',$directive->fresh()->status->value);
+        $due=\Morilog\Jalali\Jalalian::fromCarbon(now()->timezone('Asia/Tehran')->addDays(3))->format('Y/m/d').' 12:30';
+        $component->set('note','متن گزارش پیش‌نویس')->set('newDue',$due)
+            ->call('requestEmployeeExtension')->assertHasErrors(['extensionNote'=>'required'])
+            ->assertSee('دلیل درخواست تمدید را بنویسید.')
+            ->set('extensionNote','دلیل تمدید آزمایشی')->call('requestEmployeeExtension')
+            ->assertHasNoErrors()->assertSet('note','متن گزارش پیش‌نویس')->assertSet('extensionNote','');
+        $this->assertSame(1,$directive->events()->where('event_type','extension_requested')->count());
+        $component->set('progress',45)->call('perform','report')->assertHasNoErrors()
+            ->set('note','گزارش تکمیل آزمایشی')->call('perform','submit')->assertHasNoErrors()
+            ->assertSee('گزارش شما ارسال شده است')->assertDontSeeHtml('id="management-note"');
+        $this->assertSame('awaiting_review',$directive->fresh()->status->value);
+        $this->assertSame(100,$directive->fresh()->progress);
+    }
+
 }

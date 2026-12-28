@@ -133,6 +133,7 @@ class ManagementSecretariatDashboard extends Page
     public string $note = '';
     public int $progress = 0;
     public string $newDue = '';
+    public string $extensionNote = '';
     public ?int $targetUser = null;
     public string $itemTitle = '';
     public string $itemKind = 'checklist';
@@ -190,6 +191,7 @@ class ManagementSecretariatDashboard extends Page
         $this->progress = min($record->progress, 99);
         $this->note = '';
         $this->newDue = '';
+        $this->extensionNote = '';
         $this->targetUser = $record->assigned_to;
         $this->linkedTask=$record->task_id;
         $this->dispatch('secretariat-directive-opened');
@@ -198,7 +200,7 @@ class ManagementSecretariatDashboard extends Page
     public function closeDirective(): void
     {
         $this->selectedPublicId=null;
-        $this->reset('note','newDue','progress','linkedTask','targetUser','evidence','itemTitle','itemAssignee','itemDue');
+        $this->reset('note','newDue','extensionNote','progress','linkedTask','targetUser','evidence','itemTitle','itemAssignee','itemDue');
         $this->resetErrorBag();
     }
 
@@ -225,6 +227,23 @@ class ManagementSecretariatDashboard extends Page
         Notification::make()->title('ارتباط تسک ثبت شد')->success()->send();
     }
 
+    public function requestEmployeeExtension(): void
+    {
+        abort_unless(static::canOperate(),403);
+        $directive=$this->selected();
+        abort_unless($directive,404);
+        abort_unless((int)$directive->assigned_to === (int)Auth::id(),403);
+        $this->resetErrorBag();
+        $this->validate(['extensionNote'=>'required|string|max:4000','newDue'=>'required|string'],[
+            'extensionNote.required'=>'دلیل درخواست تمدید را بنویسید.',
+            'extensionNote.max'=>'دلیل تمدید حداکثر ۴۰۰۰ نویسه باشد.',
+            'newDue.required'=>'مهلت پیشنهادی را وارد کنید.',
+        ]);
+        app(DirectiveWorkflow::class)->requestExtension(Auth::user(),$directive,\App\Domain\ManagementSecretariat\DirectiveDates::parse($this->newDue),$this->extensionNote);
+        $this->reset('extensionNote','newDue');
+        Notification::make()->title('درخواست تمدید ثبت شد')->success()->send();
+    }
+
     public function perform(string $action): void
     {
         abort_unless(static::canOperate(), 403);
@@ -233,6 +252,18 @@ class ManagementSecretariatDashboard extends Page
         abort_unless($directive, 404);
         $actor = Auth::user();
         $workflow = app(DirectiveWorkflow::class);
+        if (in_array($action,['report','block','submit'],true)) {
+            $rules=['note'=>'required|string|max:12000'];
+            if ($action !== 'submit') { $rules['progress']='required|integer|min:0|max:99'; }
+            $this->validate($rules,[
+                'note.required'=>'متن گزارش یا دلیل اقدام را وارد کنید.',
+                'note.max'=>'متن گزارش حداکثر ۱۲۰۰۰ نویسه باشد.',
+                'progress.required'=>'درصد پیشرفت را وارد کنید.',
+                'progress.integer'=>'درصد پیشرفت باید عدد صحیح باشد.',
+                'progress.min'=>'درصد پیشرفت نمی‌تواند کمتر از صفر باشد.',
+                'progress.max'=>'برای گزارش پیشرفت، عدد ۰ تا ۹۹ را وارد کنید.',
+            ]);
+        }
         match ($action) {
             'issue_draft' => $workflow->issueDraft($actor,$directive,(int)$this->targetUser,\App\Domain\ManagementSecretariat\DirectiveDates::parse($this->newDue)),
             'reassign' => $workflow->reassign($actor,$directive,(int)$this->targetUser,$this->note),
