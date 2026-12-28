@@ -28,7 +28,7 @@ final class SecretariatSms
 
     public function verify(User $actor,int $company,User $target,bool $verified): void
     {
-        abort_unless($actor->is_active && $actor->isDeveloper() && $actor->can('management-secretariat-setup.access') && $actor->id!==$target->id && $this->access->membership($target,$company),403);
+        abort_unless(SecretariatSetup::canConfigure($actor) && $actor->id!==$target->id && $this->access->membership($target,$company),403);
         $number=$this->number($target);
         if ($verified && ! $number) { throw ValidationException::withMessages(['target'=>'شماره همراه معتبر در پرونده کاربر ثبت نشده است.']); }
         DB::transaction(function () use ($actor,$company,$target,$verified,$number): void {

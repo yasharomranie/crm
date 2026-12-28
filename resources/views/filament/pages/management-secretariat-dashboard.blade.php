@@ -1,4 +1,12 @@
 <x-filament-panels::page>
+    @if (! $hasMembership)
+        <x-filament::section heading="راه‌اندازی دبیرخانه هوشمند مدیریت">
+            <p>مجوز ورود به ماژول دارید. برای مشاهده و انجام کارهای یک سازمان، نقش دبیرخانه شما باید در همان سازمان توسط مدیر مجاز ثبت شود.</p>
+            @if (\App\Filament\Pages\ManagementSecretariatSetup::canAccess())
+                <x-filament::button tag="a" :href="\App\Filament\Pages\ManagementSecretariatSetup::getUrl()" class="mt-4">تنظیمات راه‌اندازی و نقش‌ها</x-filament::button>
+            @endif
+        </x-filament::section>
+    @else
     <div dir="rtl" style="display:grid;gap:1rem">
         <x-filament::section>
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem">
@@ -172,4 +180,5 @@
         </x-filament::section>
     </div>
     @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'dashboard'])
+    @endif
 </x-filament-panels::page>

@@ -17,7 +17,7 @@ class ManagementSecretariatSetupTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_developer_can_provision_another_user_but_not_self_and_admin_has_no_implicit_authority(): void
+    public function test_developer_can_provision_another_user_but_privileged_operators_cannot_grant_self(): void
     {
         $company=Company::factory()->create();
         $developer=User::factory()->create(['is_active'=>true]);

@@ -48,7 +48,7 @@ class ManagementSecretariatDashboard extends Page
 
     public function applyFilters(): void
     {
-        abort_unless(static::canAccess(),403);
+        abort_unless(static::canOperate(),403);
         app(DirectiveReportQuery::class)->base(Auth::user(),$this->filterDraft + ($this->companyFilter?['company'=>$this->companyFilter]:[]));
         $this->activeFilters=array_filter($this->filterDraft,fn($v)=>$v!==null && $v!=='');
         // Explicit whitelist avoids forwarding extra Livewire keys into report routes.
@@ -74,7 +74,7 @@ class ManagementSecretariatDashboard extends Page
 
     public function filterChoices(string $kind): array
     {
-        abort_unless(static::canAccess(),403);
+        abort_unless(static::canOperate(),403);
         abort_unless(in_array($kind,['department','assignee'],true),422);
         $column=$kind==='department'?'department_id':'assigned_to';
         return app(DirectiveAccess::class)->visible(Auth::user())->whereNotNull($column)
@@ -108,7 +108,7 @@ class ManagementSecretariatDashboard extends Page
 
     public function addWorkItem(): void
     {
-        abort_unless(static::canAccess(),403);
+        abort_unless(static::canOperate(),403);
         $record=$this->selected();
         abort_unless($record,404);
         app(DirectiveExtras::class)->addWorkItem(Auth::user(),$record,[
@@ -120,7 +120,7 @@ class ManagementSecretariatDashboard extends Page
 
     public function completeWorkItem(int $id): void
     {
-        abort_unless(static::canAccess(),403);
+        abort_unless(static::canOperate(),403);
         app(DirectiveExtras::class)->completeWorkItem(Auth::user(),$id,$this->subtaskNotes[$id] ?? $this->note);
         unset($this->subtaskNotes[$id]);
         Notification::make()->title('نتیجه زیرکار ثبت شد')->success()->send();
@@ -128,7 +128,7 @@ class ManagementSecretariatDashboard extends Page
 
     public function uploadEvidence(): void
     {
-        abort_unless(static::canAccess(),403);
+        abort_unless(static::canOperate(),403);
         $record=$this->selected();
         abort_unless($record,404);
         $this->validate(['evidence'=>'required|file|max:10240']);
@@ -139,7 +139,7 @@ class ManagementSecretariatDashboard extends Page
 
     public function openDirective(string $id): void
     {
-        abort_unless(static::canAccess(), 403);
+        abort_unless(static::canOperate(), 403);
         $record = app(DirectiveAccess::class)->visible(Auth::user())->where('public_id', $id)->firstOrFail();
         $this->selectedPublicId = $record->public_id;
         $this->progress = min($record->progress, 99);
@@ -163,7 +163,7 @@ class ManagementSecretariatDashboard extends Page
 
     public function linkTask(bool $unlink=false): void
     {
-        abort_unless(static::canAccess(),403);
+        abort_unless(static::canOperate(),403);
         $directive=$this->selected();
         abort_unless($directive,404);
         abort_if(! $unlink && ! $this->linkedTask,422);
@@ -174,7 +174,7 @@ class ManagementSecretariatDashboard extends Page
 
     public function perform(string $action): void
     {
-        abort_unless(static::canAccess(), 403);
+        abort_unless(static::canOperate(), 403);
         $this->resetErrorBag();
         $directive = $this->selected();
         abort_unless($directive, 404);
@@ -204,12 +204,23 @@ class ManagementSecretariatDashboard extends Page
     public static function canAccess(): bool
     {
         $user = Auth::user();
-        return $user && $user->is_active && static::moduleAccess() && SecretariatMembership::where('user_id', $user->id)->where('is_active', true)->exists();
+        return $user && $user->is_active && static::moduleAccess()
+            && ($user->hasRole('admin') || $user->checkPermissionTo(static::accessControlPermission()) || static::hasMembership());
+    }
+
+    private static function hasMembership(): bool
+    {
+        return Auth::check() && SecretariatMembership::where('user_id', Auth::id())->where('is_active', true)->exists();
+    }
+
+    private static function canOperate(): bool
+    {
+        return static::canAccess() && static::hasMembership();
     }
 
     public function companies(): array
     {
-        abort_unless(static::canAccess(), 403);
+        abort_unless(static::canOperate(), 403);
         return SecretariatMembership::where('user_id', Auth::id())->where('is_active', true)->with('company')->get()
             ->mapWithKeys(fn ($member) => [$member->company_id => $member->company->name])->all();
     }
@@ -217,6 +228,9 @@ class ManagementSecretariatDashboard extends Page
     protected function getViewData(): array
     {
         abort_unless(static::canAccess(), 403);
-        return ['snapshot' => app(DirectiveDashboard::class)->snapshot(Auth::user(),$this->companyFilter,$this->activeFilters,$this->resultPage), 'selected' => $this->selected(), 'mySubtasks' => app(DirectiveExtras::class)->mySubtasks(Auth::user())->orderBy('due_at')->limit(50)->get()];
+        if (! static::hasMembership()) {
+            return ['hasMembership' => false];
+        }
+        return ['hasMembership' => true, 'snapshot' => app(DirectiveDashboard::class)->snapshot(Auth::user(),$this->companyFilter,$this->activeFilters,$this->resultPage), 'selected' => $this->selected(), 'mySubtasks' => app(DirectiveExtras::class)->mySubtasks(Auth::user())->orderBy('due_at')->limit(50)->get()];
     }
 }

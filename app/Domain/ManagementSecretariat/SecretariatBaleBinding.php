@@ -16,7 +16,7 @@ final class SecretariatBaleBinding
     /** A dedicated bot token, never reused across organizations; rotation revokes all old pairings. */
     public function configure(User $actor,int $company,?string $token,bool $enabled,?bool $directory=null,?bool $details=null): void
     {
-        abort_unless($actor->is_active && $actor->isDeveloper() && $actor->can('management-secretariat-setup.access'),403);
+        abort_unless(SecretariatSetup::canConfigure($actor),403);
         if ($token!==null && ! preg_match('/^\d{1,20}:[A-Za-z0-9_-]{10,150}$/D',$token)) {
             throw ValidationException::withMessages(['baleToken'=>'قالب توکن بازو نامعتبر است.']);
         }
