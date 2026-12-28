@@ -20,7 +20,7 @@ final class SecretariatAssistant
     public function focus(string $question): string
     {
         $question=strtr($question,['ي'=>'ی','ك'=>'ک','‌'=>' ']);
-        foreach (['overdue'=>['عقب','معوق','گذشته'],'critical'=>['بحرانی','فوری'],'review_mine'=>['تأیید','تایید','بررسی نهایی'],'blocked'=>['مانع','مسدود'],'commission'=>['کمیسیون'],'closed'=>['تمام','بسته','انجام شده'],'upcoming'=>['پیش رو','آینده','هفته بعد'],'without_report'=>['بدون گزارش','بی گزارش'],'missing'=>['بدون مسئول','بدون مهلت']] as $focus=>$words) {
+        foreach (['overdue'=>['عقب','معوق','گذشته'],'critical'=>['بحرانی','فوری'],'review_mine'=>['تأیید','تایید','بررسی نهایی'],'blocked'=>['مانع','مسدود'],'commission'=>['کمیسیون'],'closed'=>['تمام','بسته','انجام شده'],'upcoming'=>['پیش رو','آینده','هفته بعد'],'without_report'=>['بدون گزارش','بی گزارش'],'missing'=>['بدون مسئول','بدون مهلت'],'open'=>['دستورهای باز','کارهای باز']] as $focus=>$words) {
             foreach ($words as $word) { if (str_contains($question,$word)) { return $focus; } }
         }
         return 'all';
@@ -48,7 +48,7 @@ final class SecretariatAssistant
             if (count($matches)===1) { $filters[$field]=$matches[0]; }
             elseif(count($matches)>1) { $scopeWarnings[]="نام {$label} مبهم است؛ برای گزارش دقیق، فیلتر مشخص را انتخاب کنید."; }
         }
-        $filters['state']=match($focus) { 'overdue','critical','review_mine','blocked','closed'=>$focus, default=>'all' };
+        $filters['state']=match($focus) { 'overdue','critical','review_mine','blocked','closed','open'=>$focus, default=>'all' };
         $snapshot=$this->dashboard->snapshot($user,$company,$filters);
         $rows=match($focus) {
             'upcoming'=>$snapshot['upcoming'],
@@ -100,7 +100,9 @@ final class SecretariatAssistant
         $e=$this->evidence($user,$company,$question,$filters);
         $fallback=['status'=>'local','suggestion'=>null];
         $provider=AiProvider::active();
-        if (! $provider || app(AssistantUsage::class)->isOverCap()) { return $e+$fallback; }
+        if (! $provider) { return $e+$fallback+['reason'=>'provider_unavailable']; }
+        if (app(AssistantUsage::class)->isOverCap()) { return $e+$fallback+['reason'=>'global_cap']; }
+        if (! SecretariatAiSetting::where('company_id',$company)->where('is_enabled',true)->exists()) { return $e+$fallback+['reason'=>'policy_disabled']; }
         $run=DB::transaction(function () use ($user,$company,$e) {
             $setting=SecretariatAiSetting::where('company_id',$company)->lockForUpdate()->first();
             if (! $setting?->is_enabled || ! $this->access->membership($user,$company)) { return null; }
@@ -109,7 +111,7 @@ final class SecretariatAssistant
             if ($count >= $setting->daily_limit) { return null; }
             return SecretariatAiRun::forceCreate(['company_id'=>$company,'user_id'=>$user->id,'status'=>'started','focus'=>$e['focus']]);
         });
-        if (! $run) { return $e+$fallback; }
+        if (! $run) { return $e+$fallback+['reason'=>'limit_or_policy']; }
         try {
             $message=$provider->chatCompletion([
                 ['role'=>'system','content'=>'شما دبیر پیگیری مدیریت هستید. فقط با اعداد داده‌شده سه پیشنهاد عمومی و کوتاه برای اولویت‌بندی بدهید. افراد، علت تأخیر، اسناد و نتیجه‌ای که در داده نیست اختراع نکنید. هیچ اقدامی انجام ندهید. پاسخ فارسی و بدون HTML.'],
@@ -119,12 +121,12 @@ final class SecretariatAssistant
             $run->forceFill(['status'=>$text===''?'empty':'completed','prompt_tokens'=>max(0,(int)($provider->lastUsage['prompt_tokens']??0)),
                 'completion_tokens'=>max(0,(int)($provider->lastUsage['completion_tokens']??0))])->save();
             abort_unless($this->access->membership($user,$company),403);
-            return $e+['status'=>$text===''?'local':'ai','suggestion'=>$text===''?null:mb_substr($text,0,5000)];
+            return $e+['status'=>$text===''?'local':'ai','suggestion'=>$text===''?null:mb_substr($text,0,5000),'reason'=>$text===''?'empty':'completed'];
         } catch (\Illuminate\Auth\Access\AuthorizationException|\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
             throw $exception;
         } catch (\Throwable) {
             $run->forceFill(['status'=>'failed'])->save();
-            return $e+$fallback;
+            return $e+$fallback+['reason'=>'provider_failed'];
         }
     }
 }
