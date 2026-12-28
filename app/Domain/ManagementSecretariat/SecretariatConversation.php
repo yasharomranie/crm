@@ -35,8 +35,8 @@ final class SecretariatConversation
         if (preg_match('/(بگو|دستور بده|انجام بده|بفرست|ثبت کن|عوض کن|تغییر بده|ارسال کن|ارسال شود)/u',$q) || preg_match('/(ثبت|ایجاد|ارسال|ابلاغ|ارجاع|تمدید|تغییر|حذف|بستن|تأیید|تایید)\s+(کن|بکن|بده|بزن|دستور|پیام|مهلت|مسئول)/u',$q) || preg_match('/(پیگیری|یادآوری)\s+(کن|بکن|بفرست)/u',$q)) {
             return $answer('action','این درخواست اجرایی است. در این نسخه هنوز عملیات از داخل گفت‌وگو اجرا نمی‌شود. می‌توانید وضعیت پیگیری خودکار را بررسی کنید یا از ثبت دستور و گزارش‌های دوره‌ای استفاده کنید. هیچ دستوری تغییر نکرد و پیامی ارسال نشد.');
         }
-        if (preg_match('/(پیگیری خودکار|وضعیت دبیر|پیام های پیگیری|یادآوری ها)/u',$q)) {
-            return $answer('operations','وضعیت پیگیری‌های ثبت‌شده را در میز عملیات می‌بینید. پذیرش توسط سرویس به معنی خواندن پیام توسط کارمند نیست.');
+        if (preg_match('/(پیگیری خودکار|وضعیت دبیر|پیام های پیگیری|یادآوری ها|عملکرد خودت|گزارش اقدامات دبیر|چه کار.*کردی|چه کار.*انجام دادی|چه پیگیری.*انجام دادی|پیگیری.*انجام دادی)/u',$q)) {
+            return $answer('operations','پرونده‌های باز، آخرین پاسخ ثبت‌شده و اقدامات خودکار دبیر را بررسی کردم. موارد نیازمند تصمیم در زیر مشخص‌اند؛ پذیرش پیام به معنی خوانده‌شدن آن نیست.');
         }
         if (preg_match('/^(سلام|درود|خسته نباشی|صبح بخیر|وقت بخیر)[!؟.\s]*$/u',$q)) {
             return $answer('hello','سلام! من دبیر پیگیری مدیریت هستم. از من درباره دستورهای معوق، موانع، کمیسیون‌ها و موارد نیازمند تصمیم بپرسید.');
@@ -77,7 +77,8 @@ final class SecretariatConversation
         $result['enabled']=(bool)$setting?->is_enabled;
         $result['channels']=array_values(array_filter([$setting?->database_enabled?'داخلی':null,$setting?->push_enabled?'پوش':null,$setting?->sms_enabled?'پیامک':null]));
         $scope=$access->visible($user)->where('company_id',$company)->select('id');
-        $base=SecretariatNotificationOutbox::whereIn('directive_id',$scope)->where('created_at','>=',now()->timezone('Asia/Tehran')->startOfDay());
+        $base=SecretariatNotificationOutbox::whereIn('directive_id',$scope)->where('created_at','>=',now()->timezone('Asia/Tehran')->startOfDay()->timezone(config('app.timezone','Asia/Tehran')));
+        if (!$access->membership($user,$company)?->role->canIssue()) { $base->where('recipient_id',$user->id); }
         $result['counts']=(clone $base)->selectRaw('state, COUNT(*) AS total')->groupBy('state')->pluck('total','state')->map(fn($n)=>(int)$n)->all();
         $result['last']=(clone $base)->max('resolved_at');
         return $result;

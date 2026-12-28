@@ -61,7 +61,7 @@
                 <label>سقف روزانه پیامک <input type="number" min="1" max="10" wire:model="reminders.sms_daily_cap" class="rounded-md dark:bg-gray-800"></label>
                 <label>شروع ساعات سکوت <input type="time" wire:model="reminders.quiet_starts_at" class="rounded-md dark:bg-gray-800"></label>
                 <label>پایان ساعات سکوت <input type="time" wire:model="reminders.quiet_ends_at" class="rounded-md dark:bg-gray-800"></label>
-                <label>تشدید پیگیری پس از (ساعت) <input type="number" min="1" max="168" wire:model="reminders.escalation_hours" class="rounded-md dark:bg-gray-800"></label>
+                <label>ارجاع بی‌پاسخی به مدیر پس از (ساعت) <input type="number" min="1" max="168" wire:model="reminders.escalation_hours" class="rounded-md dark:bg-gray-800"><small>اولین پیگیری خودکار پس از نصف این زمان انجام می‌شود؛ هر کانال حداکثر یک پیگیری تکرارشونده در روز برای هر دستور و گیرنده دارد. ابلاغ جدید و درخواست بررسی مدیر جدا هستند.</small></label>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-block:1rem">
                 @foreach([6=>'شنبه',0=>'یکشنبه',1=>'دوشنبه',2=>'سه‌شنبه',3=>'چهارشنبه',4=>'پنجشنبه',5=>'جمعه'] as $day=>$label)

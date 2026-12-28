@@ -215,9 +215,12 @@ class ManagementSecretariatAssistant extends Page
         }
         $history=$valid?session($this->historyKey(),[]):[];
         $operations=$valid?app(\App\Domain\ManagementSecretariat\SecretariatConversation::class)->operations(Auth::user(),$this->company):null;
+        $last=$history?end($history):null;
+        $followupDesk=$valid && ($last['mode']??null)==='operations'
+            ? app(\App\Domain\ManagementSecretariat\SecretariatFollowupDesk::class)->snapshot(Auth::user(),$this->company):null;
         $canFollowup=$valid && app(DirectiveAccess::class)->canIssue(Auth::user(),$this->company);
         $previewVisible=$canFollowup && $result && $this->followupPreview &&
             $result['rows']->contains(fn($row)=>$row->public_id===$this->followupPreview['id']);
-        return compact('companies','choices','result','history','operations','scopeChanged','canFollowup','previewVisible');
+        return compact('companies','choices','result','history','operations','scopeChanged','canFollowup','previewVisible','followupDesk');
     }
 }

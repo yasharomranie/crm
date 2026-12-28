@@ -108,6 +108,9 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
                         @endif
                         <div class="sa-quick sa-follow"><button type="button" wire:click="quickQuestion('operations')" wire:loading.attr="disabled">وضعیت پیگیری</button><button type="button" wire:click="quickQuestion('review')" wire:loading.attr="disabled">تصمیم‌های من</button></div>
                     @endif
+                    @if($followupDesk)
+                        @include('filament.pages.partials.secretariat-followup-desk',['desk'=>$followupDesk])
+                    @endif
                     @if($latest['mode']==='schedule' && $scheduleCompany===$company)
                         <div class="sa-model"><strong>پیش‌نمایش عملیات واقعی</strong><p>خلاصه کل دستورهای مجاز سازمان، هر روز ساعت ۰۸:۰۰ تهران، فقط در کارتابل خودتان. در صورت اجرای زمان‌بندی سرور پس از ساعت ۸ ممکن است اولین گزارش همین امروز ایجاد شود. بله، پیامک و مدل خارجی خاموش می‌مانند.</p>
                             <div class="sa-quick"><button type="button" wire:click="confirmDailyReport" wire:loading.attr="disabled">تأیید و فعال‌سازی</button><button type="button" wire:click="cancelDailyReport" wire:loading.attr="disabled">لغو</button></div>
