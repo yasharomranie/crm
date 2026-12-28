@@ -48,6 +48,17 @@ Route::get('/', function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/management-secretariat/training/{lesson}/{type}',[\App\Http\Controllers\SecretariatTrainingMediaController::class,'show'])
+        ->where(['lesson'=>'[0-9]{2}','type'=>'mp4|vtt'])->middleware(['package:management-secretariat-training','can:management-secretariat-training.access'])->name('management-secretariat.training.media');
+    Route::get('/management-secretariat/commission-annex/{submission}',[\App\Http\Controllers\SecretariatCommissionAnnexController::class,'show'])
+        ->whereNumber('submission')->middleware('package:management-secretariat-dashboard')->name('management-secretariat.commission-annex');
+    Route::get('/management-secretariat/report/pdf',[\App\Http\Controllers\ManagementSecretariatReportController::class,'pdf'])
+        ->middleware('package:management-secretariat-dashboard')->name('management-secretariat.report.pdf');
+    Route::get('/management-secretariat/report/excel',[\App\Http\Controllers\ManagementSecretariatReportController::class,'excel'])
+        ->middleware('package:management-secretariat-dashboard')->name('management-secretariat.report.excel');
+    Route::get('/management-secretariat/attachments/{attachment}', [\App\Http\Controllers\ManagementDirectiveAttachmentController::class, 'show'])
+        ->whereNumber('attachment')->middleware(['package:management-secretariat-dashboard','can:management-secretariat-dashboard.access'])
+        ->name('management-secretariat.attachments.show');
     // Staff tools of the smart guide: photo fingerprints are made in this browser, then saved here.
     Route::middleware('package:guide-settings')->group(function () {
         Route::get('/guide/enroll', [GuideEnrollmentController::class, 'index'])->name('guide.enroll');

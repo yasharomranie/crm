@@ -416,7 +416,11 @@ class FormSubmission extends Model
 
     public function scopeUnsubmittedDrafts(Builder $query): Builder
     {
-        return $query->where('status', FormSubmissionStatus::Draft->value)->whereNull('submitted_at');
+        $query->where('status', FormSubmissionStatus::Draft->value)->whereNull('submitted_at');
+        if (\Illuminate\Support\Facades\Schema::hasTable('secretariat_cancelled_drafts')) {
+            $query->whereNotIn('id',\Illuminate\Support\Facades\DB::table('secretariat_cancelled_drafts')->select('form_submission_id'));
+        }
+        return $query;
     }
 
     /**

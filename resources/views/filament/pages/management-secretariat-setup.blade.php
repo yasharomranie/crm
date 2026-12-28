@@ -1,0 +1,76 @@
+<x-filament-panels::page>
+    <div dir="rtl" style="display:grid;gap:1rem">
+        <x-filament::section heading="راه‌اندازی و مجوزهای سازمانی">
+            <p class="text-sm text-gray-500">کاربران باید مجوز صفحه در نقش CRM و عضویت اختصاصی سازمانی داشته باشند. هیچ مجوز مدیریتی به‌صورت خودکار ایجاد نمی‌شود.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.75rem;margin-top:1rem">
+                <label>سازمان <select wire:model.live="company" class="rounded-md dark:bg-gray-800"><option value="">انتخاب سازمان</option>@foreach ($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>کاربر <select wire:model="target" class="rounded-md dark:bg-gray-800"><option value="">انتخاب کاربر</option>@foreach ($users as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>نقش دبیرخانه <select wire:model="role" class="rounded-md dark:bg-gray-800"><option value="chair">رئیس هیئت‌مدیره</option><option value="internal_manager">مدیر داخلی</option><option value="executor">مسئول اجرا</option><option value="commission_secretary">دبیر کمیسیون</option></select></label>
+                <label><input type="checkbox" wire:model="enabled"> فعال / غیر فعال</label>
+            </div>
+            <x-filament::button wire:click="saveGrant" wire:confirm="تغییر عضویت اختصاصی ثبت و ممیزی می‌شود. مطمئن هستید؟">ثبت عضویت</x-filament::button>
+            <div style="overflow:auto;margin-top:1rem">
+                <table style="width:100%;text-align:right;line-height:2.4"><thead><tr><th>سازمان</th><th>کاربر</th><th>نقش</th><th>فعال</th></tr></thead><tbody>
+                    @foreach($members as $member)<tr><td>{{ $member->company->name }}</td><td>{{ $member->user->name }}</td><td>{{ ['chair'=>'رئیس هیئت‌مدیره','internal_manager'=>'مدیر داخلی','executor'=>'مسئول اجرا','commission_secretary'=>'دبیر کمیسیون'][$member->role->value] }}</td><td>{{ $member->is_active ? 'بله' : 'خیر' }}</td></tr>@endforeach
+                </tbody></table>
+            </div>
+        </x-filament::section>
+        <x-filament::section heading="نگاشت فرم کمیسیون">
+            <label>فرم موجود <select wire:model="templateId" class="rounded-md dark:bg-gray-800"><option value="">انتخاب فرم</option>@foreach ($templates as $id=>$title)<option value="{{ $id }}">{{ $title }}</option>@endforeach</select></label>
+            <label>نام کمیسیون <input wire:model="commissionName" class="rounded-md dark:bg-gray-800"></label>
+            <x-filament::button wire:click="saveCommission" wire:confirm="این نگاشت جدول مستقل دستورهای مدیریتی را فعال می‌کند.">ثبت نگاشت</x-filament::button>
+        </x-filament::section>
+        <x-filament::section heading="مسئول دبیرخانه کمیسیون">
+            <p class="text-sm text-gray-500">پس از ثبت عضویت دبیر، کاربر و وضعیت را از بخش بالا مشخص کنید.</p>
+            <label>کمیسیون <select wire:model="commissionId" class="rounded-md dark:bg-gray-800"><option value="">انتخاب کمیسیون</option>@foreach($commissions as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+            <x-filament::button wire:click="saveSecretary" wire:confirm="تغییر دسترسی دبیر به این کمیسیون ثبت خواهد شد.">ثبت دسترسی دبیر</x-filament::button>
+        </x-filament::section>
+        <x-filament::section heading="سیاست اطلاع‌رسانی و پیگیری">
+            <p class="text-sm text-gray-500">ابتدا از بالای صفحه سازمان را انتخاب کنید. ارسال پیش‌فرض خاموش است؛ فعال‌سازی فقط پس از تست.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.75rem">
+                <label><input type="checkbox" wire:model="reminders.is_enabled"> فعال‌سازی پیگیری خودکار</label>
+                <label><input type="checkbox" wire:model="reminders.database_enabled"> اعلان داخلی</label>
+                <label><input type="checkbox" wire:model="reminders.push_enabled"> پوش دستگاه‌های ثبت‌شده</label>
+                <label><input type="checkbox" wire:model="reminders.sms_enabled"> پیامک (پس از تأیید شماره و رضایت)</label>
+                <label>سقف روزانه پیامک <input type="number" min="1" max="10" wire:model="reminders.sms_daily_cap" class="rounded-md dark:bg-gray-800"></label>
+                <label>شروع ساعات سکوت <input type="time" wire:model="reminders.quiet_starts_at" class="rounded-md dark:bg-gray-800"></label>
+                <label>پایان ساعات سکوت <input type="time" wire:model="reminders.quiet_ends_at" class="rounded-md dark:bg-gray-800"></label>
+                <label>تشدید پیگیری پس از (ساعت) <input type="number" min="1" max="168" wire:model="reminders.escalation_hours" class="rounded-md dark:bg-gray-800"></label>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-block:1rem">
+                @foreach([6=>'شنبه',0=>'یکشنبه',1=>'دوشنبه',2=>'سه‌شنبه',3=>'چهارشنبه',4=>'پنجشنبه',5=>'جمعه'] as $day=>$label)
+                    <label><input type="checkbox" value="{{ $day }}" wire:model="reminders.working_days"> {{ $label }}</label>
+                @endforeach
+            </div>
+            <x-filament::button wire:click="saveReminders" wire:confirm="قواعد اعلان و پیگیری این سازمان تغییر می‌کند؛ مطمئن هستید؟">ذخیره سیاست</x-filament::button>
+        </x-filament::section>
+        <x-filament::section heading="تأیید شماره پیامک">
+            <p class="text-sm text-gray-500">سازمان و کاربر را در بخش اول انتخاب کنید. فقط پس از احراز مالکیت شماره ثبت‌شده با روشی مستقل تأیید کنید. تغییر شماره، تأیید را بی‌اعتبار می‌کند؛ کاربر جداگانه رضایت خود را ثبت می‌کند. این گزینه ارسال آزمایشی نیست.</p>
+            <label><input type="checkbox" wire:model="verifiedPhone"> مالکیت شماره را مستقل بررسی کرده‌ام</label>
+            <x-filament::button wire:click="verifyPhone" wire:confirm="وضعیت تأیید شماره همان کاربر تغییر می‌کند و رضایت قبلی پاک می‌شود.">ثبت یا لغو تأیید شماره</x-filament::button>
+        </x-filament::section>
+        <x-filament::section heading="بازوی اختصاصی بله">
+            <p class="text-sm text-gray-500">سازمان را انتخاب کنید. از بازوی پدر در بله یک بازوی اختصاصی بسازید؛ بازو نباید هم‌زمان در سرویس دیگری استفاده شود. توکن فقط رمزنگاری‌شده ذخیره می‌شود. در حالت خاموش دریافت خودکار متوقف است. فقط دکمه آزمون اتصال، درخواست بررسی بدون ارسال پیام می‌فرستد. فعال‌سازی، دریافت پیام از بازو را آغاز می‌کند.</p>
+            <label>توکن جدید (برای حفظ توکن قبلی خالی بگذارید) <input type="password" wire:model="baleToken" autocomplete="new-password" class="rounded-md dark:bg-gray-800"></label>
+            <label><input type="checkbox" wire:model="baleEnabled"> بازو فعال شود</label>
+            <label><input type="checkbox" wire:model="baleDirectory"> نمایش نام کارکنان و کمیسیون‌های مجاز به مدیر در گفتگوی خصوصی (در حالت خاموش فقط شناسه)</label>
+            <label><input type="checkbox" wire:model="baleDetails"> اجازه نمایش عنوان و نتیجه دستورهای غیرمحرمانه پس از رضایت جداگانه هر کاربر</label>
+            <x-filament::button wire:click="saveBale" wire:confirm="توکن جدید اتصال کاربران قبلی را لغو می‌کند؛ مطمئن هستید؟">ثبت تنظیم بازو</x-filament::button>
+            <x-filament::button color="gray" wire:click="testBaleConnection" wire:confirm="توکن ذخیره‌شده فقط برای بررسی هویت بازو و وضعیت وب‌هوک استفاده شود؟ هیچ پیام یا تغییری در بازو ایجاد نمی‌شود.">آزمون اتصال بازو</x-filament::button>
+        </x-filament::section>
+        <x-filament::section heading="وضعیت ارسال هفت روز اخیر">
+            <p class="text-sm text-gray-500">پذیرش درگاه به معنای رسیدن قطعی به دستگاه نیست. نتیجه نامشخص دوباره خودکار ارسال نمی‌شود.</p>
+            <div style="overflow:auto;margin-block:.6rem"><table style="width:100%;text-align:right"><thead><tr><th>کانال</th><th>وضعیت</th><th>تعداد</th></tr></thead><tbody>
+            @forelse($deliverySummary as $entry)<tr><td>{{ ['database'=>'داخلی','webpush'=>'پوش','sms'=>'پیامک'][$entry->channel]??$entry->channel }}</td><td>{{ ['pending'=>'در صف','sending'=>'در حال تلاش','accepted'=>'ثبت / پذیرفته شده','attempted'=>'تلاش پوش، تحویل نامشخص','uncertain'=>'نامشخص','failed'=>'رد شده','skipped'=>'ارسال نشد'][$entry->state]??$entry->state }}</td><td>{{ $entry->total }}</td></tr>@empty<tr><td colspan="3">سابقه ارسال در این سازمان موجود نیست.</td></tr>@endforelse
+            </tbody></table></div>
+            @if($baleStatus)<p class="text-sm">آخرین بررسی بازوی بله: {{ $baleStatus->last_checked_at?->toJalali()??'هنوز بررسی نشده' }} · {{ $baleStatus->last_result==='ok'?'پاسخ قابل خواندن':'نتیجه نامشخص یا بررسی نشده' }}</p>@endif
+        </x-filament::section>
+        <x-filament::section heading="سیاست تحلیل هوشمند دبیرخانه">
+            <p class="text-sm text-gray-500">با فعال‌سازی، فقط آمار عددی بدون نام، عنوان یا متن دستور به ارائه‌دهنده هوش مصنوعی ارسال می‌شود. در حالت خاموش، گزارش قطعی از داده‌های محلی تولید می‌شود.</p>
+            <label><input type="checkbox" wire:model="ai.is_enabled"> اجازه تحلیل آماری با ارائه‌دهنده</label>
+            <label>سقف روزانه هر کاربر <input type="number" min="1" max="50" wire:model="ai.daily_limit" class="rounded-md dark:bg-gray-800"></label>
+            <x-filament::button wire:click="saveAi" wire:confirm="اجازه ارسال آمار بدون نام به ارائه‌دهنده و مصرف سهمیه فعال می‌شود.">ثبت سیاست</x-filament::button>
+        </x-filament::section>
+    </div>
+    @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'setup'])
+</x-filament-panels::page>

@@ -20,6 +20,7 @@ class FormSubmissionInfolist
                     ->viewData(fn (FormSubmission $record): array => [
                         'completableTasks' => self::completableTasks($record),
                     ]),
+                View::make('filament.infolists.secretariat-agenda-summary'),
             ]);
     }
 

@@ -3,6 +3,8 @@
 namespace App\Observers;
 
 use App\Domain\Forms\FormTaskGenerator;
+use App\Domain\ManagementSecretariat\CommissionAgenda;
+use Illuminate\Support\Facades\Schema;
 use App\Enums\FormSubmissionStatus;
 use App\Models\FormSubmission;
 
@@ -27,12 +29,18 @@ class FormSubmissionObserver
             $submission->archive();
 
             $this->safely(fn () => FormTaskGenerator::createFor($submission));
+            if (Schema::hasTable('secretariat_agenda_entries')) {
+                $this->safely(fn () => app(CommissionAgenda::class)->finalizeApproved($submission));
+            }
 
             return;
         }
 
         if (in_array($submission->status, [FormSubmissionStatus::Rejected, FormSubmissionStatus::Cancelled], true)) {
             $this->safely(fn () => FormTaskGenerator::cancelFor($submission));
+            if (Schema::hasTable('secretariat_agenda_entries')) {
+                $this->safely(fn () => app(CommissionAgenda::class)->requeueCancelled($submission));
+            }
         }
     }
 
