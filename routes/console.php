@@ -37,6 +37,14 @@ $artisan = fn (string $command) => fn (): bool => Artisan::call($command) === 0;
 // run (the developer sets what each package includes on «بسته و مجوز»).
 $packageIncludes = fn (string $module) => fn (): bool => app(PackageGate::class)->allowsModule($module);
 
+// Secretariat reminders are off by default, with explicit per-company settings.
+Schedule::call(function () {
+    $engine=app(\App\Domain\ManagementSecretariat\ReminderEngine::class);
+    $engine->scan();
+    $engine->dispatch();
+})->name('management-secretariat-reminders')->everyFiveMinutes()
+  ->when($packageIncludes('management-secretariat-dashboard'))->withoutOverlapping();
+
 // Generates today's task instance for every active recurring checklist
 // template (e.g. "چک‌لیست نظافت اتاق") shortly after midnight, Tehran time.
 Schedule::call($artisan('checklists:generate'))
@@ -340,3 +348,32 @@ Schedule::call(fn () => Booking::releaseExpiredHolds())
     ->name('booking-release-expired-holds')
     ->everyTenMinutes()
     ->withoutOverlapping();
+
+
+// Private self-scheduled reports, current role revalidated; no external delivery.
+Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\SecretariatReportScheduler::class)->run())
+    ->name('management-secretariat-scheduled-reports')->everyFiveMinutes()
+    ->when($packageIncludes('management-secretariat-reports'))->withoutOverlapping();
+
+
+// Private dedicated Bale bot polling; off until explicit configuration.
+Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\SecretariatBalePoller::class)->poll())
+    ->name('management-secretariat-bale-poll')->everyMinute()
+    ->when($packageIncludes('management-secretariat-reports'))->withoutOverlapping();
+
+
+// Optional anonymized AI recommendations on private scheduled reports; defaults off.
+Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\SecretariatScheduledAnalysis::class)->dispatch())
+    ->name('management-secretariat-scheduled-analysis')->everyFiveMinutes()
+    ->when($packageIncludes('management-secretariat-reports'))->withoutOverlapping();
+
+// Scheduled Bale reports use a separate at-most-once outbox and explicit user consent.
+Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\BaleReportDelivery::class)->dispatch())
+    ->name('management-secretariat-bale-reports')->everyFiveMinutes()
+    ->when($packageIncludes('management-secretariat-reports'))->withoutOverlapping();
+
+
+// Repair interrupted commission finalization only for actual approved/rejected/cancelled forms.
+Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\CommissionAgenda::class)->reconcile())
+    ->name('management-secretariat-commission-reconcile')->everyFiveMinutes()
+    ->when($packageIncludes('management-secretariat-dashboard'))->withoutOverlapping();

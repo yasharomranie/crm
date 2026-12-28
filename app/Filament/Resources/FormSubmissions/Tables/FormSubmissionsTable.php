@@ -41,14 +41,23 @@ class FormSubmissionsTable
                     ->url(fn (FormSubmission $record) => FormSubmissionResource::getUrl('create', ['draft' => $record->id]))
                     ->visible(fn (FormSubmission $record) => $record->isUnsubmittedDraft()),
                 Action::make('deleteDraft')
-                    ->label('حذف پیش‌نویس')
+                    ->label(fn(FormSubmission $record)=>\Illuminate\Support\Facades\Schema::hasTable('secretariat_agenda_entries') && \App\Models\SecretariatAgendaEntry::where('form_submission_id',$record->id)->exists()?'لغو پیش‌نویس کمیسیون':'حذف پیش‌نویس')
                     ->icon('heroicon-o-trash')
                     ->color('danger')
                     ->requiresConfirmation()
                     ->action(function (FormSubmission $record): void {
                         if ($record->isUnsubmittedDraft() && (int) $record->submitted_by === (int) auth()->id()) {
-                            $record->values()->delete();
-                            $record->delete();
+                            if (\Illuminate\Support\Facades\Schema::hasTable('secretariat_agenda_entries') && \App\Models\SecretariatAgendaEntry::where('form_submission_id',$record->id)->exists()) {
+                                app(\App\Domain\ManagementSecretariat\CommissionAgenda::class)->cancelDraft(auth()->user(),$record);
+                                \Filament\Notifications\Notification::make()->title('پیش‌نویس کمیسیون لغو شد؛ سابقه خصوصی حفظ و دستورها به صف برگشتند.')->success()->send();
+                                return;
+                            }
+                            \Illuminate\Support\Facades\DB::transaction(function() use ($record): void {
+                                $locked=FormSubmission::whereKey($record->id)->lockForUpdate()->firstOrFail();
+                                abort_unless($locked->isUnsubmittedDraft() && (int)$locked->submitted_by===(int)auth()->id(),403);
+                                $locked->values()->delete();
+                                $locked->delete();
+                            });
                         }
                     })
                     ->visible(fn (FormSubmission $record) => $record->isUnsubmittedDraft() && (int) $record->submitted_by === (int) auth()->id()),

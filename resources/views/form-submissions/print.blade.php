@@ -413,6 +413,8 @@
             </dl>
         @endif
 
+        @include('form-submissions.partials.secretariat-agenda-summary', ['submission' => $submission])
+
         @if ($instance = $submission->workflowInstance)
             <h2 class="section">روند تأیید</h2>
             <ol class="steps">

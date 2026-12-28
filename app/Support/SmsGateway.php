@@ -30,6 +30,20 @@ class SmsGateway
      * throwing whenever sending isn't possible - a failed/unconfigured
      * SMS gateway must never break the notification it's one channel of.
      */
+    /** Strict provider acceptance, never equated with device delivery. No retry or response logging. */
+    public static function sendChecked(string $mobile,string $text): string
+    {
+        $settings=SmsSetting::current();
+        if (! $settings->isUsable()) { return 'skipped'; }
+        try {
+            $response=Http::withHeaders(['X-API-KEY'=>$settings->api_key,'Accept'=>'application/json'])->timeout(10)
+                ->post(self::ENDPOINT,['lineNumber'=>$settings->line_number,'messageText'=>$text,'mobiles'=>[$mobile]]);
+            if ($response->successful() && (int)$response->json('status')===1 && is_array($response->json('data.messageIds')) && count($response->json('data.messageIds'))===1) { return 'accepted'; }
+            if ($response->clientError() || ($response->successful() && is_numeric($response->json('status')) && (int)$response->json('status')!==1)) { return 'failed'; }
+            return 'uncertain';
+        } catch (\Throwable) { return 'uncertain'; }
+    }
+
     public static function send(string $mobile, string $text): bool
     {
         $settings = SmsSetting::current();
