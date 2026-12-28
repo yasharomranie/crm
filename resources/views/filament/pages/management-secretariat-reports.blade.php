@@ -81,6 +81,10 @@
                     <strong>{{ $schedule->name }}</strong> · {{ $schedule->company->name }} · {{ $schedule->time }} · {{ $schedule->is_active ? 'فعال' : 'غیرفعال' }}
                     <x-filament::button color="gray" size="sm" wire:click="edit({{ $schedule->id }})">ویرایش</x-filament::button>
                     @foreach($schedule->runs as $run)<p class="text-sm text-gray-500">{{ \Morilog\Jalali\Jalalian::fromCarbon($run->slot_date)->format('Y/m/d') }}: {{ $run->status==='generated'?'گزارش تولید شد':'دسترسی نامعتبر؛ ارسال نشد' }} @if($run->baleDelivery) · بله: {{ ['pending'=>'در صف','sending'=>'در حال تلاش','accepted'=>'پذیرفته‌شده توسط بازو','uncertain'=>'نامشخص؛ ارسال دوباره خودکار نیست','skipped'=>'ارسال نشد'][$run->baleDelivery->state] ?? '—' }} @endif @if($run->analysis) · تحلیل: {{ ['pending'=>'در صف','processing'=>'در حال تحلیل','completed'=>'آماده','local'=>'فقط گزارش محلی','skipped'=>'اجرا نشد','uncertain'=>'نامشخص'][$run->analysis->state]??'—' }} @endif</p>
+                    @if($run->status==='generated' && ($scopeHashes[$schedule->id]??null) && hash_equals($scopeHashes[$schedule->id],(string)$run->scope_hash) && isset($run->metrics['agent_queued']))
+                        <details class="text-sm"><summary>عملیات خودکار دبیر در زمان گزارش</summary>
+                        <p>ثبت‌شده: {{ $run->metrics['agent_queued'] }} · پذیرفته‌شده: {{ $run->metrics['agent_accepted'] }} · تلاش پوش: {{ $run->metrics['agent_attempted'] }} · در انتظار: {{ $run->metrics['agent_pending'] }} · نامطمئن: {{ $run->metrics['agent_uncertain'] }} · رد یا متوقف: {{ $run->metrics['agent_skipped'] }} · ناموفق: {{ $run->metrics['agent_failed']??0 }}</p></details>
+                    @endif
                     @if($run->analysis?->state==='completed' && $run->analysis->scope_role===($roles[$schedule->company_id]??null) && $run->analysis->suggestion)<details class="text-sm"><summary>پیشنهاد مدل در زمان گزارش</summary><p style="white-space:pre-wrap">{{ $run->analysis->suggestion }}</p></details>@endif
                     @endforeach
                 </div>

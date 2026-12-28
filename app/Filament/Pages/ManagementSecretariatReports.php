@@ -128,6 +128,7 @@ class ManagementSecretariatReports extends Page
             ->where('state','pending')->where('expires_at','>',now())->with(['company','proposer'])->latest('id')->get();
         $sentProposals=\App\Models\SecretariatReportProposal::where('proposer_id',Auth::id())->whereIn('company_id',$managerCompanies)
             ->with(['company','recipient'])->latest('id')->limit(10)->get();
-        return compact('recipients','proposals','sentProposals','companies','schedules','preferences','baleLinks','baleCompanies','baleDetailCompanies','choices','roles')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
+        $scopeHashes=$schedules->mapWithKeys(fn($schedule)=>[$schedule->id=>app(SecretariatReportScheduler::class)->scopeHash($schedule,Auth::user())])->all();
+        return compact('scopeHashes','recipients','proposals','sentProposals','companies','schedules','preferences','baleLinks','baleCompanies','baleDetailCompanies','choices','roles')+['focuses'=>SecretariatReportScheduler::QUESTIONS];
     }
 }

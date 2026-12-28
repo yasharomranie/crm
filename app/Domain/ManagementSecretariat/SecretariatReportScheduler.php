@@ -104,7 +104,8 @@ final class SecretariatReportScheduler
                     $scopeHash=$this->scopeHash($schedule,$recipient);
                     if ($scopeHash===null) { Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'scope_revoked']); return false; }
                     $result=$this->assistant->evidence($recipient,(int)$schedule->company_id,self::QUESTIONS[$schedule->focus],$filters);
-                    $run=Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'generated','metrics'=>$result['metrics'],'scope_hash'=>$scopeHash]);
+                    $actions=app(SecretariatFollowupDesk::class)->dailyCounts($recipient,(int)$schedule->company_id,$filters,$now);
+                    $run=Run::forceCreate(['schedule_id'=>$schedule->id,'slot_date'=>$now->toDateString(),'status'=>'generated','metrics'=>$result['metrics']+$actions,'scope_hash'=>$scopeHash]);
                     if ($schedule->bale_enabled && Schema::hasTable('secretariat_bale_report_outbox')) {
                         \App\Models\SecretariatBaleReportOutbox::forceCreate(['run_id'=>$run->id,'state'=>'pending']);
                     }
