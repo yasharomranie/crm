@@ -1,0 +1,242 @@
+{
+  "source": "Synthetic CRM browser UI recording; no live data",
+  "narration": "tiny-ava Mana, CC BY 4.0; Mehdi Allahyari / OncillaAI; https://huggingface.co/mehdi-hf/tiny-ava",
+  "resolution": "1280x720 H.264 / AAC",
+  "captions": "Persian burned-in and WebVTT",
+  "lessons": [
+    {
+      "id": "01",
+      "title": "آشنایی با داشبورد و نقش‌ها",
+      "duration_seconds": 31.5,
+      "steps": 3,
+      "source_capture_commit": "bdfce695335ecab2aa75f3b5870497f036759afc",
+      "mp4_sha256": "59a3976693ee9bc1e3443586716e3723e449b11eb5e0c698defb4ccfeee0594f",
+      "vtt_sha256": "af26df20d5fa4f4e88a2397f560a73de4b9d047c962dba8e42353424edc3d434"
+    },
+    {
+      "id": "02",
+      "title": "جستجو و فیلتر",
+      "duration_seconds": 23.415,
+      "steps": 3,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "10918682b60f34b311deb0e0dd68101762ae1b5fecdf3c7ad3df2568a6bb2dd7",
+      "vtt_sha256": "33ce365ca928baa67d316f690b50486da57a3890b1fe3a1b961b49b309ef30d4"
+    },
+    {
+      "id": "03",
+      "title": "ساخت پیش‌نویس",
+      "duration_seconds": 40.5,
+      "steps": 4,
+      "source_capture_commit": "bdfce695335ecab2aa75f3b5870497f036759afc",
+      "mp4_sha256": "d1bf0065400f068bfdbc2b866acce90d0b17d041eca5618f34bf52ae186cb1ac",
+      "vtt_sha256": "6df669b2c6a5d712bdb49fab2e6e148cd965a2936a7bd18f1f1ed6557a53b4cf"
+    },
+    {
+      "id": "04",
+      "title": "صدور و مسئول",
+      "duration_seconds": 26.15,
+      "steps": 3,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "94819cad39801ef281b441678698b5fcb08303641465568ab2f842a76190da1a",
+      "vtt_sha256": "617c388966b8bc371272f492738621e52697632a0f308ebf321970b12e9037d1"
+    },
+    {
+      "id": "05",
+      "title": "ارجاع کمیسیون",
+      "duration_seconds": 44.222,
+      "steps": 5,
+      "source_capture_commit": "bdfce695335ecab2aa75f3b5870497f036759afc",
+      "mp4_sha256": "54993b1cb957feb6151008c553acd72e21fc5609838c4c5a2da2a4af3912d299",
+      "vtt_sha256": "c421d20330bc9ab0ecab131911b3aac4d055c22fbd73f90747d8f5dc80e59ef4"
+    },
+    {
+      "id": "06",
+      "title": "جدول فرم کمیسیون",
+      "duration_seconds": 21.45,
+      "steps": 2,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "17f41e6685b4e60ecad5097418c829db2a9d625be8c0e68ce782095098316b43",
+      "vtt_sha256": "b3196b1319ca38d510cf589b5732d4c2ad3a26c204fad026c20cfbe604de292f"
+    },
+    {
+      "id": "07",
+      "title": "نگاشت فرم و دبیر",
+      "duration_seconds": 30.05,
+      "steps": 4,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "a7539fc96e56da5cea3e7167246908bd14ea7711e5d164487df5a9fdc1208e4b",
+      "vtt_sha256": "989196bf4c9c9fc6fc1e9c9e238193f36c31c7ae468d799989d8c256432528b5"
+    },
+    {
+      "id": "08",
+      "title": "اعلام دریافت",
+      "duration_seconds": 17.35,
+      "steps": 2,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "920bad256b97784d629b75ddf5fe6ab0e133e14e640ea7c21ac8a2739787fcd5",
+      "vtt_sha256": "5864417377af91da4fc1281ccf7bb95299126ec254ef51b444fa9f677415b2e2"
+    },
+    {
+      "id": "09",
+      "title": "شروع کار",
+      "duration_seconds": 15.95,
+      "steps": 2,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "8f07c3bdbb0cc9b9d0bfeb6179ec09503536809df213a4c8a082e5029efaa25b",
+      "vtt_sha256": "65c84db0a11dadbd3910adbbb737dd5a10893c985ef67a63b4d9c775176791f0"
+    },
+    {
+      "id": "10",
+      "title": "گزارش پیشرفت",
+      "duration_seconds": 27.0,
+      "steps": 3,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "509b40337cf2847ef7662174510c7cd25c362c791c40cf92ef913fca40e3a865",
+      "vtt_sha256": "767b7124cc4a8657ed343851a5bb727351b15af15e6bd2bd6d437d3542f6f209"
+    },
+    {
+      "id": "11",
+      "title": "اعلام مانع",
+      "duration_seconds": 25.1,
+      "steps": 3,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "986d08427a783bd13aad4d9e8d9ccf0df66d353b8b9d9ecb2745cc4391b5c81f",
+      "vtt_sha256": "755881d7431081f3ee4332fd46013c270a3e0ee7f6c29e471581ab0883218d7a"
+    },
+    {
+      "id": "12",
+      "title": "مستند خصوصی",
+      "duration_seconds": 26.6,
+      "steps": 3,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "ee9a1b66819aab41aff87c5ef437e9f7a2c40dd15f3381f1311d75b109466a45",
+      "vtt_sha256": "7685c77f5171d06757dcbcbc80eb034748a2eac21093c85252a62972c2a4fd01"
+    },
+    {
+      "id": "13",
+      "title": "چک‌لیست",
+      "duration_seconds": 22.35,
+      "steps": 3,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "b6acd7d3cdb5662628598dd51f79e6086f9aed60fbd750b57f98135ddc1e81ee",
+      "vtt_sha256": "2569f096d641ea2aaa6c4db94237ac4a30c3eb859632acdebcc1f58674534e57"
+    },
+    {
+      "id": "14",
+      "title": "زیرکار",
+      "duration_seconds": 26.85,
+      "steps": 3,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "8fcc5c25562d30bbedf87505d562386e835f6c0903b8f93fbb4c2642e4c09d10",
+      "vtt_sha256": "62a75a4b8a4cd9c5768847e4d522bc5c2c48b03727606ab326d61fb9ad74adf1"
+    },
+    {
+      "id": "15",
+      "title": "درخواست تمدید",
+      "duration_seconds": 34.1,
+      "steps": 4,
+      "source_capture_commit": "53d60ed6f1eb359be5e47d047b8e57f9c1cf3eac",
+      "mp4_sha256": "bafb9398a034ecee1ea3eeea2e0eb9f350c02fb9baf34eb810902141c9d7751f",
+      "vtt_sha256": "a81f33b4004036f7d07e261f339dc13a8f74c1b6337e3ba7b3863c5b24d60ab5"
+    },
+    {
+      "id": "16",
+      "title": "تحویل گزارش",
+      "duration_seconds": 21.6,
+      "steps": 3,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "a72c45512fb18db2c69705ed0154e7e3c803acde32ff24329457cdae5f256c0a",
+      "vtt_sha256": "f5a18f25156725cb0b6cf8f3aa622d5fb021f3cc88c308fd07db7966d810af52"
+    },
+    {
+      "id": "17",
+      "title": "بازگشت برای اصلاح",
+      "duration_seconds": 18.4,
+      "steps": 2,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "20ed9ba4123899a509a7a818979c9d46ae57fc885a6e5dc6590543fd52ba42c7",
+      "vtt_sha256": "44c1dd37dae954f48282a1fbd2d5dc3bc72623548b446f7d1689d426ee3be547"
+    },
+    {
+      "id": "18",
+      "title": "تأیید نهایی",
+      "duration_seconds": 26.15,
+      "steps": 3,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "1d2ec7142c9f750a4cd9fe87434842cbee0154da27eada4722990bd5cef1ede1",
+      "vtt_sha256": "91242e37387dea4c74dc4dd3699d44236701fabecdf2e32a7845898062fc6254"
+    },
+    {
+      "id": "19",
+      "title": "گزارش و خروجی",
+      "duration_seconds": 24.5,
+      "steps": 3,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "a38ee1474d386286ca387edb7f3e6a878eaecf2f8e429a895f042bfaf4fb19c1",
+      "vtt_sha256": "8cbd3e574322c2c39d1a0b6bb83e4f6adcd9cd1ae7fd96743a95acb7cc7ea31a"
+    },
+    {
+      "id": "20",
+      "title": "دبیر هوشمند",
+      "duration_seconds": 34.35,
+      "steps": 4,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "98f3e95d20d8eaf8c2bed834413a716fb76bee5ebf80c19c084fdabdbe638710",
+      "vtt_sha256": "f8b4ad8e10e816755c5adfcfa69acbbbb1a531ba7199932b0f7af1e8fee59c83"
+    },
+    {
+      "id": "21",
+      "title": "نقش‌ها و سیاست AI",
+      "duration_seconds": 32.65,
+      "steps": 4,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "c64cb8794436c32220df4d2372b5ebb1188a9461876f31bdccd2418cbd3bb4dc",
+      "vtt_sha256": "2a5d2bcbff56dd5ea821b48b49d7bbe3d02a54e85aba3ee0d263892755aa44dd"
+    },
+    {
+      "id": "22",
+      "title": "پیگیری و پوش",
+      "duration_seconds": 29.65,
+      "steps": 4,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "25ec86568e2921cfef5c4050e75fdb15ff214c2a3594f4a61af6c3cd0de2971b",
+      "vtt_sha256": "14f58d2057e0befde81620355455bebb6f133150f0dc9f6b5d965b6d38da82ce"
+    },
+    {
+      "id": "23",
+      "title": "رضایت پیامک",
+      "duration_seconds": 26.65,
+      "steps": 3,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "be921d511636b406eabfcf090aa9d91a94b8b4560912192415ef515515b1d44c",
+      "vtt_sha256": "03e87f78c1aff6208854bba47261bb4709b26722c34657bd7a8bf8b615cf9461"
+    },
+    {
+      "id": "24",
+      "title": "بازوی بله",
+      "duration_seconds": 57.963,
+      "steps": 6,
+      "source_capture_commit": "53d60ed6f1eb359be5e47d047b8e57f9c1cf3eac",
+      "mp4_sha256": "78a7bd552b116cc2708c4c57a54b49829fc326626a69fc1f871dbd46a9f43f30",
+      "vtt_sha256": "0e33f189b5a73136ba4968675c19cc29e118dedca323f937c94e3caaff54431a"
+    },
+    {
+      "id": "25",
+      "title": "اتصال حساب بله",
+      "duration_seconds": 37.15,
+      "steps": 3,
+      "source_capture_commit": "fb14833881a5b7f80eba70f510be3cc9ef017d05",
+      "mp4_sha256": "057bfa3826a20921e3986322736a8220265c5b5ef061e493f53d5e2ddebdf7ec",
+      "vtt_sha256": "5c7b1dffb5564954c745ef3b42a5d0361c998dae2afb454cb38cffaa80c02c01"
+    },
+    {
+      "id": "26",
+      "title": "گزارش دوره‌ای",
+      "duration_seconds": 102.154,
+      "steps": 11,
+      "source_capture_commit": "53d60ed6f1eb359be5e47d047b8e57f9c1cf3eac",
+      "mp4_sha256": "d65ffc567534ba3d948ab06d2f3bf2fccdf5e483d9f10d508fe91bf1c22e1c1c",
+      "vtt_sha256": "ff9aead04ef30f04e0cbe59aafc50110984d4c68a4381dd7978dd0bc36217cab"
+    }
+  ]
+}

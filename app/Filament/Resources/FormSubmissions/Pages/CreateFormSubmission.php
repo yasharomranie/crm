@@ -3,6 +3,10 @@
 namespace App\Filament\Resources\FormSubmissions\Pages;
 
 use App\Domain\Forms\FormSubmissionDraft;
+use App\Domain\ManagementSecretariat\CommissionAgenda;
+use App\Models\SecretariatAgendaEntry;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use App\Filament\Resources\FormSubmissions\FormSubmissionResource;
 use App\Filament\Support\DynamicFormFieldBuilder;
 use App\Models\FormSubmission;
@@ -28,6 +32,8 @@ class CreateFormSubmission extends CreateRecord
      * another.
      */
     public ?int $draftId = null;
+
+    public array $agendaDecisions = [];
 
     /** Shown under the form: when the draft was last saved. */
     public string $draftStatusText = '';
@@ -131,6 +137,8 @@ class CreateFormSubmission extends CreateRecord
             return false;
         }
 
+        $this->assertAgendaTemplateUnchanged($template->id);
+
         $draft = FormSubmissionDraft::save(
             $template,
             Auth::user(),
@@ -140,6 +148,9 @@ class CreateFormSubmission extends CreateRecord
         );
 
         $this->draftId = $draft->id;
+        if (Schema::hasTable('secretariat_agenda_entries')) {
+            app(CommissionAgenda::class)->attachPending(Auth::user(), $draft);
+        }
 
         if ($includeFiles) {
             // Reload from what was stored, so freshly uploaded files show up
@@ -166,11 +177,17 @@ class CreateFormSubmission extends CreateRecord
     {
         $template = FormTemplate::query()->findOrFail($data['form_template_id']);
 
+        $this->assertAgendaTemplateUnchanged($template->id);
+        if (Schema::hasTable('secretariat_agenda_entries') && app(CommissionAgenda::class)->queuedEntries(Auth::user(), $template->id)->isNotEmpty()) {
+            throw ValidationException::withMessages(['data.form_template_id' => 'دستورهای جدید کمیسیون در صف هستند. ابتدا پیش‌نویس را ذخیره و جدول دستورات را بررسی کنید.']);
+        }
+
         return DB::transaction(function () use ($data, $template) {
             $draft = $this->draftId ? $this->ownDraftQuery()->find($this->draftId) : null;
 
             if ($draft) {
                 $submission = FormSubmissionDraft::save($template, Auth::user(), $data, $draft);
+                if (Schema::hasTable('secretariat_agenda_entries')) { app(CommissionAgenda::class)->assertReady($submission); }
                 $submission->update(['submitted_at' => now()]);
             } else {
                 $submission = FormSubmission::create([
@@ -207,6 +224,49 @@ class CreateFormSubmission extends CreateRecord
 
             return $submission;
         });
+    }
+
+    private function assertAgendaTemplateUnchanged(int $templateId): void
+    {
+        if (! $this->draftId || ! Schema::hasTable('secretariat_agenda_entries')) { return; }
+        $draft = $this->ownDraftQuery()->find($this->draftId);
+        if ($draft && (int) $draft->form_template_id !== $templateId
+            && SecretariatAgendaEntry::where('form_submission_id', $draft->id)->where('state', 'attached')->exists()) {
+            throw ValidationException::withMessages(['data.form_template_id' => 'فرم این جلسه پس از اتصال دستورها قابل تغییر نیست.']);
+        }
+    }
+
+    public function agendaRows(): array
+    {
+        if (! Schema::hasTable('secretariat_agenda_entries')) { return []; }
+        $template = (int) ($this->data['form_template_id'] ?? 0);
+        if (! $template) { return []; }
+        $agenda = app(CommissionAgenda::class);
+        $draft = $this->draftId ? $this->ownDraftQuery()->where('form_template_id', $template)->find($this->draftId) : null;
+        $attached = $draft ? $agenda->visibleEntries(Auth::user(), $draft) : collect();
+        return $attached->concat($agenda->queuedEntries(Auth::user(), $template))->all();
+    }
+
+    public function agendaAssignees(int $entryId): array
+    {
+        if (! $this->draftId) { return []; }
+        $entry = collect($this->agendaRows())->first(fn ($item) => (int) $item->id === $entryId && (int) $item->form_submission_id === $this->draftId);
+        if (! $entry || ! app(CommissionAgenda::class)->isSecretary(Auth::user(), $entry->commission)) { return []; }
+        return \App\Models\SecretariatMembership::where('company_id', $entry->commission->company_id)->where('is_active', true)
+            ->whereHas('user', fn ($query) => $query->where('is_active', true))->with('user')->get()
+            ->mapWithKeys(fn ($member) => [$member->user_id => $member->user->name])->all();
+    }
+
+    public function saveAgendaDecision(int $entryId): void
+    {
+        $draft = $this->draftId ? $this->ownDraftQuery()->find($this->draftId) : null;
+        abort_unless($draft, 403);
+        $entry = SecretariatAgendaEntry::where('form_submission_id', $draft->id)->findOrFail($entryId);
+        $input=$this->agendaDecisions[$entryId]??[];
+        if (!empty($input['proposed_due_at'])) { $input['proposed_due_at']=\App\Domain\ManagementSecretariat\DirectiveDates::parse($input['proposed_due_at'],"agendaDecisions.$entryId.proposed_due_at"); }
+        app(CommissionAgenda::class)->recordDecision(Auth::user(), $entry, $input);
+        unset($this->agendaDecisions[$entryId]);
+        Notification::make()->title('تصمیم در پیش‌نویس جلسه ثبت شد')->success()->send();
     }
 
     protected function getRedirectUrl(): string

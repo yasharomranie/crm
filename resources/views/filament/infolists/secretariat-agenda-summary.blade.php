@@ -1,0 +1,1 @@
+@include('form-submissions.partials.secretariat-agenda-summary', ['submission' => $record])

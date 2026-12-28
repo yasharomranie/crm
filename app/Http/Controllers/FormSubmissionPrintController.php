@@ -16,13 +16,13 @@ use Illuminate\Support\Str;
  */
 class FormSubmissionPrintController extends Controller
 {
-    public function show(Request $request, FormSubmission $submission): View
+    public function show(Request $request, FormSubmission $submission): Response
     {
         abort_unless($submission->isVisibleTo($request->user()), 403, 'شما به این فرم دسترسی ندارید.');
 
         $submission->load($this->eagerLoads());
 
-        return view('form-submissions.print', ['submission' => $submission]);
+        return response()->view('form-submissions.print', ['submission' => $submission])->header('Cache-Control','private, no-store');
     }
 
     /**
@@ -44,6 +44,7 @@ class FormSubmissionPrintController extends Controller
 
         return response($html, 200, [
             'Content-Type' => 'application/vnd.ms-word; charset=UTF-8',
+            'Cache-Control' => 'private, no-store',
             'Content-Disposition' => "attachment; filename=\"{$asciiFallback}.doc\"; filename*=UTF-8''{$utf8Filename}",
         ]);
     }

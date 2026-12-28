@@ -19,6 +19,7 @@ class NavigationGroupIcons
         'حقوقی و قرارداد' => 'heroicon-o-scale',
         'زیرساخت سازمانی' => 'heroicon-o-building-office-2',
         'فرم‌ساز و گردش‌کار' => 'heroicon-o-clipboard-document-check',
+        'دبیرخانه هوشمند مدیریت' => 'heroicon-o-clipboard-document-check',
         'وظایف و پروژه‌ها' => 'heroicon-o-clipboard-document-list',
         'اقامتی و هتلداری' => 'heroicon-o-home-modern',
         'CRM و مشتریان' => 'heroicon-o-users',

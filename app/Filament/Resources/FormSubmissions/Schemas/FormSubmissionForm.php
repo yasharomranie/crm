@@ -79,6 +79,9 @@ class FormSubmissionForm
                         return $template ? self::fieldsFor($template) : [];
                     }),
 
+                View::make('filament.forms.secretariat-agenda')
+                    ->visible(fn ($livewire) => method_exists($livewire, 'agendaRows') && $livewire->agendaRows() !== []),
+
                 // One-minute draft autosave: only on pages that actually have
                 // an autosaveDraft() method (the "ثبت فرم جدید" page).
                 View::make('filament.forms.draft-autosave')
