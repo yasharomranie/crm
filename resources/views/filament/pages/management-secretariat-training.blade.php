@@ -1,5 +1,6 @@
 <x-filament-panels::page>
-    <div dir="rtl" style="display:grid;gap:1rem">
+    <div dir="rtl" class="secretariat-management-ui">
+        @include('filament.pages.partials.secretariat-management-styles')
         <x-filament::section heading="فیلم‌های راه‌اندازی و استفاده">
             <p class="text-sm text-gray-500">آموزش‌های در دسترس براساس نقش شما. فیلم‌های آماده، محیط واقعی نسخه آزمایشی با داده‌های نمونه را نشان می‌دهند. زیرنویس فارسی روی فیلم درج شده و فایل زیرنویس جداگانه هم در پخش‌کننده موجود است.</p>
             <p class="text-xs text-gray-500" dir="ltr">Powered by <a href="https://huggingface.co/mehdi-hf/tiny-ava" rel="noopener" target="_blank">tiny-ava (Mehdi Allahyari / OncillaAI)</a> · CC BY 4.0</p>

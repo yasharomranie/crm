@@ -22,6 +22,7 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
@@ -64,24 +65,45 @@ class ManagementDirectiveCreate extends Page implements HasForms
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->components([
-            Select::make('company_id')->label('سازمان')->required()->live()
-                ->options(fn () => static::issuerMemberships()->with('company')->get()
-                    ->mapWithKeys(fn ($member) => [$member->company_id => $member->company->name])->all()),
-            Select::make('department_id')->label('واحد')->searchable()
-                ->options(fn (Get $get) => $get('company_id') && static::issuerMemberships()->where('company_id', $get('company_id'))->exists()
-                    ? Department::where('company_id', $get('company_id'))->orderBy('name')->pluck('name', 'id')->all() : []),
-            Select::make('route')->label('مسیر ارجاع')->options(['direct'=>'مستقیم','commission'=>'کمیسیون'])->required()->live(),
-            Select::make('commission_id')->label('کمیسیون مقصد')->visible(fn (Get $get) => $get('route') === 'commission')
-                ->options(fn (Get $get) => $get('company_id') && static::issuerMemberships()->where('company_id', $get('company_id'))->exists()
-                    ? SecretariatCommission::where('company_id', $get('company_id'))->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all() : []),
-            TextInput::make('title')->label('عنوان دستور')->required()->maxLength(191),
-            Textarea::make('description')->label('شرح دستور')->required()->maxLength(12000),
-            Textarea::make('expected_result')->label('نتیجه مورد انتظار و معیار تحویل')->required()->maxLength(6000),
-            Select::make('assigned_to')->label('مسئول اصلی')->searchable()->options(fn (Get $get) => $this->participants($get('company_id'))),
-            Select::make('supervisor_id')->label('ناظر')->searchable()->options(fn (Get $get) => $this->participants($get('company_id'))),
-            Select::make('priority')->label('اولویت')->options(['normal'=>'عادی','important'=>'مهم','urgent'=>'فوری','critical'=>'بحرانی'])->required(),
-            DateTimePicker::make('due_at')->jalali()->label('مهلت انجام')->displayFormat('Y/m/d H:i'),
-            Toggle::make('confidential')->label('محرمانه'),
+            Section::make('۱. سازمان و نحوه ارجاع')
+                ->description('ابتدا مقصد و مسیر دستور را مشخص کنید.')
+                ->schema([
+                    Select::make('company_id')->label('سازمان')->required()->live()
+                        ->helperText('الزامی؛ سازمان صادرکننده دستور.')
+                        ->options(fn () => static::issuerMemberships()->with('company')->get()
+                            ->mapWithKeys(fn ($member) => [$member->company_id => $member->company->name])->all()),
+                    Select::make('department_id')->label('واحد سازمانی (اختیاری)')->searchable()
+                        ->options(fn (Get $get) => $get('company_id') && static::issuerMemberships()->where('company_id', $get('company_id'))->exists()
+                            ? Department::where('company_id', $get('company_id'))->orderBy('name')->pluck('name', 'id')->all() : []),
+                    Select::make('route')->label('مسیر ارجاع')->options(['direct'=>'مستقیم','commission'=>'کمیسیون'])->required()->live()
+                        ->helperText('الزامی؛ مستقیم به مسئول اجرا یا ارجاع به کمیسیون.'),
+                    Select::make('commission_id')->label('کمیسیون مقصد')->visible(fn (Get $get) => $get('route') === 'commission')
+                        ->helperText('هنگام صدور دستور با مسیر کمیسیون الزامی است.')
+                        ->options(fn (Get $get) => $get('company_id') && static::issuerMemberships()->where('company_id', $get('company_id'))->exists()
+                            ? SecretariatCommission::where('company_id', $get('company_id'))->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all() : []),
+                ])->columns(['default'=>1,'lg'=>2])->columnSpanFull(),
+            Section::make('۲. شرح کار و معیار تحویل')
+                ->description('دستور را روشن و قابل سنجش بنویسید.')
+                ->schema([
+                    TextInput::make('title')->label('عنوان دستور')->required()->maxLength(191)
+                        ->placeholder('مثلاً: تهیه گزارش هفتگی عملکرد فروش')->helperText('الزامی؛ عنوان کوتاه و روشن.')->columnSpanFull(),
+                    Textarea::make('description')->label('شرح دستور')->required()->maxLength(12000)->rows(5)
+                        ->placeholder('مسئول اجرا دقیقاً چه کاری باید انجام دهد؟')->helperText('الزامی؛ جزئیات و محدوده کار.')->columnSpanFull(),
+                    Textarea::make('expected_result')->label('نتیجه مورد انتظار و معیار تحویل')->required()->maxLength(6000)->rows(4)
+                        ->placeholder('خروجی مورد انتظار، معیار پذیرش و نحوه ارائه گزارش')->helperText('الزامی؛ معیار پایان کار.')->columnSpanFull(),
+                ])->columnSpanFull(),
+            Section::make('۳. مسئولیت، اولویت و مهلت')
+                ->description('برای دستور مستقیم، مسئول اصلی و مهلت را پیش از صدور تعیین کنید.')
+                ->schema([
+                    Select::make('assigned_to')->label('مسئول اصلی')->searchable()->options(fn (Get $get) => $this->participants($get('company_id')))
+                        ->helperText('هنگام صدور مستقیم الزامی؛ برای پیش‌نویس اختیاری.'),
+                    Select::make('supervisor_id')->label('ناظر (اختیاری)')->searchable()->options(fn (Get $get) => $this->participants($get('company_id'))),
+                    Select::make('priority')->label('اولویت')->options(['normal'=>'عادی','important'=>'مهم','urgent'=>'فوری','critical'=>'بحرانی'])->required()
+                        ->helperText('الزامی؛ برای مرتب‌سازی کارتابل مسئول اجرا.'),
+                    DateTimePicker::make('due_at')->jalali()->label('مهلت انجام')->displayFormat('Y/m/d H:i')
+                        ->helperText('هنگام صدور مستقیم الزامی؛ تاریخ شمسی و زمان تهران.'),
+                    Toggle::make('confidential')->label('محرمانه')->helperText('فقط در صورت محرمانه‌بودن دستور فعال شود.')->columnSpanFull(),
+                ])->columns(['default'=>1,'lg'=>2])->columnSpanFull(),
         ]);
     }
 

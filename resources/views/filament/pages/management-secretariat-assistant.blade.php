@@ -1,16 +1,23 @@
 <x-filament-panels::page>
-    <div dir="rtl" style="display:grid;gap:1rem">
+    <div dir="rtl" class="secretariat-management-ui">
+        @include('filament.pages.partials.secretariat-management-styles')
         <x-filament::section heading="گزارش تخصصی و پیگیری دستورها">
             <p class="text-sm text-gray-500">سؤال خود را مطرح کنید؛ پاسخ قطعی از دستورهای قابل مشاهده شما تهیه می‌شود. تمرکزهای قابل تشخیص: معوق، بحرانی، مانع، منتظر تأیید، کمیسیون، بسته و هفته آینده. تحلیل هوشمند اختیاری و فقط آماری است.</p>
-            <form wire:submit="ask" style="display:grid;gap:.75rem;margin-top:1rem">
-                <label>سازمان <select wire:model.live="company" class="rounded-md dark:bg-gray-800"><option value="">انتخاب کنید</option>@foreach($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+            <div class="sm-card"><h3 class="sm-section-title">از دبیر هوشمند بپرسید</h3><div class="sm-actions">
+                <x-filament::button type="button" color="gray" wire:click="$set('question','چه کارهایی عقب افتاده‌اند؟')">دستورهای معوق</x-filament::button>
+                <x-filament::button type="button" color="gray" wire:click="$set('question','چه دستورهایی بدون گزارش مانده‌اند؟')">بدون گزارش</x-filament::button>
+                <x-filament::button type="button" color="gray" wire:click="$set('question','چه کارهایی منتظر تأیید من است؟')">منتظر تأیید من</x-filament::button>
+                <x-filament::button type="button" color="gray" wire:click="$set('question','کدام دستورها بحرانی هستند؟')">کارهای بحرانی</x-filament::button>
+            </div><p class="sm-help">یکی از پرسش‌های آماده را انتخاب کنید یا پرسش خود را بنویسید. تا پیش از دریافت گزارش، اقدامی انجام نمی‌شود.</p></div>
+            <form wire:submit="ask" class="sm-form-grid" style="margin-top:1rem">
+                <label>سازمان <span class="sm-required">الزامی</span> <select wire:model.live="company" class="rounded-md dark:bg-gray-800"><option value="">انتخاب کنید</option>@foreach($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
                 <label>واحد <select wire:model="department" class="rounded-md dark:bg-gray-800"><option value="">همه واحدهای مجاز</option>@foreach($choices['department'] as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
                 <label>مسئول <select wire:model="assignee" class="rounded-md dark:bg-gray-800"><option value="">همه مسئولان مجاز</option>@foreach($choices['assignee'] as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
                 <label>بازه ثبت دستور <select wire:model="period" class="rounded-md dark:bg-gray-800"><option value="all">همه</option><option value="today">امروز</option><option value="week">این هفته</option><option value="month">این ماه</option></select></label>
-                <label>پرسش <textarea wire:model="question" maxlength="500" rows="3" placeholder="چه کارهایی عقب افتاده؟" class="w-full rounded-md dark:bg-gray-800"></textarea></label>
-                <label><input type="checkbox" wire:model="analyzeWithAi"> پیشنهاد تکمیلی هوش مصنوعی (فقط اعداد، بدون نام و متن)</label>
+                <label class="sm-full">پرسش <span class="sm-required">الزامی</span> <textarea wire:model="question" maxlength="500" rows="3" placeholder="چه کارهایی عقب افتاده؟" class="w-full rounded-md dark:bg-gray-800"></textarea></label>
+                <label class="sm-full"><input type="checkbox" wire:model="analyzeWithAi"> پیشنهاد تکمیلی هوش مصنوعی (فقط اعداد، بدون نام و متن)</label>
                 @foreach($errors->all() as $error)<p class="text-danger-600">{{ $error }}</p>@endforeach
-                <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="ask">دریافت گزارش</x-filament::button>
+                <div class="sm-full sm-actions"><x-filament::button type="submit" wire:loading.attr="disabled" wire:target="ask">دریافت گزارش</x-filament::button><span class="sm-help" wire:loading wire:target="ask">در حال تهیه گزارش از داده‌های مجاز…</span></div>
             </form>
         </x-filament::section>
         @if($result)

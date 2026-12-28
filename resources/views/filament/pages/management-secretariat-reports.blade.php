@@ -1,23 +1,24 @@
 <x-filament-panels::page>
-    <div dir="rtl" style="display:grid;gap:1rem">
+    <div dir="rtl" class="secretariat-management-ui">
+        @include('filament.pages.partials.secretariat-management-styles')
         <x-filament::section heading="برنامه گزارش شخصی">
             <p class="text-sm text-gray-500">برنامه فقط برای حساب خودتان است. گزارش در زمان تهران و با دسترسی معتبر همان زمان تولید می‌شود. اعلان داخل پنل ثبت می‌شود. ارسال گزارش در بله تنها با اتصال شخصی، رضایت جداگانه و گزینه خود برنامه انجام می‌شود.</p>
-            <form wire:submit="save" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem;margin-top:1rem">
-                <label>سازمان <select wire:model.live="company" @disabled($editing) class="rounded-md dark:bg-gray-800"><option value="">انتخاب</option>@foreach($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
-                <label>نام گزارش <input wire:model="form.name" maxlength="100" class="rounded-md dark:bg-gray-800" placeholder="گزارش صبحگاهی مدیر"></label>
-                <label>نوع گزارش <select wire:model="form.focus" class="rounded-md dark:bg-gray-800">@foreach($focuses as $id=>$label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select></label>
+            <form wire:submit="save" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:1rem;margin-top:1rem">
+                <label>سازمان <span class="sm-required">الزامی</span> <select wire:model.live="company" @disabled($editing) class="rounded-md dark:bg-gray-800"><option value="">انتخاب</option>@foreach($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>نام گزارش <span class="sm-required">الزامی</span> <input wire:model="form.name" maxlength="100" class="rounded-md dark:bg-gray-800" placeholder="گزارش صبحگاهی مدیر"></label>
+                <label>نوع گزارش <span class="sm-required">الزامی</span> <select wire:model="form.focus" class="rounded-md dark:bg-gray-800">@foreach($focuses as $id=>$label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select></label>
                 <label>واحد <select wire:model="form.department_id" class="rounded-md dark:bg-gray-800"><option value="">همه مجاز</option>@foreach($choices['department'] as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
                 <label>مسئول <select wire:model="form.assignee_id" class="rounded-md dark:bg-gray-800"><option value="">همه مجاز</option>@foreach($choices['assignee'] as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
                 <label>بازه داده <select wire:model="form.period" class="rounded-md dark:bg-gray-800"><option value="all">همه دستورها</option><option value="today">امروز</option><option value="week">این هفته</option><option value="month">این ماه</option></select></label>
-                <label>تناوب <select wire:model.live="form.frequency" class="rounded-md dark:bg-gray-800"><option value="daily">روزانه</option><option value="weekly">هفتگی</option><option value="monthly">ماهانه شمسی</option></select></label>
-                @if($form['frequency']==='weekly')<label>روز هفته <select wire:model="form.day_of_week" class="rounded-md dark:bg-gray-800">@foreach([6=>'شنبه',0=>'یکشنبه',1=>'دوشنبه',2=>'سه‌شنبه',3=>'چهارشنبه',4=>'پنجشنبه',5=>'جمعه'] as $id=>$label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select></label>@endif
-                @if($form['frequency']==='monthly')<label>روز ماه شمسی <input type="number" min="1" max="28" wire:model="form.jalali_day" class="rounded-md dark:bg-gray-800"></label>@endif
-                <label>ساعت <input type="time" wire:model="form.time" class="rounded-md dark:bg-gray-800"></label>
+                <label>تناوب <span class="sm-required">الزامی</span> <select wire:model.live="form.frequency" class="rounded-md dark:bg-gray-800"><option value="daily">روزانه</option><option value="weekly">هفتگی</option><option value="monthly">ماهانه شمسی</option></select></label>
+                @if($form['frequency']==='weekly')<label>روز هفته <span class="sm-required">الزامی</span> <select wire:model="form.day_of_week" class="rounded-md dark:bg-gray-800">@foreach([6=>'شنبه',0=>'یکشنبه',1=>'دوشنبه',2=>'سه‌شنبه',3=>'چهارشنبه',4=>'پنجشنبه',5=>'جمعه'] as $id=>$label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select></label>@endif
+                @if($form['frequency']==='monthly')<label>روز ماه شمسی <span class="sm-required">الزامی</span> <input type="number" min="1" max="28" wire:model="form.jalali_day" class="rounded-md dark:bg-gray-800"></label>@endif
+                <label>ساعت <span class="sm-required">الزامی</span> <input type="time" wire:model="form.time" class="rounded-md dark:bg-gray-800"></label>
                 <label><input type="checkbox" wire:model="form.is_active"> برنامه فعال باشد</label>
                 <label><input type="checkbox" wire:model="form.bale_enabled"> ارسال خلاصه آماری در بازوی بله</label>
                 <label><input type="checkbox" wire:model="form.include_ai"> تحلیل آماری اختیاری AI (با سقف مصرف سازمان)</label>
                 <div>@foreach($errors->all() as $error)<p class="text-danger-600">{{ $error }}</p>@endforeach
-                    <x-filament::button type="submit">ذخیره برنامه</x-filament::button>
+                    <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="save">ذخیره برنامه گزارش</x-filament::button>
                     @if($editing)<x-filament::button color="gray" type="button" wire:click="clearForm">انصراف</x-filament::button>@endif
                 </div>
             </form>

@@ -1,11 +1,12 @@
 <x-filament-panels::page>
-    <div dir="rtl" style="display:grid;gap:1rem">
+    <div dir="rtl" class="secretariat-management-ui">
+        @include('filament.pages.partials.secretariat-management-styles')
         <x-filament::section heading="راه‌اندازی و مجوزهای سازمانی">
-            <p class="text-sm text-gray-500">کاربران باید مجوز صفحه در نقش CRM و عضویت اختصاصی سازمانی داشته باشند. هیچ مجوز مدیریتی به‌صورت خودکار ایجاد نمی‌شود.</p>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.75rem;margin-top:1rem">
-                <label>سازمان <select wire:model.live="company" class="rounded-md dark:bg-gray-800"><option value="">انتخاب سازمان</option>@foreach ($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
-                <label>کاربر <select wire:model="target" class="rounded-md dark:bg-gray-800"><option value="">انتخاب کاربر</option>@foreach ($users as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
-                <label>نقش دبیرخانه <select wire:model="role" class="rounded-md dark:bg-gray-800"><option value="chair">رئیس هیئت‌مدیره</option><option value="internal_manager">مدیر داخلی</option><option value="executor">مسئول اجرا</option><option value="commission_secretary">دبیر کمیسیون</option></select></label>
+            <div class="sm-card"><h2 class="sm-intro">راه‌اندازی گام‌به‌گام</h2><p class="sm-help">ابتدا سازمان را انتخاب کنید؛ سپس نقش‌ها، کمیسیون‌ها، اطلاع‌رسانی، بله و تحلیل هوشمند را در بخش‌های مربوط ذخیره کنید.</p></div><p class="text-sm text-gray-500">کاربران باید مجوز صفحه در نقش CRM و عضویت اختصاصی سازمانی داشته باشند. هیچ مجوز مدیریتی به‌صورت خودکار ایجاد نمی‌شود.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:.75rem;margin-top:1rem">
+                <label>سازمان <span class="sm-required">برای این اقدام الزامی</span> <select wire:model.live="company" class="rounded-md dark:bg-gray-800"><option value="">انتخاب سازمان</option>@foreach ($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>کاربر <span class="sm-required">برای این اقدام الزامی</span> <select wire:model="target" class="rounded-md dark:bg-gray-800"><option value="">انتخاب کاربر</option>@foreach ($users as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+                <label>نقش دبیرخانه <span class="sm-required">برای این اقدام الزامی</span> <select wire:model="role" class="rounded-md dark:bg-gray-800"><option value="chair">رئیس هیئت‌مدیره</option><option value="internal_manager">مدیر داخلی</option><option value="executor">مسئول اجرا</option><option value="commission_secretary">دبیر کمیسیون</option></select></label>
                 <label><input type="checkbox" wire:model="enabled"> فعال / غیر فعال</label>
             </div>
             <x-filament::button wire:click="saveGrant" wire:confirm="تغییر عضویت اختصاصی ثبت و ممیزی می‌شود. مطمئن هستید؟">ثبت عضویت</x-filament::button>
@@ -29,7 +30,7 @@
                     <x-filament::button wire:click="selectAllExecutors" color="gray">انتخاب همه این فهرست ({{ $executorCandidates->count() }})</x-filament::button>
                     <x-filament::button wire:click="$set('executorTargets', [])" color="gray">لغو انتخاب</x-filament::button>
                 </div>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.5rem;max-height:24rem;overflow:auto">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:.5rem;max-height:24rem;overflow:auto">
                     @foreach($executorCandidates as $candidate)
                         <label wire:key="executor-{{ $candidate->id }}"><input type="checkbox" value="{{ $candidate->id }}" wire:model="executorTargets"> {{ $candidate->name }} <span class="text-xs text-gray-500">({{ $candidate->department?->name ?? "فاقد دپارتمان؛ نیازمند تأیید تعلق سازمانی" }})</span></label>
                     @endforeach
@@ -41,18 +42,18 @@
             @endif
         </x-filament::section>
         <x-filament::section heading="نگاشت فرم کمیسیون">
-            <label>فرم موجود <select wire:model="templateId" class="rounded-md dark:bg-gray-800"><option value="">انتخاب فرم</option>@foreach ($templates as $id=>$title)<option value="{{ $id }}">{{ $title }}</option>@endforeach</select></label>
-            <label>نام کمیسیون <input wire:model="commissionName" class="rounded-md dark:bg-gray-800"></label>
+            <label>فرم موجود <span class="sm-required">برای این اقدام الزامی</span> <select wire:model="templateId" class="rounded-md dark:bg-gray-800"><option value="">انتخاب فرم</option>@foreach ($templates as $id=>$title)<option value="{{ $id }}">{{ $title }}</option>@endforeach</select></label>
+            <label>نام کمیسیون <span class="sm-required">برای این اقدام الزامی</span> <input wire:model="commissionName" class="rounded-md dark:bg-gray-800"></label>
             <x-filament::button wire:click="saveCommission" wire:confirm="این نگاشت جدول مستقل دستورهای مدیریتی را فعال می‌کند.">ثبت نگاشت</x-filament::button>
         </x-filament::section>
         <x-filament::section heading="مسئول دبیرخانه کمیسیون">
             <p class="text-sm text-gray-500">پس از ثبت عضویت دبیر، کاربر و وضعیت را از بخش بالا مشخص کنید.</p>
-            <label>کمیسیون <select wire:model="commissionId" class="rounded-md dark:bg-gray-800"><option value="">انتخاب کمیسیون</option>@foreach($commissions as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
+            <label>کمیسیون <span class="sm-required">برای این اقدام الزامی</span> <select wire:model="commissionId" class="rounded-md dark:bg-gray-800"><option value="">انتخاب کمیسیون</option>@foreach($commissions as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
             <x-filament::button wire:click="saveSecretary" wire:confirm="تغییر دسترسی دبیر به این کمیسیون ثبت خواهد شد.">ثبت دسترسی دبیر</x-filament::button>
         </x-filament::section>
         <x-filament::section heading="سیاست اطلاع‌رسانی و پیگیری">
             <p class="text-sm text-gray-500">ابتدا از بالای صفحه سازمان را انتخاب کنید. ارسال پیش‌فرض خاموش است؛ فعال‌سازی فقط پس از تست.</p>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.75rem">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:.75rem">
                 <label><input type="checkbox" wire:model="reminders.is_enabled"> فعال‌سازی پیگیری خودکار</label>
                 <label><input type="checkbox" wire:model="reminders.database_enabled"> اعلان داخلی</label>
                 <label><input type="checkbox" wire:model="reminders.push_enabled"> پوش دستگاه‌های ثبت‌شده</label>

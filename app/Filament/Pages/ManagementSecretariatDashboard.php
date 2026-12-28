@@ -252,12 +252,13 @@ class ManagementSecretariatDashboard extends Page
         abort_unless($directive, 404);
         $actor = Auth::user();
         $workflow = app(DirectiveWorkflow::class);
-        if (in_array($action,['report','block','submit'],true)) {
-            $rules=['note'=>'required|string|max:12000'];
-            if ($action !== 'submit') { $rules['progress']='required|integer|min:0|max:99'; }
+        if (in_array($action,['report','block','submit','extend','change_due','reassign','cancel','reopen','return','close'],true)) {
+            $max=in_array($action,['extend','change_due','reassign','cancel','reopen'],true)?4000:12000;
+            $rules=['note'=>'required|string|max:'.$max];
+            if (in_array($action,['report','block'],true)) { $rules['progress']='required|integer|min:0|max:99'; }
             $this->validate($rules,[
                 'note.required'=>'متن گزارش یا دلیل اقدام را وارد کنید.',
-                'note.max'=>'متن گزارش حداکثر ۱۲۰۰۰ نویسه باشد.',
+                'note.max'=>'متن گزارش یا دلیل اقدام حداکثر '.$max.' نویسه باشد.',
                 'progress.required'=>'درصد پیشرفت را وارد کنید.',
                 'progress.integer'=>'درصد پیشرفت باید عدد صحیح باشد.',
                 'progress.min'=>'درصد پیشرفت نمی‌تواند کمتر از صفر باشد.',
