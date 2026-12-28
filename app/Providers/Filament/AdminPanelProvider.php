@@ -220,6 +220,11 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::BODY_END,
                 fn () => view('filament.partials.executive-dashboard-loader'),
             )
+            // A scoped, periodically refreshed count beside the secretariat module in the sidebar.
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
+                fn () => view('filament.render-hooks.secretariat-navigation-indicator'),
+            )
             // The collapsed sidebar shows one icon per module (see PanelAppearance).
             ->renderHook(
                 PanelsRenderHook::BODY_END,

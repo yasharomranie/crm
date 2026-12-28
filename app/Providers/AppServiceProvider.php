@@ -6,6 +6,7 @@ use App\Domain\License\PackageGate;
 use App\Domain\Payments\ZarinpalGateway;
 use App\Http\Middleware\EnsureIdempotentLivewireUpdate;
 use App\Livewire\AiAssistantWidget;
+use App\Livewire\SecretariatNavigationIndicator;
 use App\Models\Booking;
 use App\Models\BookingPayment;
 use App\Models\CustomerAppNavItem;
@@ -101,6 +102,7 @@ class AppServiceProvider extends ServiceProvider
         // stable regardless of Livewire version - the panel-wide render
         // hook in AdminPanelProvider mounts it by this exact tag.
         Livewire::component('ai-assistant-widget', AiAssistantWidget::class);
+        Livewire::component('secretariat-navigation-indicator', SecretariatNavigationIndicator::class);
 
         FormSubmission::observe(FormSubmissionObserver::class);
         Booking::observe(BookingObserver::class);

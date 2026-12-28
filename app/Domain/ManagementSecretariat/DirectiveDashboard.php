@@ -82,6 +82,44 @@ final class DirectiveDashboard
         ];
     }
 
+
+    /** Counts only unreceived work assigned to the signed-in member, never other people's work. */
+    public function pendingReceiptCount(User $user): int
+    {
+        return $this->access->visible($user)->where('assigned_to',$user->id)
+            ->where('status',Status::Issued->value)->count();
+    }
+
+    /** A lightweight, assignment-only worklist; no organizational analytics or report queries. */
+    public function employeeInbox(User $user, ?int $company = null, string $filter = 'active', int $page = 1): array
+    {
+        $base=$this->access->visible($user)->where('assigned_to',$user->id)
+            ->when($company !== null,fn(Builder $q)=>$q->where('company_id',$company))
+            ->where('status','!=',Status::Draft->value);
+        $active=(clone $base)->whereNotIn('status',[Status::Closed->value,Status::Cancelled->value]);
+        $running=[Status::Received->value,Status::InProgress->value,Status::Blocked->value,Status::Returned->value];
+        $counts=[
+            'active'=>(clone $active)->count(),
+            'new'=>(clone $active)->where('status',Status::Issued->value)->count(),
+            'working'=>(clone $active)->whereIn('status',$running)->count(),
+            'review'=>(clone $active)->where('status',Status::AwaitingReview->value)->count(),
+            'history'=>(clone $base)->whereIn('status',[Status::Closed->value,Status::Cancelled->value])->count(),
+        ];
+        $list=match($filter) {
+            'new'=>(clone $active)->where('status',Status::Issued->value),
+            'working'=>(clone $active)->whereIn('status',$running),
+            'review'=>(clone $active)->where('status',Status::AwaitingReview->value),
+            'history'=>(clone $base)->whereIn('status',[Status::Closed->value,Status::Cancelled->value]),
+            default=>clone $active,
+        };
+        return ['counts'=>$counts,'matching'=>(clone $list)->count(),
+            'rows'=>$list->with(['issuer','company'])
+                ->orderByRaw("CASE priority WHEN 'critical' THEN 0 WHEN 'urgent' THEN 1 WHEN 'important' THEN 2 ELSE 3 END")
+                ->orderByRaw("CASE WHEN due_at IS NULL THEN 1 ELSE 0 END")->orderBy('due_at')
+                ->orderByRaw("CASE WHEN status='issued' THEN 0 ELSE 1 END")->orderByDesc('id')
+                ->forPage(max(1,$page),20)->get()];
+    }
+
     /** SQLite CI and MySQL production use equivalent timestamp arithmetic, not PHP per-row loops. */
     private function duration(Builder $query,string $from,string $to): array
     {
