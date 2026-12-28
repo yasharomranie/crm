@@ -225,6 +225,11 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::BODY_END,
                 fn () => view('filament.render-hooks.secretariat-navigation-indicator'),
             )
+            // The secretariat writes ordinary Laravel notification payloads. Its dedicated bell also displays existing records.
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn () => view('filament.render-hooks.secretariat-notification-bell'),
+            )
             // The collapsed sidebar shows one icon per module (see PanelAppearance).
             ->renderHook(
                 PanelsRenderHook::BODY_END,
