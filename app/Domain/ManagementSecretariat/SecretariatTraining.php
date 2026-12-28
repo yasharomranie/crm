@@ -14,7 +14,7 @@ final class SecretariatTraining
         $section=$lesson['section']??'';
         $permission=self::PERMISSIONS[$section]??null;
         if (! $permission || ! $user->is_active || ! $user->can($permission.'.access')) { return false; }
-        if ($section==='setup') { return $user->isDeveloper(); }
+        if ($section==='setup') { return SecretariatSetup::canConfigure($user); }
         if ($section==='create') { return SecretariatMembership::where('user_id',$user->id)->where('is_active',true)->whereIn('role',['chair','internal_manager'])->exists(); }
         return SecretariatMembership::where('user_id',$user->id)->where('is_active',true)->exists();
     }

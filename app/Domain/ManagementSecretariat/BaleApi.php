@@ -24,7 +24,7 @@ final class BaleApi
     /** Explicit operator action; read-only provider requests, no delivery. */
     public function diagnose(\App\Models\User $actor,int $company): string
     {
-        abort_unless($actor->is_active && $actor->isDeveloper() && $actor->can('management-secretariat-setup.access'),403);
+        abort_unless(SecretariatSetup::canConfigure($actor),403);
         $setting=SecretariatBaleSetting::where('company_id',$company)->first();
         if (! $setting?->token_fingerprint) { return 'missing'; }
         if (! \Illuminate\Support\Facades\Cache::add('secretariat:bale:diagnose:'.$company,1,now()->addMinute())) { return 'limited'; }

@@ -18,9 +18,18 @@ use Illuminate\Validation\ValidationException;
 /** Administrative provisioning only, not a way to acquire authority over directives. */
 final class SecretariatSetup
 {
+    /** Setup is a separate, privileged CRM permission. The legacy role-less Gate fallback is not sufficient. */
+    public static function canConfigure(?User $actor): bool
+    {
+        return $actor !== null && $actor->is_active
+            && $actor->can('management-secretariat-setup.access')
+            && ($actor->isDeveloper() || $actor->hasRole('admin')
+                || $actor->checkPermissionTo('management-secretariat-setup.access'));
+    }
+
     private function authorize(User $actor): void
     {
-        abort_unless($actor->is_active && $actor->isDeveloper(), 403);
+        abort_unless(self::canConfigure($actor), 403);
     }
 
     private function log(User $actor, int $company, string $action, array $metadata): void

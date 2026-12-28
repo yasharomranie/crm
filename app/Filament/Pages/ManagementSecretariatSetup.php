@@ -115,7 +115,7 @@ class ManagementSecretariatSetup extends Page
     }
 
     public static function accessControlPermission(): string { return 'management-secretariat-setup.access'; }
-    public static function canAccess(): bool { return (bool)(Auth::user()?->is_active && Auth::user()?->isDeveloper() && static::moduleAccess()); }
+    public static function canAccess(): bool { return SecretariatSetup::canConfigure(Auth::user()); }
 
     public function saveGrant(): void
     {
