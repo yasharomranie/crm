@@ -31,6 +31,7 @@ class ManagementSecretariatSetup extends Page
 
     public ?int $company = null;
     public ?int $target = null;
+    public array $executorTargets = [];
     public string $role='executor';
     public bool $enabled=true;
     public ?int $templateId=null;
@@ -91,6 +92,7 @@ class ManagementSecretariatSetup extends Page
     public function updatedCompany(): void
     {
         abort_unless(static::canAccess(),403);
+        $this->executorTargets=[];
         $this->ai=['is_enabled'=>false,'daily_limit'=>12];
         $this->baleToken=''; $this->baleEnabled=false; $this->baleDirectory=false; $this->baleDetails=false;
         if (! $this->company) { return; }
@@ -127,6 +129,23 @@ class ManagementSecretariatSetup extends Page
         Notification::make()->title('مجوز اختصاصی ثبت شد')->success()->send();
     }
 
+    public function selectAllExecutors(): void
+    {
+        abort_unless(static::canAccess(),403);
+        if (! $this->company) { $this->executorTargets=[]; return; }
+        $this->executorTargets=app(SecretariatSetup::class)->executorCandidates(Auth::user(),$this->company)
+            ->pluck('id')->map(fn($id)=>(string)$id)->all();
+    }
+
+    public function saveExecutors(): void
+    {
+        abort_unless(static::canAccess(),403);
+        Validator::make(['company'=>$this->company],['company'=>'required|integer'])->validate();
+        $count=app(SecretariatSetup::class)->enrollExecutors(Auth::user(),$this->company,$this->executorTargets);
+        $this->executorTargets=[];
+        Notification::make()->title($count.' مسئول اجرا ثبت شد')->success()->send();
+    }
+
     public function saveCommission(): void
     {
         abort_unless(static::canAccess(),403);
@@ -150,7 +169,8 @@ class ManagementSecretariatSetup extends Page
         abort_unless(static::canAccess(),403);
         $deliverySummary=$this->company?\App\Models\SecretariatNotificationOutbox::whereHas('directive',fn($q)=>$q->where('company_id',$this->company))->where('created_at','>=',now()->subDays(7))->selectRaw('channel,state,COUNT(*) AS total')->groupBy('channel','state')->get():collect();
         $baleStatus=$this->company?\App\Models\SecretariatBaleSetting::where('company_id',$this->company)->first():null;
-        return ['deliverySummary'=>$deliverySummary,'baleStatus'=>$baleStatus,'companies'=>Company::orderBy('name')->pluck('name','id'),'users'=>User::where('is_active',true)->where('id','!=',Auth::id())->orderBy('name')->pluck('name','id'),
+        return ['executorCandidates'=>$this->company ? app(SecretariatSetup::class)->executorCandidates(Auth::user(),$this->company) : collect(),
+            'deliverySummary'=>$deliverySummary,'baleStatus'=>$baleStatus,'companies'=>Company::orderBy('name')->pluck('name','id'),'users'=>User::where('is_active',true)->where('id','!=',Auth::id())->orderBy('name')->pluck('name','id'),
             'templates'=>FormTemplate::where('is_active',true)->orderBy('title')->pluck('title','id'),
             'commissions'=>SecretariatCommission::where('is_active',true)->orderBy('name')->pluck('name','id'),
             'members'=>SecretariatMembership::with(['user','company'])->when($this->company,fn($q)=>$q->where('company_id',$this->company))->limit(100)->get()];

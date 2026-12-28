@@ -60,6 +60,60 @@ final class SecretariatSetup
         });
     }
 
+    /** Existing staff in the chosen company, with an explicit dashboard grant.
+     * Deliberately exclude privileged technical accounts and every existing membership,
+     * including disabled memberships: bulk enrollment must never change or restore a role.
+     */
+    public function executorCandidates(User $actor, int $company): \Illuminate\Support\Collection
+    {
+        $this->authorize($actor);
+        return User::query()->where('is_active',true)->where('id','!=',$actor->id)
+            ->whereHas('department',fn($q)=>$q->where('company_id',$company))
+            ->whereNotIn('id',SecretariatMembership::where('company_id',$company)->select('user_id'))
+            ->with(['department','roles.permissions','permissions'])->orderBy('name')->get()
+            ->filter(fn(User $user)=>$this->isEligibleExecutor($user,$actor,$company))
+            ->take(200)->values();
+    }
+
+    private function isEligibleExecutor(User $user, User $actor, int $company): bool
+    {
+        return $user->is_active && (int)$user->id !== (int)$actor->id
+            && (int)$user->department?->company_id === $company
+            && ! $user->hasRole('admin') && ! $user->isDeveloper()
+            && $user->checkPermissionTo('management-secretariat-dashboard.access')
+            && $user->can('management-secretariat-dashboard.access');
+    }
+
+    /** Atomic, idempotent for repeated submissions; never overwrites existing roles. */
+    public function enrollExecutors(User $actor, int $company, array $targets): int
+    {
+        $this->authorize($actor);
+        $data=Validator::make(['targets'=>$targets],[
+            'targets'=>'required|array|min:1|max:200','targets.*'=>'required|integer|min:1|distinct',
+        ])->validate();
+        $ids=array_map('intval',$data['targets']);
+        abort_if(in_array((int)$actor->id,$ids,true),403);
+        return DB::transaction(function () use ($actor,$company,$ids): int {
+            Company::whereKey($company)->lockForUpdate()->firstOrFail();
+            $users=User::whereIn('id',$ids)->orderBy('id')->lockForUpdate()->with(['department','roles.permissions','permissions'])->get();
+            if($users->count()!==count($ids)) {
+                throw ValidationException::withMessages(['executorTargets'=>'فهرست کارکنان تغییر کرده است. دوباره انتخاب کنید.']);
+            }
+            $existing=SecretariatMembership::where('company_id',$company)->whereIn('user_id',$ids)->lockForUpdate()->pluck('user_id')->map(fn($id)=>(int)$id)->all();
+            $count=0;
+            foreach($users as $user) {
+                if(in_array((int)$user->id,$existing,true)) { continue; }
+                if(! $this->isEligibleExecutor($user,$actor,$company)) {
+                    throw ValidationException::withMessages(['executorTargets'=>'حداقل یک کاربر فعال، متعلق به سازمان یا دارای مجوز لازم نیست. هیچ عضویتی ثبت نشد.']);
+                }
+                SecretariatMembership::forceCreate(['company_id'=>$company,'user_id'=>$user->id,'role'=>SecretariatRole::Executor,'is_active'=>true]);
+                $this->log($actor,$company,'membership_changed',['user_id'=>$user->id,'before'=>null,'role'=>SecretariatRole::Executor->value,'active'=>true,'bulk'=>true]);
+                ++$count;
+            }
+            return $count;
+        });
+    }
+
     public function mapCommission(User $actor, int $company, int $templateId, string $name): SecretariatCommission
     {
         $this->authorize($actor);

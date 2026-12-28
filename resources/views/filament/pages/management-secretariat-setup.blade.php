@@ -15,6 +15,27 @@
                 </tbody></table>
             </div>
         </x-filament::section>
+        <x-filament::section heading="ثبت گروهی مسئولان اجرا">
+            <p class="text-sm text-gray-500">کارکنان فعال سازمان انتخاب‌شده که از قبل مجوز داشبورد دبیرخانه دارند و هیچ عضویت دبیرخانه‌ای ندارند. نقش‌های موجود، حساب‌های فنی و عضویت‌های غیرفعال تغییر نمی‌کنند.</p>
+            @if (! $this->company)
+                <p class="mt-3">ابتدا از بخش بالا سازمان را انتخاب کنید.</p>
+            @elseif ($executorCandidates->isEmpty())
+                <p class="mt-3">کارمند واجد شرایط دیگری یافت نشد. واحد سازمانی و مجوز داشبورد را در تنظیمات CRM بررسی کنید. برای عضویت غیرفعال از ثبت تکی استفاده کنید.</p>
+            @else
+                <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-block:1rem">
+                    <x-filament::button wire:click="selectAllExecutors" color="gray">انتخاب همه این فهرست ({{ $executorCandidates->count() }})</x-filament::button>
+                    <x-filament::button wire:click="$set('executorTargets', [])" color="gray">لغو انتخاب</x-filament::button>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.5rem;max-height:24rem;overflow:auto">
+                    @foreach($executorCandidates as $candidate)
+                        <label wire:key="executor-{{ $candidate->id }}"><input type="checkbox" value="{{ $candidate->id }}" wire:model="executorTargets"> {{ $candidate->name }} <span class="text-xs text-gray-500">({{ $candidate->department?->name }})</span></label>
+                    @endforeach
+                </div>
+                <p class="text-xs text-gray-500 mt-2">حداکثر ۲۰۰ نفر در هر مرحله. پس از ثبت، فهرست کارکنان باقی‌مانده نمایش داده می‌شود.</p>
+                <x-filament::button class="mt-4" wire:click="saveExecutors" wire:confirm="فقط کارکنان انتخاب‌شده به عنوان مسئول اجرا ثبت می‌شوند. ادامه می‌دهید؟">ثبت گروهی مسئولان انتخاب‌شده</x-filament::button>
+                @error('executorTargets')<p class="text-danger-600">{{ $message }}</p>@enderror
+            @endif
+        </x-filament::section>
         <x-filament::section heading="نگاشت فرم کمیسیون">
             <label>فرم موجود <select wire:model="templateId" class="rounded-md dark:bg-gray-800"><option value="">انتخاب فرم</option>@foreach ($templates as $id=>$title)<option value="{{ $id }}">{{ $title }}</option>@endforeach</select></label>
             <label>نام کمیسیون <input wire:model="commissionName" class="rounded-md dark:bg-gray-800"></label>
