@@ -115,4 +115,29 @@ class ManagementSecretariatEmployeeInboxTest extends TestCase
         $this->assertSame(100,$directive->fresh()->progress);
     }
 
+
+    public function test_manager_sees_latest_submission_and_required_decision_note_before_closing(): void
+    {
+        $company=Company::factory()->create();
+        $chair=$this->member($company,SecretariatRole::Chair);
+        $worker=$this->member($company,SecretariatRole::Executor);
+        $directive=$this->issue($company,$chair,$worker,'آزمون بررسی مدیر');
+        $flow=app(DirectiveWorkflow::class);
+        $directive=$flow->receive($worker,$directive);
+        $directive=$flow->start($worker,$directive);
+        $directive=$flow->submit($worker,$directive,'نتیجه مستند برای تصمیم مدیر');
+        $this->actingAs($chair);
+        Livewire::test(\App\Filament\Pages\ManagementDirectiveCreate::class)
+            ->assertSee('۱. سازمان و نحوه ارجاع')->assertSee('۲. شرح کار و معیار تحویل')
+            ->assertSee('۳. مسئولیت، اولویت و مهلت')->assertSee('هنگام صدور مستقیم الزامی');
+        Livewire::test(ManagementSecretariatDashboard::class)->call('openDirective',$directive->public_id)
+            ->assertSeeHtml('data-manager-directive-form')
+            ->assertSee('آخرین گزارش تحویل کار برای بررسی مدیر')->assertSee('نتیجه مستند برای تصمیم مدیر')
+            ->assertSee('تأیید نهایی و مختومه کردن')->assertSee('برای این اقدامات الزامی')
+            ->call('perform','close')->assertHasErrors(['note'=>'required'])
+            ->assertSee('متن گزارش یا دلیل اقدام را وارد کنید.')
+            ->set('note','گزارش مدیر بررسی و تأیید شد')->call('perform','close')->assertHasNoErrors();
+        $this->assertSame('closed',$directive->fresh()->status->value);
+    }
+
 }

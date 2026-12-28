@@ -7,11 +7,12 @@
             @endif
         </x-filament::section>
     @else
-    <div dir="rtl" style="display:grid;gap:1rem" x-data
+    <div dir="rtl" class="{{ $employeeView ? '' : 'secretariat-management-ui' }}" style="display:grid;gap:1rem" x-data
         x-on:secretariat-directive-opened.window="$nextTick(() => requestAnimationFrame(() => { const detail = document.getElementById('secretariat-directive-detail'); if (detail) { detail.focus({preventScroll:true}); detail.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}); } }))">
         @if($employeeView)
             @include('filament.pages.partials.secretariat-employee-inbox')
         @else
+        @include('filament.pages.partials.secretariat-management-styles')
         <x-filament::section>
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem">
                 <div>
@@ -34,7 +35,7 @@
             </div>
         </x-filament::section>
         <x-filament::section heading="فیلتر و خروجی گزارش">
-            <form wire:submit="applyFilters" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem">
+            <form wire:submit="applyFilters" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:.75rem">
                 <label>بازه ثبت دستور <select wire:model="filterDraft.period" class="rounded-md dark:bg-gray-800"><option value="all">همه زمان‌ها</option><option value="today">امروز</option><option value="week">از شنبه</option><option value="month">ماه شمسی جاری</option><option value="custom">بازه دلخواه شمسی</option></select></label>
                 <label>از تاریخ شمسی <input wire:model="filterDraft.from" placeholder="۱۴۰۵/۱۰/۰۱" class="rounded-md dark:bg-gray-800"></label>
                 <label>تا تاریخ شمسی <input wire:model="filterDraft.to" placeholder="۱۴۰۵/۱۰/۳۰" class="rounded-md dark:bg-gray-800"></label>
@@ -56,11 +57,10 @@
         @if ($selected)
             @include('filament.pages.partials.secretariat-selected-directive', ['directive' => $selected])
         @endif
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.75rem">
             @foreach (['open'=>'فعال','new'=>'منتظر دریافت','in_progress'=>'در حال انجام','overdue'=>'معوق','critical'=>'بحرانی','review'=>'منتظر تأیید من','closed'=>'مختومه'] as $key => $label)
                 <x-filament::section>
-                    <button class="text-sm text-gray-500" type="button" wire:click="filterState('{{ ['new'=>'issued','review'=>'review_mine'][$key] ?? $key }}')">{{ $label }}</button>
-                    <div style="font-size:1.8rem;font-weight:700;{{ in_array($key,['overdue','critical']) ? 'color:#dc2626' : '' }}">{{ \Illuminate\Support\Number::format($snapshot[$key]) }}</div>
+                    <button class="sm-kpi w-full text-start" type="button" aria-pressed="{{ ($this->activeFilters['state']??'all')=== (['new'=>'issued','review'=>'review_mine','in_progress'=>'in_progress','closed'=>'closed'][$key]??$key) ? 'true':'false' }}" wire:click="filterState('{{ ['new'=>'issued','review'=>'review_mine'][$key] ?? $key }}')"><span class="sm-help">{{ $label }}</span><strong style="{{ in_array($key,['overdue','critical']) ? 'color:var(--sm-danger)' : '' }}">{{ \Illuminate\Support\Number::toPersian($snapshot[$key]) }}</strong></button>
                 </x-filament::section>
             @endforeach
         </div>
@@ -73,7 +73,7 @@
             @endif
         </x-filament::section>
         <x-filament::section heading="کنترل کیفیت اجرا و زمان پاسخ">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.75rem">
                 @foreach(['registered'=>'ثبت‌شده','draft'=>'پیش‌نویس','cancelled'=>'لغوشده','blocked'=>'دارای مانع','awaiting_commission'=>'منتظر کمیسیون','awaiting_review'=>'منتظر بررسی','missing_assignee'=>'باز بدون مسئول','missing_deadline'=>'باز بدون مهلت','without_report'=>'فعال بدون گزارش','returned_events'=>'دفعات برگشت'] as $key=>$label)
                     <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-3"><span class="text-sm text-gray-500">{{ $label }}</span><div style="font-size:1.35rem;font-weight:700">{{ \Illuminate\Support\Number::format($snapshot[$key]) }}</div></div>
                 @endforeach
