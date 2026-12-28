@@ -33,6 +33,18 @@ class ManagementSecretariatDashboard extends Page
     protected static ?string $title = 'دبیرخانه هوشمند مدیریت';
     protected static ?int $navigationSort = 1;
 
+    public function mount(): void
+    {
+        $id=request()->query('directive');
+        if (is_string($id) && \Illuminate\Support\Str::isUuid($id) && static::canOperate()) {
+            $record=app(DirectiveAccess::class)->visible(Auth::user())->where('public_id',$id)->first();
+            if ($record) {
+                $this->companyFilter=(int)$record->company_id;
+                $this->openDirective($id);
+            }
+        }
+    }
+
     public ?int $companyFilter = null;
     #[Locked]
     public string $inboxFilter = 'active';
