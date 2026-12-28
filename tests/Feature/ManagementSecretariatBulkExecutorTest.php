@@ -65,4 +65,41 @@ class ManagementSecretariatBulkExecutorTest extends TestCase
         $this->assertDatabaseCount('secretariat_configuration_events',4);
         $this->assertCount(0,$setup->executorCandidates($operator,$company->id));
     }
+
+    public function test_unassigned_staff_need_explicit_company_confirmation_and_foreign_members_are_excluded(): void
+    {
+        $company=Company::factory()->create();
+        $other=Company::factory()->create();
+        $operator=User::factory()->create(['is_active'=>true]);
+        $operator->assignRole(Role::findOrCreate('admin'));
+        $role=Role::findOrCreate('staff-with-secretariat');
+        $role->givePermissionTo(Permission::findOrCreate('management-secretariat-dashboard.access'));
+        $candidate=User::factory()->create(['is_active'=>true,'department_id'=>null]);
+        $candidate->assignRole($role);
+        $foreign=User::factory()->create(['is_active'=>true,'department_id'=>null]);
+        $foreign->assignRole($role);
+        $noPermission=User::factory()->create(['is_active'=>true,'department_id'=>null]);
+        $setup=app(SecretariatSetup::class);
+        $setup->setMembership($operator,$other->id,$foreign->id,SecretariatRole::Executor,true);
+        $this->assertCount(0,$setup->executorCandidates($operator,$company->id));
+        $this->assertSame([$candidate->id],$setup->executorCandidates($operator,$company->id,true)->pluck('id')->all());
+        foreach([[$candidate->id,false],[$foreign->id,true],[$noPermission->id,true]] as [$id,$allow]) {
+            try {
+                $setup->enrollExecutors($operator,$company->id,[$id],$allow);
+                $this->fail('Invalid membership must not be created.');
+            } catch (ValidationException $e) { $this->assertArrayHasKey('executorTargets',$e->errors()); }
+            $this->assertDatabaseMissing('secretariat_memberships',['company_id'=>$company->id,'user_id'=>$id]);
+        }
+        $this->actingAs($operator);
+        Livewire::test(ManagementSecretariatSetup::class)->set('company',$company->id)
+            ->assertSet('includeUnassigned',false)->set('includeUnassigned',true)
+            ->call('selectAllExecutors')->assertSet('executorTargets',[(string)$candidate->id])
+            ->set('company',$other->id)->assertSet('includeUnassigned',false)->assertSet('executorTargets',[])
+            ->set('company',$company->id)->set('includeUnassigned',true)
+            ->call('selectAllExecutors')->call('saveExecutors')->assertSet('executorTargets',[]);
+        $this->assertDatabaseHas('secretariat_memberships',['company_id'=>$company->id,'user_id'=>$candidate->id,'role'=>'executor','is_active'=>true]);
+        $this->assertNull($candidate->fresh()->department_id);
+        $this->assertDatabaseMissing('secretariat_memberships',['company_id'=>$company->id,'user_id'=>$foreign->id]);
+    }
+
 }
