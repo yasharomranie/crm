@@ -41,9 +41,15 @@ final class SecretariatConversation
         if (preg_match('/^(سلام|درود|خسته نباشی|صبح بخیر|وقت بخیر)[!؟.\s]*$/u',$q)) {
             return $answer('hello','سلام! من دبیر پیگیری مدیریت هستم. از من درباره دستورهای معوق، موانع، کمیسیون‌ها و موارد نیازمند تصمیم بپرسید.');
         }
+        if (preg_match('/^(فقط\s+)?(فردا|پس فردا|امروز)[؟.\s]*$/u',$q) && in_array($last['mode']??null,['report','followup'],true) && !empty($last['query'])) {
+            // Carry forward the named scope, but replace the old deadline expression.
+            $previous=preg_replace('/(پس فردا|فردا|امروز|هفته آینده|هفته بعد|این هفته|این ماه)/u','',$last['query']);
+            return $answer('report','فقط موعد درخواستی را بررسی می‌کنم.',mb_substr(trim($previous).' با موعد '.$q,0,500));
+        }
         $periodExplicit=false;
+        $deadlineFocus=in_array(SecretariatQuestion::focus($q),SecretariatQuestion::DUE,true);
         foreach (['today'=>'امروز','week'=>'این هفته','month'=>'این ماه','all'=>'همه تاریخ'] as $value=>$label) {
-            if (str_contains($q,$label)) { $period=$value; $periodExplicit=true; break; }
+            if (!$deadlineFocus && str_contains($q,$label)) { $period=$value; $periodExplicit=true; break; }
         }
         $follow=preg_match('/^(فقط\s+)?(همین|همان|این موارد|این ها|اون ها|آن ها|جزئیات|بیشتر|حالا|فقط امروز|فقط این هفته|فقط این ماه)/u',$q);
         if ($follow && ($last['mode']??null)==='report' && !empty($last['query'])) {
@@ -56,7 +62,7 @@ final class SecretariatConversation
         if (!preg_match('/(دستور|گزارش|کار|معوق|عقب|بحرانی|فوری|مانع|مسدود|کمیسیون|تأیید|تایید|موعد|مسئول|عملکرد|وضعیت)/u',$q)) {
             return $answer('clarify','برای اینکه پاسخ دقیق بدهم، بگویید درباره کدام دستور، وضعیت یا واحد می‌پرسید. مثلاً «چه دستورهایی معوق‌اند؟».');
         }
-        return $answer('report','اطلاعات زیر را از دستورهای قابل مشاهده شما بررسی کردم.',$question);
+        return $answer('report',$deadlineFocus?'فقط دستورهای باز با سررسید خواسته‌شده را بررسی کردم.':'نتیجه دقیق درخواست شما از داده‌های مجاز CRM:', $question);
     }
 
     /** Evidence from the real existing reminder engine; no outbound delivery is initiated here. */
