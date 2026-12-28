@@ -9,6 +9,7 @@ use App\Domain\ManagementSecretariat\DirectiveExtras;
 use App\Domain\ManagementSecretariat\DirectiveReportQuery;
 use Livewire\WithFileUploads;
 use App\Models\ManagementDirective;
+use App\Enums\SecretariatRole;
 use Livewire\Attributes\Locked;
 use Filament\Notifications\Notification;
 use App\Models\SecretariatMembership;
@@ -33,13 +34,57 @@ class ManagementSecretariatDashboard extends Page
     protected static ?int $navigationSort = 1;
 
     public ?int $companyFilter = null;
+    #[Locked]
+    public string $inboxFilter = 'active';
     public array $filterDraft = ['period'=>'all','state'=>'all'];
     #[Locked]
     public array $activeFilters = ['period'=>'all','state'=>'all'];
     #[Locked]
     public int $resultPage = 1;
 
-    public function updatedCompanyFilter(): void { $this->resultPage=1; }
+    public function updatedCompanyFilter(): void
+    {
+        $this->resultPage=1;
+        $this->inboxFilter='active';
+        $this->closeDirective();
+    }
+
+    public function setInboxFilter(string $filter): void
+    {
+        abort_unless(static::canOperate(),403);
+        abort_unless(in_array($filter,['active','new','working','review','history'],true),422);
+        $this->inboxFilter=$filter;
+        $this->resultPage=1;
+    }
+
+    /** Mixed-role users retain the management layout unless filtering an executor-only company. */
+    public static function isEmployeeView(?int $company = null): bool
+    {
+        $user=Auth::user();
+        if (! $user || ! $user->is_active) { return false; }
+        $memberships=SecretariatMembership::where('user_id',$user->id)->where('is_active',true);
+        if (! (clone $memberships)->exists()) { return false; }
+        if (! (clone $memberships)->where('role','!=',SecretariatRole::Executor->value)->exists()) { return true; }
+        if ($company === null) { return false; }
+        $scoped=(clone $memberships)->where('company_id',$company);
+        return (clone $scoped)->exists() && ! (clone $scoped)->where('role','!=',SecretariatRole::Executor->value)->exists();
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return static::isEmployeeView() ? 'دستورهای من' : 'داشبورد مدیریتی';
+    }
+
+    public static function pendingNavigationCount(): int
+    {
+        if (! static::canAccess() || ! static::hasMembership()) { return 0; }
+        return app(DirectiveDashboard::class)->pendingReceiptCount(Auth::user());
+    }
+
+    public function getTitle(): string
+    {
+        return static::isEmployeeView($this->companyFilter) ? 'دستورهای کاری من' : 'دبیرخانه هوشمند مدیریت';
+    }
 
     public function filters(): array
     {
@@ -147,6 +192,14 @@ class ManagementSecretariatDashboard extends Page
         $this->newDue = '';
         $this->targetUser = $record->assigned_to;
         $this->linkedTask=$record->task_id;
+        $this->dispatch('secretariat-directive-opened');
+    }
+
+    public function closeDirective(): void
+    {
+        $this->selectedPublicId=null;
+        $this->reset('note','newDue','progress','linkedTask','targetUser','evidence','itemTitle','itemAssignee','itemDue');
+        $this->resetErrorBag();
     }
 
     private function selected(): ?ManagementDirective
@@ -199,6 +252,7 @@ class ManagementSecretariatDashboard extends Page
         $this->note = '';
         $this->newDue = '';
         Notification::make()->title('اقدام ثبت شد')->success()->send();
+        $this->dispatch('secretariat-inbox-changed');
     }
 
     public static function canAccess(): bool
@@ -231,6 +285,12 @@ class ManagementSecretariatDashboard extends Page
         if (! static::hasMembership()) {
             return ['hasMembership' => false];
         }
-        return ['hasMembership' => true, 'snapshot' => app(DirectiveDashboard::class)->snapshot(Auth::user(),$this->companyFilter,$this->activeFilters,$this->resultPage), 'selected' => $this->selected(), 'mySubtasks' => app(DirectiveExtras::class)->mySubtasks(Auth::user())->orderBy('due_at')->limit(50)->get()];
+        $employeeView=static::isEmployeeView($this->companyFilter);
+        $dashboard=app(DirectiveDashboard::class);
+        return ['hasMembership'=>true,'employeeView'=>$employeeView,
+            'snapshot'=>$employeeView ? null : $dashboard->snapshot(Auth::user(),$this->companyFilter,$this->activeFilters,$this->resultPage),
+            'inbox'=>$employeeView ? $dashboard->employeeInbox(Auth::user(),$this->companyFilter,$this->inboxFilter,$this->resultPage) : null,
+            'selected'=>$this->selected(),
+            'mySubtasks'=>app(DirectiveExtras::class)->mySubtasks(Auth::user())->orderBy('due_at')->limit(50)->get()];
     }
 }

@@ -7,7 +7,11 @@
             @endif
         </x-filament::section>
     @else
-    <div dir="rtl" style="display:grid;gap:1rem">
+    <div dir="rtl" style="display:grid;gap:1rem" x-data
+        x-on:secretariat-directive-opened.window="$nextTick(() => requestAnimationFrame(() => { const detail = document.getElementById('secretariat-directive-detail'); if (detail) { detail.focus({preventScroll:true}); detail.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}); } }))">
+        @if($employeeView)
+            @include('filament.pages.partials.secretariat-employee-inbox')
+        @else
         <x-filament::section>
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem">
                 <div>
@@ -50,7 +54,7 @@
             @error('to')<p class="text-danger-600">{{ $message }}</p>@enderror
         </x-filament::section>
         @if ($selected)
-            @include('filament.pages.partials.management-directive-detail', ['directive' => $selected])
+            @include('filament.pages.partials.secretariat-selected-directive', ['directive' => $selected])
         @endif
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem">
             @foreach (['open'=>'فعال','new'=>'منتظر دریافت','in_progress'=>'در حال انجام','overdue'=>'معوق','critical'=>'بحرانی','review'=>'منتظر تأیید من','closed'=>'مختومه'] as $key => $label)
@@ -178,6 +182,7 @@
                 @if ($this->resultPage*50<$snapshot['matching'])<x-filament::button wire:click="nextResults" color="gray">صفحه بعد</x-filament::button>@endif
             </div>
         </x-filament::section>
+        @endif
     </div>
     @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'dashboard'])
     @endif
