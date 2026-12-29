@@ -4,6 +4,10 @@ namespace App\Filament\Pages;
 
 use App\Domain\ManagementSecretariat\DirectiveAccess;
 use App\Domain\ManagementSecretariat\SecretariatAssistant;
+use App\Domain\ManagementSecretariat\SecretariatDirectiveAgent;
+use App\Domain\ManagementSecretariat\SecretariatDirectiveLookup;
+use App\Models\ManagementDirective;
+use Illuminate\Validation\ValidationException;
 use App\Filament\Pages\Concerns\HasAccessControlledPage;
 use App\Models\SecretariatMembership;
 use BackedEnum;
@@ -34,6 +38,7 @@ class ManagementSecretariatAssistant extends Page
         abort_unless(static::canAccess(),403);
         $companies=$this->companies();
         if ($companies->count()===1) { $this->company=(int)$companies->keys()->first(); }
+        $this->restoreDirectiveDraft();
     }
 
     private function companies()
@@ -54,7 +59,8 @@ class ManagementSecretariatAssistant extends Page
     public function updatedCompany(): void
     {
         $this->department=null; $this->assignee=null; $this->period='all';
-        $this->reset('question','asked','askedCompany','askedPeriod','askedFilters','suggestion','reply','aiStatus','scheduleCompany','followupPreview');
+        $this->reset('question','asked','askedCompany','askedPeriod','askedFilters','suggestion','reply','aiStatus','scheduleCompany','followupPreview','directiveRevision','directiveReceipt','targetQuery','targetId','targetFollowup');
+        $this->restoreDirectiveDraft();
     }
 
     #[Locked] public ?int $scheduleCompany=null;
@@ -65,13 +71,14 @@ class ManagementSecretariatAssistant extends Page
     public function newConversation(): void
     {
         $this->authorizedCompany();
-        session()->forget($this->historyKey());
+        session()->forget([$this->historyKey(),$this->draftKey()]);
         $this->updatedCompany();
     }
 
     public function quickQuestion(string $key): void
     {
         $this->authorizedCompany();
+        if ($this->directiveDraft()) { $this->reply='ابتدا پیش‌نویس دستور را تکمیل یا لغو کنید، سپس می‌توانید گزارش تازه بخواهید.'; return; }
         $question=\App\Domain\ManagementSecretariat\SecretariatConversation::QUESTIONS[$key]??null;
         abort_unless($question,422);
         $this->question=$question;
@@ -83,6 +90,9 @@ class ManagementSecretariatAssistant extends Page
         $this->authorizedCompany();
         $entry=session($this->historyKey(),[])[$index]??null;
         abort_unless(is_array($entry),404);
+        if ($this->directiveDraft() || in_array($entry['mode']??null,['directive','target_followup'],true)) {
+            $this->reply='پرسش اجرایی گذشته خودکار تکرار نمی‌شود. ابتدا پیش‌نویس را تکمیل یا لغو کنید؛ برای ثبت دستور تازه، گفت‌وگویی تازه آغاز کنید.'; return;
+        }
         // Replay the original question using current permissions, not stored results.
         $this->question=in_array($entry['mode']??null,['report','followup'],true)?($entry['query']?:$entry['asked']):$entry['asked'];
         $this->period=$entry['period']??'all';
@@ -104,13 +114,30 @@ class ManagementSecretariatAssistant extends Page
     {
         abort_unless(static::canAccess(),403);
         $data=Validator::make(['company'=>$this->company,'question'=>trim($this->question),'period'=>$this->period],[
-            'company'=>'required|integer','question'=>'required|string|max:500','period'=>'required|in:all,today,week,month'])->validate();
+            'company'=>'required|integer','question'=>'required|string|max:6000','period'=>'required|in:all,today,week,month'])->validate();
         $this->authorizedCompany();
+        $agent=app(SecretariatDirectiveAgent::class);
+        $draft=$this->directiveDraft();
+        if ($draft) {
+            $this->converseDirective($data['question']);
+            return;
+        }
+        $lookup=app(SecretariatDirectiveLookup::class)->request($data['question']);
+        if ($lookup) {
+            $this->askTarget($data['question'],$lookup);
+            return;
+        }
+        if ($agent->recognizes($data['question'])) {
+            $this->converseDirective($data['question']);
+            return;
+        }
+        Validator::make(['question'=>$data['question']],['question'=>'required|string|max:500'])->validate();
+        $this->reset('targetQuery','targetId','targetFollowup');
         $service=app(SecretariatAssistant::class);
         $history=session($this->historyKey(),[]);
         $conversation=app(\App\Domain\ManagementSecretariat\SecretariatConversation::class);
         $request=$conversation->interpret($data['question'],$history ? end($history) : null,$data['period']);
-        $this->reset('suggestion','reply','asked','askedFilters','askedCompany','aiStatus','scheduleCompany','followupPreview');
+        $this->reset('suggestion','reply','asked','askedFilters','askedCompany','aiStatus','scheduleCompany','followupPreview','directiveReceipt');
         $this->reply=$request['reply'];
         $entry=['asked'=>$data['question'],'mode'=>$request['mode'],'query'=>$request['query'],'period'=>$request['period']];
         if ($request['mode']==='schedule') {
@@ -138,10 +165,262 @@ class ManagementSecretariatAssistant extends Page
         $this->dispatch('secretariat-agent-reply', state: $this->scheduleCompany ? 'waiting' : (($request['mode']==='schedule' || ($result['scopeAmbiguous']??false) || in_array($this->aiStatus,['provider_failed','provider_unavailable'],true)) ? 'concerned' : 'answered'));
     }
 
+    #[Locked] public string $directiveRevision='';
+    #[Locked] public ?string $directiveReceipt=null;
+    #[Locked] public string $targetQuery='';
+    #[Locked] public ?string $targetId=null;
+    #[Locked] public bool $targetFollowup=false;
+
+    private function askTarget(string $question,array $request): void
+    {
+        $this->authorizedCompany();
+        abort_unless(!$this->directiveDraft(),403);
+        $this->resetDirectiveContext();
+        $this->targetQuery=$request['reference'];
+        $this->targetFollowup=$request['mode']==='followup';
+        $this->askedCompany=$this->company;
+        $rows=app(SecretariatDirectiveLookup::class)->find(Auth::user(),$this->company,$this->targetQuery);
+        $this->reply=$rows->isEmpty()?'دستور منطبق و قابل مشاهده در این سازمان پیدا نشد. عنوان دقیق یا شناسه دستور را بررسی کنید.'
+            :($rows->count()>1?'چند دستور با این عنوان در دسترس است؛ دستور مورد نظر را انتخاب کنید.':'وضعیت فعلی این دستور را از CRM بررسی کردم.');
+        if ($rows->count()===1) {
+            $this->targetId=$rows->first()->public_id;
+            if ($this->targetFollowup) $this->targetPreview($this->targetId);
+        }
+        $history=session($this->historyKey(),[]);
+        $history[]=['asked'=>$question,'mode'=>$this->targetFollowup?'target_followup':'target_status','query'=>'','period'=>'all'];
+        session()->put($this->historyKey(),array_slice($history,-12));
+        $this->question='';
+        $this->dispatch('secretariat-agent-reply',state:$this->followupPreview?'waiting':($rows->isEmpty()?'concerned':'answered'));
+    }
+
+    public function chooseTargetDirective(string $id): void
+    {
+        $this->authorizedCompany();
+        abort_unless(!$this->directiveDraft() && $this->targetQuery!=='' && $this->askedCompany===$this->company,403);
+        $rows=app(SecretariatDirectiveLookup::class)->find(Auth::user(),$this->company,$this->targetQuery);
+        abort_unless($rows->contains(fn($row)=>$row->public_id===$id),404);
+        $this->targetId=$id;
+        $this->followupPreview=[];
+        $this->reply='وضعیت فعلی دستور انتخاب‌شده را بررسی کردم.';
+        if ($this->targetFollowup) $this->targetPreview($id);
+        $this->dispatch('secretariat-agent-reply',state:$this->followupPreview?'waiting':'answered');
+    }
+
+    private function targetPreview(string $id): void
+    {
+        if (!app(DirectiveAccess::class)->canIssue(Auth::user(),$this->company)) {
+            $this->reply='وضعیت دستور قابل مشاهده است؛ برای درخواست پیگیری داخلی، نقش صادرکننده لازم است. هیچ پیامی ارسال نشد.';
+            return;
+        }
+        try {
+            $this->followupPreview=app(\App\Domain\ManagementSecretariat\SecretariatAgentFollowup::class)->preview(Auth::user(),$this->company,$id);
+            $this->reply='پیش‌نمایش پیگیری داخلی آماده شد؛ تا تأیید شما پیامی ثبت نمی‌شود.';
+        } catch (ValidationException $error) {
+            $this->followupPreview=[];
+            $this->reply=$error->validator->errors()->first().' هیچ پیامی ارسال نشد.';
+        }
+    }
+
+    public function prepareTargetFollowup(): void
+    {
+        $this->authorizedCompany();
+        abort_unless(!$this->directiveDraft() && $this->targetId && $this->targetQuery && $this->askedCompany===$this->company,403);
+        $rows=app(SecretariatDirectiveLookup::class)->find(Auth::user(),$this->company,$this->targetQuery);
+        abort_unless($rows->contains(fn($row)=>$row->public_id===$this->targetId),404);
+        $this->targetPreview($this->targetId);
+        $this->dispatch('secretariat-agent-reply',state:$this->followupPreview?'waiting':'concerned');
+    }
+
+
+    private function draftKey(): string
+    {
+        return 'secretariat.agent.directive.'.Auth::id().'.'.(int)$this->company;
+    }
+
+    private function directiveDraft(): ?array
+    {
+        $draft=session($this->draftKey());
+        if (!app(SecretariatDirectiveAgent::class)->valid(Auth::user(),(int)$this->company,$draft)) {
+            session()->forget($this->draftKey());
+            return null;
+        }
+        return $draft;
+    }
+
+    private function restoreDirectiveDraft(): void
+    {
+        if (!$this->company) return;
+        $draft=$this->directiveDraft();
+        if ($draft) {
+            $this->directiveRevision=$draft['revision'];
+            $this->reply=app(SecretariatDirectiveAgent::class)->prompt($draft);
+            return;
+        }
+        // Only the operation public ID, never its results or participants, is
+        // remembered. Re-query the visible record after a refresh before
+        // presenting any success receipt.
+        $history=session($this->historyKey(),[]);
+        $latest=$history?end($history):null;
+        $id=$latest['receipt']??null;
+        if (is_string($id) && app(SecretariatDirectiveAgent::class)->allowed(Auth::user(),$this->company)
+            && app(DirectiveAccess::class)->visible(Auth::user())->where('company_id',$this->company)->where('issued_by',Auth::id())->where('public_id',$id)->exists()) {
+            $this->directiveReceipt=$id;
+            $this->reply='دستور ثبت شده است. وضعیت فعلی آن را در کارت زیر می‌بینید.';
+        } elseif (($latest['mode']??null)==='directive' && !$id) {
+            // Expired or revoked drafts must never look like current previews.
+            $this->reply=($latest['terminal']??false) && is_string($latest['reply']??null) ? $latest['reply'] : 'پیش‌نویس این گفت‌وگو دیگر فعال نیست. برای ثبت تازه، دستور جدیدی آغاز کنید.';
+        }
+    }
+
+    private function rememberDirectiveMessage(string $message): void
+    {
+        $history=session($this->historyKey(),[]);
+        $history[]=['asked'=>$message,'mode'=>'directive','query'=>'','period'=>'all'];
+        session()->put($this->historyKey(),array_slice($history,-12));
+    }
+
+    private function rememberDirectiveReply(?string $receipt=null,bool $terminal=false): void
+    {
+        $history=session($this->historyKey(),[]);
+        $last=array_key_last($history);
+        if ($last===null || ($history[$last]['mode']??null)!=='directive') return;
+        // These are deterministic guidance strings, not queried data or model
+        // output. A successful receipt is rendered only after a fresh query.
+        if ($receipt) $history[$last]['receipt']=$receipt;
+        else { $history[$last]['reply']=$this->reply; $history[$last]['terminal']=$terminal; }
+        session()->put($this->historyKey(),$history);
+    }
+
+    private function resetDirectiveContext(): void
+    {
+        $this->reset('suggestion','asked','askedFilters','askedCompany','aiStatus','scheduleCompany','followupPreview','directiveReceipt','targetQuery','targetId','targetFollowup');
+    }
+
+    private function storeDirectiveDraft(array $draft): void
+    {
+        if ($draft['cancelled']??false) {
+            session()->forget($this->draftKey());
+            $this->directiveRevision='';
+            $this->reply='پیش‌نویس دستور لغو شد؛ هیچ دستور یا پیامی ثبت نشد.';
+            $this->rememberDirectiveReply(terminal:true);
+            $this->dispatch('secretariat-agent-reply',state:'idle');
+            return;
+        }
+        $agent=app(SecretariatDirectiveAgent::class);
+        session()->put($this->draftKey(),$draft);
+        $this->directiveRevision=$draft['revision'];
+        $this->reply=$agent->prompt($draft);
+        $this->rememberDirectiveReply();
+        $this->dispatch('secretariat-agent-reply',state:$agent->stage($draft)==='ready'?'waiting':($draft['notice']?'concerned':'answered'));
+    }
+
+    private function assertCurrentDraft(): array
+    {
+        $this->authorizedCompany();
+        abort_unless(app(SecretariatDirectiveAgent::class)->allowed(Auth::user(),$this->company),403);
+        $draft=$this->directiveDraft();
+        if (!$draft || !hash_equals($draft['revision'],$this->directiveRevision)) {
+            throw ValidationException::withMessages(['question'=>'پیش‌نویس منقضی یا در تب دیگری تغییر کرده است. صفحه را تازه‌سازی کنید؛ هیچ عملیات تازه‌ای انجام نشد.']);
+        }
+        return $draft;
+    }
+
+    public function startDirective(): void
+    {
+        $this->authorizedCompany();
+        $this->converseDirective('یک دستور ثبت کن');
+    }
+
+    private function converseDirective(string $message): void
+    {
+        $this->authorizedCompany();
+        $agent=app(SecretariatDirectiveAgent::class);
+        $this->resetDirectiveContext();
+        $this->rememberDirectiveMessage($message);
+        if (!$agent->allowed(Auth::user(),$this->company)) {
+            $this->reply='ثبت دستور برای این سازمان به مجوز صفحه ثبت و نقش صادرکننده نیاز دارد. هیچ دستوری ثبت نشد.';
+            $this->rememberDirectiveReply(terminal:true);
+            $this->question='';
+            $this->dispatch('secretariat-agent-reply',state:'concerned');
+            return;
+        }
+        $draft=$this->directiveDraft();
+        if ($draft) {
+            $this->assertCurrentDraft();
+            if ($agent->recognizes($message)) {
+                $this->reply='پیش‌نویس ناتمامی دارید. ابتدا آن را تکمیل یا لغو کنید.';
+                $this->rememberDirectiveReply();
+                $this->question='';
+                return;
+            }
+            $draft=$agent->advance(Auth::user(),$this->company,$draft,$message);
+        } else {
+            $draft=$agent->begin(Auth::user(),$this->company,$message);
+        }
+        $this->question='';
+        $this->storeDirectiveDraft($draft);
+    }
+
+    public function selectDirectiveOption(string $field,string $value): void
+    {
+        $draft=$this->assertCurrentDraft();
+        $agent=app(SecretariatDirectiveAgent::class);
+        $next=$agent->choose(Auth::user(),$this->company,$draft,$field,$value);
+        // Do not cache queried participant or commission names in history.
+        $label=in_array($field,['route','priority','confidential'],true)
+            ? ($agent->choices(Auth::user(),$this->company,$field)[$value]??'گزینه انتخاب‌شده')
+            : 'انتخاب '.SecretariatDirectiveAgent::LABELS[$field].' از گزینه‌های مجاز';
+        $this->rememberDirectiveMessage($label);
+        $this->storeDirectiveDraft($next);
+    }
+
+    public function editDirectiveField(string $field): void
+    {
+        $draft=$this->assertCurrentDraft();
+        $agent=app(SecretariatDirectiveAgent::class);
+        $next=$agent->edit(Auth::user(),$this->company,$draft,$field);
+        $this->rememberDirectiveMessage('اصلاح '.SecretariatDirectiveAgent::LABELS[$field]);
+        $this->storeDirectiveDraft($next);
+    }
+
+    public function deferDirectiveDue(): void
+    {
+        $draft=$this->assertCurrentDraft();
+        abort_unless(($draft['values']['route']??null)==='commission' && app(SecretariatDirectiveAgent::class)->stage($draft)==='due_at',422);
+        $this->converseDirective('موعد را کمیسیون تعیین کند');
+    }
+
+    public function cancelDirective(): void
+    {
+        $draft=$this->assertCurrentDraft();
+        $this->rememberDirectiveMessage('لغو پیش‌نویس دستور');
+        $this->storeDirectiveDraft(app(SecretariatDirectiveAgent::class)->advance(Auth::user(),$this->company,$draft,'لغو'));
+    }
+
+    public function confirmDirective(): void
+    {
+        $draft=$this->assertCurrentDraft();
+        abort_unless(app(SecretariatDirectiveAgent::class)->stage($draft)==='ready',422);
+        try {
+            $directive=app(SecretariatDirectiveAgent::class)->execute(Auth::user(),$this->company,$draft);
+        } catch (ValidationException $error) {
+            $this->reply='دستور ثبت نشد: '.$error->validator->errors()->first().' اطلاعات را اصلاح و دوباره بررسی کنید.';
+            $this->dispatch('secretariat-agent-reply',state:'concerned');
+            return;
+        }
+        session()->forget($this->draftKey());
+        $this->directiveRevision='';
+        $this->directiveReceipt=$directive->public_id;
+        $this->rememberDirectiveMessage('تأیید نهایی ثبت دستور');
+        $this->reply=$draft['values']['route']==='commission'?'دستور ثبت شد و در صف کمیسیون قرار گرفت.':'دستور واقعاً صادر شد و در کارتابل مسئول قرار گرفت.';
+        $this->rememberDirectiveReply($directive->public_id);
+        $this->dispatch('secretariat-agent-reply',state:'success');
+    }
+
     public function prepareFollowup(string $id): void
     {
         $this->authorizedCompany();
-        abort_unless($this->askedCompany===$this->company,403);
+        abort_unless(!$this->directiveDraft() && $this->askedCompany===$this->company,403);
         $this->followupPreview=app(\App\Domain\ManagementSecretariat\SecretariatAgentFollowup::class)->preview(Auth::user(),$this->company,$id);
         $this->scheduleCompany=null;
         $this->dispatch('secretariat-agent-reply', state: 'waiting');
@@ -150,7 +429,7 @@ class ManagementSecretariatAssistant extends Page
     public function confirmFollowup(): void
     {
         $this->authorizedCompany();
-        abort_unless($this->askedCompany===$this->company && $this->followupPreview,403);
+        abort_unless(!$this->directiveDraft() && $this->askedCompany===$this->company && $this->followupPreview,403);
         $sent=app(\App\Domain\ManagementSecretariat\SecretariatAgentFollowup::class)->send(Auth::user(),$this->company,$this->followupPreview);
         $this->followupPreview=[];
         $this->reply=$sent?'درخواست پیگیری در کارتابل مسئول ثبت شد و رویداد آن در تاریخچه دستور ذخیره شد. پیامک یا بله ارسال نشد.':'امروز برای همین دستور یادآوری داخلی ثبت شده؛ ارسال تکراری انجام نشد.';
@@ -168,7 +447,7 @@ class ManagementSecretariatAssistant extends Page
     public function confirmDailyReport(): void
     {
         $this->authorizedCompany();
-        abort_unless($this->scheduleCompany===$this->company && ManagementSecretariatReports::canAccess(),403);
+        abort_unless(!$this->directiveDraft() && $this->scheduleCompany===$this->company && ManagementSecretariatReports::canAccess(),403);
         $user=Auth::user();
         $company=$this->company;
         $name='دبیر هوشمند: خلاصه روزانه';
@@ -222,7 +501,23 @@ class ManagementSecretariatAssistant extends Page
         $canFollowup=$valid && app(DirectiveAccess::class)->canIssue(Auth::user(),$this->company);
         $previewVisible=$canFollowup && $result && $this->followupPreview &&
             $result['rows']->contains(fn($row)=>$row->public_id===$this->followupPreview['id']);
-        return compact('companies','choices','result','history','operations','scopeChanged','canFollowup','previewVisible','followupDesk');
+        $agent=app(SecretariatDirectiveAgent::class);
+        $targetRows=collect();
+        if ($valid && $this->targetQuery!=='' && $this->askedCompany===$this->company) {
+            $targetRows=app(SecretariatDirectiveLookup::class)->find(Auth::user(),$this->company,$this->targetQuery);
+            if ($this->targetId) $targetRows=$targetRows->filter(fn($row)=>$row->public_id===$this->targetId)->values();
+        }
+        $targetPreviewVisible=$canFollowup && $this->targetId && $this->followupPreview
+            && $targetRows->contains(fn($row)=>$row->public_id===$this->followupPreview['id']);
+        $canCreateDirective=$valid && $agent->allowed(Auth::user(),$this->company);
+        $draft=$canCreateDirective?$this->directiveDraft():null;
+        $draftStale=$draft && !hash_equals($draft['revision'],$this->directiveRevision);
+        $draftStage=$draft && !$draftStale?$agent->stage($draft):null;
+        $draftRows=$draftStage?$agent->preview(Auth::user(),$this->company,$draft):[];
+        $draftOptions=$draftStage?array_slice($agent->choices(Auth::user(),$this->company,$draftStage),0,30,true):[];
+        $receipt=$canCreateDirective && $this->directiveReceipt
+            ? app(DirectiveAccess::class)->visible(Auth::user())->where('company_id',$this->company)->where('issued_by',Auth::id())->where('public_id',$this->directiveReceipt)->first():null;
+        return compact('companies','choices','result','history','operations','scopeChanged','canFollowup','previewVisible','followupDesk','canCreateDirective','draft','draftStale','draftStage','draftRows','draftOptions','receipt','targetRows','targetPreviewVisible');
     }
 }
 

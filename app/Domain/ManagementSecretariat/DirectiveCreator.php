@@ -8,6 +8,7 @@ use App\Models\ManagementDirective;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -16,8 +17,9 @@ final class DirectiveCreator
     public function __construct(private readonly DirectiveAccess $access) {}
 
     /** Create only validated direct drafts or issued instructions. Never accepts arbitrary status or owner. */
-    public function create(User $actor, array $input, bool $issue = false): ManagementDirective
+    public function create(User $actor, array $input, bool $issue = false, ?string $operationId = null): ManagementDirective
     {
+        abort_unless($operationId === null || Str::isUuid($operationId), 422);
         $data = Validator::make($input, [
             'company_id' => ['required', 'integer', 'exists:companies,id'],
             'department_id' => ['nullable', 'integer', 'exists:departments,id'],
@@ -31,7 +33,7 @@ final class DirectiveCreator
             'due_at' => [$issue ? 'required' : 'nullable', 'date', 'after:now'],
         ])->validate();
 
-        return DB::transaction(function () use ($actor, $data, $issue): ManagementDirective {
+        return DB::transaction(function () use ($actor, $data, $issue, $operationId): ManagementDirective {
             $companyId = (int) $data['company_id'];
             $member = $this->access->membership($actor, $companyId);
             abort_unless($member?->role->canIssue(), 403);
@@ -51,6 +53,7 @@ final class DirectiveCreator
                 throw ValidationException::withMessages(['assigned_to' => 'صادرکننده نمی‌تواند مسئول اجرای قابل تأیید توسط خودش باشد.']);
             }
             $directive = ManagementDirective::forceCreate([
+                'public_id' => $operationId,
                 'company_id' => $companyId,
                 'department_id' => $data['department_id'] ?? null,
                 'assigned_to' => $data['assigned_to'] ?? null,
