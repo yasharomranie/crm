@@ -46,7 +46,7 @@ class ManagementSecretariatMenuPermissionTest extends TestCase
         $this->assertSame(SecretariatRole::Executor,app(DirectiveAccess::class)->membership($viewer,$company->id)->role);
         $this->assertFalse(app(DirectiveAccess::class)->canIssue($viewer,$company->id));
         $this->assertFalse(app(DirectiveAccess::class)->canIssue($admin,$company->id));
-        $this->actingAs($viewer)->get('/admin/management-secretariat-dashboard')->assertOk()->assertSee('مرکز کنترل دستورات مدیریت')->assertDontSee('مجوز ورود به ماژول دارید');
+        $this->actingAs($viewer)->get('/admin/management-secretariat-dashboard')->assertOk()->assertSee('دستورهای من')->assertDontSee('مرکز کنترل دستورات مدیریت')->assertDontSee('عملکرد واحدها')->assertDontSee('مجوز ورود به ماژول دارید');
 
         foreach ([$admin,$operator,$outsider] as $actor) {
             try {

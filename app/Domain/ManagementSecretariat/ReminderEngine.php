@@ -38,7 +38,26 @@ final class ReminderEngine
                                     $current=ManagementDirective::whereKey($record->id)->lockForUpdate()->first();
                                     if (!$current) { return 0; }
                                     $n=0;
-                                    foreach ($this->candidates($current,$setting,$now) as [$recipientId,$kind,$window]) {
+                                    $candidates=$this->candidates($current,$setting,$now);
+                                    // A pending reminder that no longer matches the current workflow
+                                    // must not suppress a new actionable reminder. Never replace a
+                                    // claimed or attempted delivery: the daily cap still applies.
+                                    $currentKeys=[];
+                                    foreach ($candidates as [$recipientId,$kind,$window]) {
+                                        $currentKeys[(int)$recipientId.'|'.$kind.'|'.$window]=true;
+                                    }
+                                    Outbox::where('directive_id',$current->id)->where('state','pending')
+                                        ->whereIn('kind',FollowupPolicy::RECURRING)->chunkById(100,function($rows) use ($currentKeys,$now): void {
+                                            foreach ($rows as $row) {
+                                                $key=(int)$row->recipient_id.'|'.$row->kind.'|'.$row->window_key;
+                                                if (!isset($currentKeys[$key])) {
+                                                    Outbox::whereKey($row->id)->where('state','pending')->update([
+                                                        'state'=>'skipped','result_code'=>'stale','resolved_at'=>$now,
+                                                    ]);
+                                                }
+                                            }
+                                        });
+                                    foreach ($candidates as [$recipientId,$kind,$window]) {
                                         $recipient=User::find($recipientId);
                                         if (!$recipient || !$recipient->can('management-secretariat-dashboard.access') || !$this->access->canView($recipient,$current)) { continue; }
                                         foreach ($this->channels($setting,$recipient) as $channel) {
