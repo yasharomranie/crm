@@ -1,6 +1,8 @@
 <x-filament-panels::page>
-<div class="secretariat-management-ui" dir="rtl">
-@include('filament.pages.partials.secretariat-management-styles')
+    <div class="secretariat-app" dir="rtl" data-secretariat-page="assistant">
+        @include('filament.pages.partials.secretariat-mobile-styles')
+        <div class="sm-content">
+<div class="sm-chat-page" dir="rtl">
 @include('filament.pages.partials.secretariat-agent-styles')
 @php
 $validCompany = $operations !== null;
@@ -22,7 +24,7 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
     </aside>
     <main class="sa-main">
         <header class="sa-header">
-            <button type="button" class="sa-icon sa-mobile-history" x-on:click="rail = true" :aria-expanded="rail" aria-label="تاریخچه گفت‌وگو">☰</button>
+            <button type="button" class="sa-icon sa-mobile-history" x-on:click="rail = true" :aria-expanded="rail" aria-label="تاریخچه گفت‌وگو"><x-heroicon-o-bars-3 class="sa-header-icon" aria-hidden="true" /></button>
             <div class="sa-avatar" aria-hidden="true" wire:key="secretariat-persistent-mascot" :data-mood="mood" wire:loading.class="sa-busy" wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport">
                 <div class="sa-face-stack">
                     @foreach(['idle'=>'mascot-triangle-v1.webp','listening'=>'mascot-triangle-listening-v1.webp','thinking'=>'mascot-triangle-thinking-v1.webp','working'=>'mascot-triangle-working-v1.webp','success'=>'mascot-triangle-success-v1.webp','concerned'=>'mascot-triangle-concerned-v1.webp'] as $face=>$assetFile)
@@ -36,7 +38,7 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
                 <span style="display:none" wire:loading wire:target="ask,quickQuestion,revisit,prepareFollowup" role="status">در حال بررسی درخواست…</span>
                 <span style="display:none" wire:loading wire:target="confirmFollowup,confirmDailyReport" role="status">در حال انجام عملیات تأییدشده…</span>
             </div>
-            <div class="sa-header-actions"><button class="sa-icon" type="button" x-on:click="settings = !settings; operationsOpen = false" :aria-expanded="settings" aria-label="تنظیمات و محدوده سازمان">⚙</button><button class="sa-icon" type="button" x-on:click="operationsOpen = !operationsOpen; settings = false" :aria-expanded="operationsOpen" aria-label="میز عملیات دبیر">⋯</button></div>
+            <div class="sa-header-actions"><button class="sa-icon" type="button" x-on:click="settings = !settings; operationsOpen = false" :aria-expanded="settings" aria-label="تنظیمات و محدوده سازمان"><x-heroicon-o-cog-6-tooth class="sa-header-icon" aria-hidden="true" /></button><button class="sa-icon" type="button" x-on:click="operationsOpen = !operationsOpen; settings = false" :aria-expanded="operationsOpen" aria-label="میز عملیات دبیر"><x-heroicon-o-ellipsis-horizontal class="sa-header-icon" aria-hidden="true" /></button></div>
         </header>
         <div class="sa-scope" x-cloak x-show="settings || {{ $validCompany ? 'false' : 'true' }}">
             <div class="sa-drawer-title"><strong>محدوده گفت‌وگو</strong><button class="sa-icon sa-close" type="button" x-on:click="settings = false" aria-label="بستن تنظیمات">×</button></div>
@@ -60,7 +62,7 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
                 <p>من کنار شما هستم تا کارها از قلم نیفتند. درباره دستورها، پیگیری‌ها یا گزارش‌ها از من بپرسید.</p>
                 <div class="sa-quick">
                     @foreach(['overdue'=>'دستورهای عقب‌افتاده','review'=>'منتظر تصمیم من','without_report'=>'بدون گزارش','operations'=>'وضعیت پیگیری خودکار','commission'=>'وضعیت کمیسیون‌ها','all'=>'خلاصه عملکرد','daily'=>'برنامه گزارش روزانه'] as $key=>$label)
-                    <button type="button" wire:click="quickQuestion('{{ $key }}')" wire:loading.attr="disabled" @disabled(!$validCompany)>{{ $label }} <span aria-hidden="true">↗</span></button>
+                    <button type="button" wire:click="quickQuestion('{{ $key }}')" wire:loading.attr="disabled" @disabled(!$validCompany)>{{ $label }} <x-heroicon-o-arrow-up-left class="sa-quick-icon" aria-hidden="true" /></button>
                     @endforeach
                 </div>
             </div>
@@ -144,7 +146,7 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
         @if($latest && $validCompany)<div class="sa-suggestions"><button type="button" wire:click="quickQuestion('overdue')" wire:loading.attr="disabled">کارهای عقب‌افتاده</button><button type="button" wire:click="quickQuestion('review')" wire:loading.attr="disabled">منتظر تصمیم من</button><button type="button" wire:click="quickQuestion('operations')" wire:loading.attr="disabled">پیگیری خودکار</button></div>@endif
         <form wire:submit="ask" class="sa-composer">
             <label for="sa-question" class="sa-sr">پیام شما به دبیر</label>
-            <textarea id="sa-question" rows="2" wire:model="question" x-on:input="$dispatch('secretariat-agent-typing')" x-on:keydown.enter="if (!$event.shiftKey && !$event.isComposing && $el.value.trim() && !$el.form.querySelector('button[type=submit]').disabled) { $event.preventDefault(); $el.form.requestSubmit() }" maxlength="500" placeholder="از دبیر هوشمند بپرسید…" @disabled(!$validCompany)></textarea>
+            <textarea id="sa-question" rows="1" wire:model="question" x-on:input="$dispatch('secretariat-agent-typing')" x-on:keydown.enter="if (!$event.shiftKey && !$event.isComposing && $el.value.trim() && !$el.form.querySelector('button[type=submit]').disabled) { $event.preventDefault(); $el.form.requestSubmit() }" maxlength="500" placeholder="از دبیر هوشمند بپرسید…" @disabled(!$validCompany)></textarea>
             <button type="submit" class="sa-send" wire:loading.attr="disabled" wire:target="ask,quickQuestion,revisit" @disabled(!$validCompany) aria-label="ارسال پیام"><span aria-hidden="true">↑</span></button>
             @foreach($errors->all() as $error)<p role="alert" class="sa-warning">{{ $error }}</p>@endforeach
         </form>
@@ -168,5 +170,8 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
 </div>
 </div>
 @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'assistant'])
+        </div>
+        @include('filament.pages.partials.secretariat-mobile-nav',['active'=>'assistant'])
+    </div>
 </x-filament-panels::page>
 

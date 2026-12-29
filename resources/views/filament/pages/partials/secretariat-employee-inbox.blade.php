@@ -9,7 +9,7 @@
         @endif
     </div>
 </x-filament::section>
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:.5rem">
+<div class="sm-employee-filters" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:.5rem">
     @foreach(['active'=>'کارهای باز','new'=>'دستور جدید','working'=>'در حال انجام','review'=>'منتظر تأیید','history'=>'سوابق'] as $value=>$label)
         <button type="button" wire:key="inbox-filter-{{ $value }}" wire:click="setInboxFilter('{{ $value }}')" aria-pressed="{{ $this->inboxFilter===$value?'true':'false' }}" class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm" style="padding:.85rem;text-align:right;{{ $this->inboxFilter===$value?'outline:2px solid #d97706;outline-offset:-2px;':'' }}">
             <span class="text-sm">{{ $label }}</span>

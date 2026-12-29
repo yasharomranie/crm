@@ -86,4 +86,15 @@ class ManagementSecretariatAgentConversationTest extends TestCase
         $this->assertSame(1,$agent->operations($one,$company->id)['counts']['accepted']);
         $this->assertSame(2,$agent->operations($chair,$company->id)['counts']['accepted']);
     }
+    public function test_colloquial_tell_me_question_is_read_only_not_external_action(): void
+    {
+        $agent=app(SecretariatConversation::class);
+        foreach (['کارهای عقب افتاده رو بگو','وضعیت کارهای معوق را به من بگو','کارهای بحرانی رو بگو'] as $question) {
+            $this->assertSame('report',$agent->interpret($question,null,'all')['mode']);
+        }
+        foreach (['به مدیر وضعیت کارهای معوق را بگو','دستور جدید ثبت کن و وضعیت گزارش رو بگو','گزارش امروز رو بفرست'] as $question) {
+            $this->assertSame('action',$agent->interpret($question,null,'all')['mode']);
+        }
+    }
+
 }

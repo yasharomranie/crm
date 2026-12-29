@@ -1,4 +1,7 @@
 <x-filament-panels::page>
+    <div class="secretariat-app" dir="rtl" data-secretariat-page="create">
+        @include('filament.pages.partials.secretariat-mobile-styles')
+        <div class="sm-content">
     <div class="secretariat-management-ui" dir="rtl">
         @include('filament.pages.partials.secretariat-management-styles')
         <div class="sm-card">
@@ -18,5 +21,8 @@
             </section>
         </form>
         @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'create'])
+    </div>
+        </div>
+        @include('filament.pages.partials.secretariat-mobile-nav',['active'=>'create'])
     </div>
 </x-filament-panels::page>
