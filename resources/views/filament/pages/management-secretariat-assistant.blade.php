@@ -8,12 +8,13 @@ $counts = $operations['counts'] ?? [];
 $latest = $history ? end($history) : null;
 $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTIONS;
 @endphp
-<div class="sa-shell">
-    <aside class="sa-rail" aria-label="تاریخچه گفت‌وگو">
-        <div class="sa-rail-head"><strong>گفت‌وگوهای من</strong><span>این نشست</span></div>
-        <button class="sa-new" type="button" wire:click="newConversation" wire:loading.attr="disabled" @disabled(!$validCompany)>＋ گفت‌وگوی تازه</button>
+<div class="sa-shell" x-data="{ rail: false, settings: false, operationsOpen: false, mood: 'idle', timer: null, react(state) { clearTimeout(this.timer); this.mood = state; if (['listening','success','concerned','answered'].includes(state)) this.timer = setTimeout(() => { this.mood = 'idle' }, state === 'success' ? 3500 : 2400) } }" x-on:secretariat-agent-reply.window="react($event.detail.state || 'idle')" x-on:keydown.escape.window="rail = false; settings = false; operationsOpen = false" x-on:secretariat-agent-typing.window="react('listening')">
+    <button class="sa-overlay" type="button" x-cloak x-show="rail || settings || operationsOpen" x-on:click="rail = false; settings = false; operationsOpen = false" aria-label="بستن پنل"></button>
+    <aside class="sa-rail" :class="{ 'sa-rail-open': rail }" aria-label="تاریخچه گفت‌وگو">
+        <div class="sa-rail-head"><strong>گفت‌وگوهای من</strong><button class="sa-icon sa-close" type="button" x-on:click="rail = false" aria-label="بستن تاریخچه">×</button></div>
+        <button class="sa-new" type="button" wire:click="newConversation" x-on:click="rail = false; react('idle')" wire:loading.attr="disabled" @disabled(!$validCompany)>＋ گفت‌وگوی تازه</button>
         @forelse(array_reverse($history,true) as $index=>$entry)
-            <button type="button" class="sa-history" wire:key="history-{{ $index }}" wire:click="revisit({{ $index }})" wire:loading.attr="disabled">{{ \Illuminate\Support\Str::limit($entry['asked'],80) }}</button>
+            <button type="button" class="sa-history" wire:key="history-{{ $index }}" wire:click="revisit({{ $index }})" x-on:click="rail = false" wire:loading.attr="disabled">{{ \Illuminate\Support\Str::limit($entry['asked'],80) }}</button>
         @empty
             <p class="sa-muted">گفت‌وگوی تازه‌ای را آغاز کنید.</p>
         @endforelse
@@ -21,16 +22,26 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
     </aside>
     <main class="sa-main">
         <header class="sa-header">
-            <div class="sa-avatar" aria-hidden="true" wire:key="secretariat-persistent-mascot" wire:loading.class="sa-is-thinking" wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport">
-                <img class="sa-idle" src="{{ asset('icons/mascot-triangle-v1.webp') }}" alt="" width="58" height="58" loading="eager" decoding="async">
-                <i class="sa-mascot-signal"><b></b><b></b><b></b></i>
+            <button type="button" class="sa-icon sa-mobile-history" x-on:click="rail = true" :aria-expanded="rail" aria-label="تاریخچه گفت‌وگو">☰</button>
+            <div class="sa-avatar" aria-hidden="true" wire:key="secretariat-persistent-mascot" :data-mood="mood" wire:loading.class="sa-busy" wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport">
+                <div class="sa-face-stack">
+                    @foreach(['idle'=>'mascot-triangle-v1.webp','listening'=>'mascot-triangle-listening-v1.webp','thinking'=>'mascot-triangle-thinking-v1.webp','working'=>'mascot-triangle-working-v1.webp','success'=>'mascot-triangle-success-v1.webp','concerned'=>'mascot-triangle-concerned-v1.webp'] as $face=>$assetFile)
+                    <img class="sa-face sa-face-{{ $face }}" src="{{ asset('icons/'.$assetFile) }}" alt="" width="84" height="84" loading="eager" decoding="async" wire:key="dabir-face-{{ $face }}">
+                    @endforeach
+                    <span class="sa-work-flag" style="display:none" wire:loading wire:target="confirmFollowup,confirmDailyReport"></span>
+                </div>
             </div>
-            <div class="sa-identity"><strong>دبیر هوشمند</strong><span wire:loading.remove wire:target="ask,quickQuestion,revisit">دستیار پیگیری مدیریت</span><span wire:loading wire:target="ask,quickQuestion,revisit" role="status">در حال بررسی درخواست…</span></div>
-            <span class="sa-tag">FarsiWP</span>
+            <div class="sa-identity"><strong>دبیر هوشمند</strong>
+                <span wire:loading.remove wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport" role="status"><i class="sa-online-dot"></i><span x-text="({idle:'آماده‌ام، در کنارتان هستم',listening:'گوش می‌دهم…',waiting:'منتظر تأیید شما',success:'انجام شد!',concerned:'نیاز به توجه شما',answered:'پاسخ آماده است'})[mood] || 'آماده‌ام'">آماده‌ام</span></span>
+                <span style="display:none" wire:loading wire:target="ask,quickQuestion,revisit,prepareFollowup" role="status">در حال بررسی درخواست…</span>
+                <span style="display:none" wire:loading wire:target="confirmFollowup,confirmDailyReport" role="status">در حال انجام عملیات تأییدشده…</span>
+            </div>
+            <div class="sa-header-actions"><button class="sa-icon" type="button" x-on:click="settings = !settings; operationsOpen = false" :aria-expanded="settings" aria-label="تنظیمات و محدوده سازمان">⚙</button><button class="sa-icon" type="button" x-on:click="operationsOpen = !operationsOpen; settings = false" :aria-expanded="operationsOpen" aria-label="میز عملیات دبیر">⋯</button></div>
         </header>
-        <div class="sa-scope">
+        <div class="sa-scope" x-cloak x-show="settings || {{ $validCompany ? 'false' : 'true' }}">
+            <div class="sa-drawer-title"><strong>محدوده گفت‌وگو</strong><button class="sa-icon sa-close" type="button" x-on:click="settings = false" aria-label="بستن تنظیمات">×</button></div>
             <label>سازمان <span class="sm-required">الزامی</span>
-                <select wire:model.live="company"><option value="">انتخاب سازمان</option>@foreach($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select>
+                <select wire:model.live="company" x-on:change="react('idle')"><option value="">انتخاب سازمان</option>@foreach($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select>
             </label>
             <details class="sa-filters"><summary>محدوده گزارش</summary>
                 <div class="sa-filter-grid">
@@ -42,16 +53,18 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
             </details>
         </div>
         <section class="sa-transcript" aria-label="گفت‌وگو" aria-live="polite" x-data x-ref="transcript" x-on:secretariat-agent-reply.window="$nextTick(() => { $el.scrollTop = $el.scrollHeight })">
-            <div class="sa-welcome {{ $latest ? 'sa-welcome-compact' : '' }}">
+            @if(!$latest)
+            <div class="sa-welcome">
                 <img src="{{ asset('icons/mascot-triangle-v1.webp') }}" alt="" class="sa-hero">
-                <h2>سلام، چه کاری از دستم برمی‌آید؟</h2>
-                <p>دستورهای نیازمند توجه را بررسی می‌کنم و گزارش واقعی محدوده مجاز شما را ارائه می‌دهم.</p>
+                <span class="sa-greeting">سلام، خوش آمدید! ✨</span><h2>امروز چطور کمکتان کنم؟</h2>
+                <p>من کنار شما هستم تا کارها از قلم نیفتند. درباره دستورها، پیگیری‌ها یا گزارش‌ها از من بپرسید.</p>
                 <div class="sa-quick">
                     @foreach(['overdue'=>'دستورهای عقب‌افتاده','review'=>'منتظر تصمیم من','without_report'=>'بدون گزارش','operations'=>'وضعیت پیگیری خودکار','commission'=>'وضعیت کمیسیون‌ها','all'=>'خلاصه عملکرد','daily'=>'برنامه گزارش روزانه'] as $key=>$label)
                     <button type="button" wire:click="quickQuestion('{{ $key }}')" wire:loading.attr="disabled" @disabled(!$validCompany)>{{ $label }} <span aria-hidden="true">↗</span></button>
                     @endforeach
                 </div>
             </div>
+            @endif
             @if($validCompany && count($history)>1)
                 @foreach(array_slice($history,0,-1,true) as $index=>$previous)
                     <div class="sa-user-msg"><small>شما</small><p>{{ $previous['asked'] }}</p></div>
@@ -86,7 +99,7 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
                         <div class="sa-evidence"><strong>تفکیک موارد منطبق</strong>@foreach($result['groups'] as $group)<div class="sa-op-row"><span>{{ $group['name'] }}</span><strong>{{ $group['total'] }}</strong></div>@endforeach</div>
                         @endif
                         @if($result['focus']==='commission')<div class="sa-evidence">@foreach($result['snapshot']['commissions'] as $entry)<p>{{ $entry->commission?->name }}: {{ $entry->queued_count }} در صف، {{ $entry->attached_count }} در جلسه، {{ $entry->final_count }} نهایی</p>@endforeach</div>@endif
-                        <details class="sa-evidence" open><summary>دستورهای مرتبط ({{ $result['rows']->count() }} از {{ $result['matching'] }} مورد)</summary>
+                        <details class="sa-evidence"><summary>دستورهای مرتبط ({{ $result['rows']->count() }} از {{ $result['matching'] }} مورد)</summary>
                             @forelse($result['rows'] as $row)
                             <div class="sa-record"><strong>{{ $row->title }}</strong><span>{{ $row->status->label() }} · {{ $row->assignee?->name ?? 'بدون مسئول' }}</span><small>موعد: {{ $row->due_at ? \Morilog\Jalali\Jalalian::fromCarbon($row->due_at->copy()->timezone('Asia/Tehran'))->format('Y/m/d H:i') : '—' }} | {{ $row->public_id }}</small>
                             @if($canFollowup && $row->assignee && in_array($row->status->value,\App\Domain\ManagementSecretariat\SecretariatAgentFollowup::ACTIVE,true))
@@ -125,18 +138,20 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
                 </article>
                 @endif
             @endif
-            <div class="sa-loading" wire:loading wire:target="ask,quickQuestion,revisit" role="status">● ● ● در حال بررسی اطلاعات…</div>
+            <div class="sa-loading" style="display:none" wire:loading wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport" role="status"><i></i><i></i><i></i><span>در حال بررسی…</span></div>
         </section>
+        <div class="sa-bottom">
+        @if($latest && $validCompany)<div class="sa-suggestions"><button type="button" wire:click="quickQuestion('overdue')" wire:loading.attr="disabled">کارهای عقب‌افتاده</button><button type="button" wire:click="quickQuestion('review')" wire:loading.attr="disabled">منتظر تصمیم من</button><button type="button" wire:click="quickQuestion('operations')" wire:loading.attr="disabled">پیگیری خودکار</button></div>@endif
         <form wire:submit="ask" class="sa-composer">
             <label for="sa-question" class="sa-sr">پیام شما به دبیر</label>
-            <textarea id="sa-question" rows="2" wire:model="question" maxlength="500" placeholder="از دبیر هوشمند بپرسید…" @disabled(!$validCompany)></textarea>
-            <button type="submit" class="sa-send" wire:loading.attr="disabled" wire:target="ask,quickQuestion,revisit" @disabled(!$validCompany)>ارسال <span aria-hidden="true">↑</span></button>
+            <textarea id="sa-question" rows="2" wire:model="question" x-on:input="$dispatch('secretariat-agent-typing')" x-on:keydown.enter="if (!$event.shiftKey && !$event.isComposing && $el.value.trim() && !$el.form.querySelector('button[type=submit]').disabled) { $event.preventDefault(); $el.form.requestSubmit() }" maxlength="500" placeholder="از دبیر هوشمند بپرسید…" @disabled(!$validCompany)></textarea>
+            <button type="submit" class="sa-send" wire:loading.attr="disabled" wire:target="ask,quickQuestion,revisit" @disabled(!$validCompany) aria-label="ارسال پیام"><span aria-hidden="true">↑</span></button>
             @foreach($errors->all() as $error)<p role="alert" class="sa-warning">{{ $error }}</p>@endforeach
         </form>
-        <p class="sa-muted sa-footer">پاسخ قطعی از اطلاعات CRM تهیه می‌شود. هیچ تغییر یا ارسال خارجی پنهانی انجام نمی‌گیرد.</p>
+        <p class="sa-muted sa-footer">از اطلاعات مجاز CRM استفاده می‌کنم؛ عملیات نیازمند تأیید شماست.</p>
+        </div>
     </main>
-    <aside class="sa-ops" aria-label="میز عملیات">
-        <h3>میز عملیات دبیر</h3>
+    <aside class="sa-ops" x-cloak x-show="operationsOpen" aria-label="میز عملیات"><div class="sa-drawer-title"><h3>میز عملیات دبیر</h3><button class="sa-icon sa-close" type="button" x-on:click="operationsOpen = false" aria-label="بستن میز عملیات">×</button></div>
         <span class="sa-status {{ ($operations['enabled']??false) ? 'sa-on' : '' }}">{{ !$validCompany?'سازمان انتخاب نشده':(!$operations['available']?'زیرساخت نصب نشده':($operations['enabled']?'سیاست پیگیری فعال':'سیاست پیگیری خاموش')) }}</span>
         @if($validCompany && $operations['available'])
             <p class="sa-muted">کانال‌های تنظیم‌شده: {{ implode('، ',$operations['channels']) ?: 'هیچ‌کدام' }}</p>
@@ -154,3 +169,4 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
 </div>
 @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'assistant'])
 </x-filament-panels::page>
+

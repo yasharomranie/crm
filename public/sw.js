@@ -15,7 +15,7 @@
 // *cache* left over from a previous version of this file, not individual
 // stale files within the current one).
 
-const CACHE_NAME = 'farsiwp-static-v5-mascot';
+const CACHE_NAME = 'farsiwp-static-v6-plush';
 const OFFLINE_URL = '/offline.html';
 
 const STATIC_PATH_PATTERNS = [
@@ -196,4 +196,5 @@ self.addEventListener('notificationclick', (event) => {
         }),
     );
 });
+
 

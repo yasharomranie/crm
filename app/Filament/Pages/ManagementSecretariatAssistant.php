@@ -135,7 +135,7 @@ class ManagementSecretariatAssistant extends Page
         $history[]=$entry;
         session()->put($this->historyKey(),array_slice($history,-12));
         $this->question='';
-        $this->dispatch('secretariat-agent-reply');
+        $this->dispatch('secretariat-agent-reply', state: $this->scheduleCompany ? 'waiting' : (($request['mode']==='schedule' || ($result['scopeAmbiguous']??false) || in_array($this->aiStatus,['provider_failed','provider_unavailable'],true)) ? 'concerned' : 'answered'));
     }
 
     public function prepareFollowup(string $id): void
@@ -144,7 +144,7 @@ class ManagementSecretariatAssistant extends Page
         abort_unless($this->askedCompany===$this->company,403);
         $this->followupPreview=app(\App\Domain\ManagementSecretariat\SecretariatAgentFollowup::class)->preview(Auth::user(),$this->company,$id);
         $this->scheduleCompany=null;
-        $this->dispatch('secretariat-agent-reply');
+        $this->dispatch('secretariat-agent-reply', state: 'waiting');
     }
 
     public function confirmFollowup(): void
@@ -154,7 +154,7 @@ class ManagementSecretariatAssistant extends Page
         $sent=app(\App\Domain\ManagementSecretariat\SecretariatAgentFollowup::class)->send(Auth::user(),$this->company,$this->followupPreview);
         $this->followupPreview=[];
         $this->reply=$sent?'درخواست پیگیری در کارتابل مسئول ثبت شد و رویداد آن در تاریخچه دستور ذخیره شد. پیامک یا بله ارسال نشد.':'امروز برای همین دستور یادآوری داخلی ثبت شده؛ ارسال تکراری انجام نشد.';
-        $this->dispatch('secretariat-agent-reply');
+        $this->dispatch('secretariat-agent-reply', state: $sent ? 'success' : 'concerned');
     }
 
     public function cancelFollowup(): void
@@ -162,6 +162,7 @@ class ManagementSecretariatAssistant extends Page
         $this->authorizedCompany();
         $this->followupPreview=[];
         $this->reply='پیش‌نمایش پیگیری لغو شد؛ هیچ پیامی ارسال نشد.';
+        $this->dispatch('secretariat-agent-reply', state: 'idle');
     }
 
     public function confirmDailyReport(): void
@@ -187,7 +188,7 @@ class ManagementSecretariatAssistant extends Page
         });
         $this->scheduleCompany=null;
         $this->reply=$created?'برنامه روزانه در کارتابل داخلی شما ثبت و فعال شد. اجرای آن به زمان‌بندی سرور وابسته است؛ هیچ پیامک یا پیام بله ارسال نمی‌شود.':'این برنامه فعال از قبل وجود دارد؛ برنامه تکراری ثبت نشد.';
-        $this->dispatch('secretariat-agent-reply');
+        $this->dispatch('secretariat-agent-reply', state: $created ? 'success' : 'concerned');
     }
 
     public function cancelDailyReport(): void
@@ -195,7 +196,7 @@ class ManagementSecretariatAssistant extends Page
         $this->authorizedCompany();
         $this->scheduleCompany=null;
         $this->reply='پیش‌نویس برنامه لغو شد؛ تغییری ثبت نشد.';
-        $this->dispatch('secretariat-agent-reply');
+        $this->dispatch('secretariat-agent-reply', state: 'idle');
     }
 
     protected function getViewData(): array
@@ -224,3 +225,4 @@ class ManagementSecretariatAssistant extends Page
         return compact('companies','choices','result','history','operations','scopeChanged','canFollowup','previewVisible','followupDesk');
     }
 }
+

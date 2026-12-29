@@ -2,8 +2,9 @@
 
 @php
     $pixels = max(16, min(512, (int) $size));
-    $mode = $state === 'thinking' ? 'thinking' : 'idle';
-    $source = $mode === 'thinking' ? 'icons/mascot-triangle-thinking-v1.webp' : 'icons/mascot-triangle-v1.webp';
+    
+    $mode = in_array($state, ['idle', 'listening', 'thinking', 'working', 'success', 'concerned'], true) ? $state : 'idle';
+    $source = 'icons/mascot-triangle'.($mode === 'idle' ? '' : '-'.$mode).'-v1.webp';
 @endphp
 <img
     src="{{ asset($source) }}"
@@ -11,6 +12,7 @@
     aria-hidden="true"
     width="{{ $pixels }}"
     height="{{ $pixels }}"
-    {{ $attributes->class(['fw-mascot-image', 'fw-mascot-thinking' => $animated && $mode === 'thinking', 'fw-mascot-idle' => $animated && $mode === 'idle']) }}
+    {{ $attributes->class(['fw-mascot-image', 'fw-mascot-'.$mode => $animated]) }}
     style="width:{{ $pixels }}px;height:{{ $pixels }}px;object-fit:contain;display:inline-block;flex-shrink:0;vertical-align:middle;"
 >
+

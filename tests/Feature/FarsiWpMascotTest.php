@@ -21,6 +21,14 @@ class FarsiWpMascotTest extends TestCase
         $this->assertSame(asset('icons/mascot-triangle-v1.webp'), (new User)->getFilamentAvatarUrl());
         $this->assertFileExists(public_path('icons/mascot-triangle-v1.webp'));
         $this->assertFileExists(public_path('icons/mascot-triangle-thinking-v1.webp'));
+        foreach (['listening', 'working', 'success', 'concerned'] as $state) {
+            $html = Blade::render('<x-farsiwp-mascot :state="$state" :animated="true" />', ['state' => $state]);
+            $this->assertStringContainsString('icons/mascot-triangle-'.$state.'-v1.webp', $html);
+            $this->assertStringContainsString('fw-mascot-'.$state, $html);
+            $this->assertFileExists(public_path('icons/mascot-triangle-'.$state.'-v1.webp'));
+        }
+        $fallback = Blade::render('<x-farsiwp-mascot state="invalid" />');
+        $this->assertStringContainsString('icons/mascot-triangle-v1.webp', $fallback);
     }
 
     public function test_admin_manifest_retains_identity_and_all_rebranded_icon_sizes_exist(): void
@@ -43,3 +51,4 @@ class FarsiWpMascotTest extends TestCase
         $this->assertStringContainsString("cache.addAll([OFFLINE_URL, '/icons/mascot-triangle-v1.webp'])", file_get_contents(public_path('sw.js')));
     }
 }
+
