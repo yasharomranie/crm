@@ -43,10 +43,13 @@ class ManagementSecretariatWatchdogTest extends TestCase
         $worker->forceFill(['is_active'=>false])->save();
         $this->assertSame(1,$engine->scan($tomorrow));
         $this->assertSame($chair->id,SecretariatNotificationOutbox::where('kind','inactive_assignee')->firstOrFail()->recipient_id);
+        $this->assertSame(2,SecretariatNotificationOutbox::whereIn('kind',['stale_report','stale_report_escalation'])->where('state','skipped')->count());
         $this->assertSame(1,$engine->dispatch($tomorrow));
         $this->assertSame(1,SecretariatNotificationOutbox::where('kind','stale_report')->where('state','skipped')->count());
         $this->assertSame(1,SecretariatNotificationOutbox::where('kind','stale_report_escalation')->where('state','skipped')->count());
         $this->assertSame(1,SecretariatNotificationOutbox::where('kind','inactive_assignee')->where('state','accepted')->count());
+        $this->assertSame(0,$engine->scan($tomorrow));
+        $this->assertSame(0,$engine->dispatch($tomorrow));
         $this->travelBack();
     }
 }
