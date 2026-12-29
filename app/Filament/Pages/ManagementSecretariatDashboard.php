@@ -198,7 +198,8 @@ class ManagementSecretariatDashboard extends Page
     public function openDirective(string $id): void
     {
         abort_unless(static::canOperate(), 403);
-        $record = app(DirectiveAccess::class)->visible(Auth::user())->where('public_id', $id)->firstOrFail();
+        $record = app(DirectiveAccess::class)->visible(Auth::user())->where('public_id', $id)->first();
+        abort_unless($record, 404);
         $this->selectedPublicId = $record->public_id;
         $this->progress = min($record->progress, 99);
         $this->note = '';

@@ -36,12 +36,17 @@ class ManagementSecretariatWatchdogTest extends TestCase
         $engine=app(ReminderEngine::class);
         $tomorrow=$now->copy()->addDay()->addMinute();$this->travelTo($tomorrow);
         $this->assertSame(2,$engine->scan($tomorrow));
-        $this->assertSame(2,SecretariatNotificationOutbox::where('kind','stale_report')->count());
+        $this->assertSame(1,SecretariatNotificationOutbox::where('kind','stale_report')->count());
+        $this->assertSame($worker->id,SecretariatNotificationOutbox::where('kind','stale_report')->firstOrFail()->recipient_id);
+        $this->assertSame(1,SecretariatNotificationOutbox::where('kind','stale_report_escalation')->count());
+        $this->assertSame($chair->id,SecretariatNotificationOutbox::where('kind','stale_report_escalation')->firstOrFail()->recipient_id);
         $worker->forceFill(['is_active'=>false])->save();
         $this->assertSame(1,$engine->scan($tomorrow));
         $this->assertSame($chair->id,SecretariatNotificationOutbox::where('kind','inactive_assignee')->firstOrFail()->recipient_id);
         $this->assertSame(1,$engine->dispatch($tomorrow));
-        $this->assertSame(2,SecretariatNotificationOutbox::where('kind','stale_report')->where('state','skipped')->count());
+        $this->assertSame(1,SecretariatNotificationOutbox::where('kind','stale_report')->where('state','skipped')->count());
+        $this->assertSame(1,SecretariatNotificationOutbox::where('kind','stale_report_escalation')->where('state','skipped')->count());
+        $this->assertSame(1,SecretariatNotificationOutbox::where('kind','inactive_assignee')->where('state','accepted')->count());
         $this->travelBack();
     }
 }
