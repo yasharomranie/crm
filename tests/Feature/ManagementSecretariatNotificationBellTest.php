@@ -49,4 +49,23 @@ final class ManagementSecretariatNotificationBellTest extends TestCase
         SecretariatMembership::where('user_id',$one->id)->where('company_id',$company->id)->update(['is_active'=>false]);
         $this->assertSame(0,app(SecretariatInbox::class)->query($one,true,false)->count());
     }
+
+    public function test_bell_caps_badge_and_keeps_real_count_with_paginated_notices(): void
+    {
+        $company=Company::factory()->create();
+        $chair=$this->member($company,SecretariatRole::Chair);
+        $worker=$this->member($company,SecretariatRole::Executor);
+        $directive=app(DirectiveCreator::class)->create($chair,['company_id'=>$company->id,'assigned_to'=>$worker->id,'title'=>'آزمون شمارنده','description'=>'شرح','expected_result'=>'نتیجه','due_at'=>now()->addDay()->toDateTimeString(),'priority'=>'normal'],true);
+        for($i=0;$i<100;$i++) Notification::sendNow($worker,new SecretariatDirectiveReminder('manual_followup',$directive->public_id,'database'));
+        $this->actingAs($worker);
+        $component=Livewire::test(SecretariatNotificationBell::class)->assertSee('99+')->assertSeeHtml('aria-expanded="false"')
+            ->assertSeeHtml('aria-label="اعلان‌های دبیرخانه، 100 خوانده‌نشده"')->call('toggle')
+            ->assertSeeHtml('aria-expanded="true"')->assertSeeHtml('id="secretariat-notifications-popover"')->assertSee('اعلان‌های بیشتر')->assertSet('limit',15);
+        $component->call('more')->assertSet('limit',30);
+        $component->call('markRead',$worker->notifications()->firstOrFail()->id)
+            ->assertSeeHtml('aria-label="اعلان‌های دبیرخانه، 99 خوانده‌نشده"');
+        $component->call('close')->assertSet('open',false)->assertSeeHtml('aria-expanded="false"');
+        $this->assertSame(99,$worker->unreadNotifications()->count());
+    }
+
 }
