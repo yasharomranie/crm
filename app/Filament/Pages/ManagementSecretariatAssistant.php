@@ -6,6 +6,8 @@ use App\Domain\ManagementSecretariat\DirectiveAccess;
 use App\Domain\ManagementSecretariat\SecretariatAssistant;
 use App\Domain\ManagementSecretariat\SecretariatDirectiveAgent;
 use App\Domain\ManagementSecretariat\SecretariatDirectiveLookup;
+use App\Domain\ManagementSecretariat\SecretariatWorkAgent;
+use App\Filament\Pages\Concerns\InteractsWithSecretariatWorkAgent;
 use App\Models\ManagementDirective;
 use Illuminate\Validation\ValidationException;
 use App\Filament\Pages\Concerns\HasAccessControlledPage;
@@ -20,6 +22,7 @@ use Livewire\Attributes\Locked;
 class ManagementSecretariatAssistant extends Page
 {
     use HasAccessControlledPage { canAccess as private moduleAccess; }
+    use InteractsWithSecretariatWorkAgent;
 
     protected string $view='filament.pages.management-secretariat-assistant';
     protected static string|BackedEnum|null $navigationIcon=Heroicon::OutlinedSparkles;
@@ -39,6 +42,7 @@ class ManagementSecretariatAssistant extends Page
         $companies=$this->companies();
         if ($companies->count()===1) { $this->company=(int)$companies->keys()->first(); }
         $this->restoreDirectiveDraft();
+        $this->restoreWork();
     }
 
     private function companies()
@@ -59,8 +63,9 @@ class ManagementSecretariatAssistant extends Page
     public function updatedCompany(): void
     {
         $this->department=null; $this->assignee=null; $this->period='all';
-        $this->reset('question','asked','askedCompany','askedPeriod','askedFilters','suggestion','reply','aiStatus','scheduleCompany','followupPreview','directiveRevision','directiveReceipt','targetQuery','targetId','targetFollowup');
+        $this->reset('question','asked','askedCompany','askedPeriod','askedFilters','suggestion','reply','aiStatus','scheduleCompany','followupPreview','directiveRevision','directiveReceipt','targetQuery','targetId','targetFollowup','workRevision','workReceipt');
         $this->restoreDirectiveDraft();
+        $this->restoreWork();
     }
 
     #[Locked] public ?int $scheduleCompany=null;
@@ -71,14 +76,14 @@ class ManagementSecretariatAssistant extends Page
     public function newConversation(): void
     {
         $this->authorizedCompany();
-        session()->forget([$this->historyKey(),$this->draftKey()]);
+        session()->forget([$this->historyKey(),$this->draftKey(),$this->workKey()]);
         $this->updatedCompany();
     }
 
     public function quickQuestion(string $key): void
     {
         $this->authorizedCompany();
-        if ($this->directiveDraft()) { $this->reply='ابتدا پیش‌نویس دستور را تکمیل یا لغو کنید، سپس می‌توانید گزارش تازه بخواهید.'; return; }
+        if ($this->directiveDraft() || $this->workDraft()) { $this->reply='ابتدا پیش‌نویس عملیات را تکمیل یا لغو کنید، سپس می‌توانید گزارش تازه بخواهید.'; return; }
         $question=\App\Domain\ManagementSecretariat\SecretariatConversation::QUESTIONS[$key]??null;
         abort_unless($question,422);
         $this->question=$question;
@@ -90,7 +95,7 @@ class ManagementSecretariatAssistant extends Page
         $this->authorizedCompany();
         $entry=session($this->historyKey(),[])[$index]??null;
         abort_unless(is_array($entry),404);
-        if ($this->directiveDraft() || in_array($entry['mode']??null,['directive','target_followup'],true)) {
+        if ($this->directiveDraft() || $this->workDraft() || in_array($entry['mode']??null,['directive','target_followup','work'],true)) {
             $this->reply='پرسش اجرایی گذشته خودکار تکرار نمی‌شود. ابتدا پیش‌نویس را تکمیل یا لغو کنید؛ برای ثبت دستور تازه، گفت‌وگویی تازه آغاز کنید.'; return;
         }
         // Replay the original question using current permissions, not stored results.
@@ -118,10 +123,21 @@ class ManagementSecretariatAssistant extends Page
         $this->authorizedCompany();
         $agent=app(SecretariatDirectiveAgent::class);
         $draft=$this->directiveDraft();
+        $workRequest=app(SecretariatWorkAgent::class)->request($data['question']);
         if ($draft) {
+            if($workRequest) {
+                $this->reply='ابتدا پیش‌نویس ثبت دستور را تکمیل یا لغو کنید؛ عملیات کارتابل هنوز آغاز نشده است.';
+                $this->question='';return;
+            }
             $this->converseDirective($data['question']);
             return;
         }
+        if($this->workDraft()||$workRequest) {
+            if($agent->recognizes($data['question'])) {$this->reply='ابتدا پیش‌نویس عملیات کارتابل را تکمیل یا لغو کنید.';$this->question='';return;}
+            $this->converseWork($data['question'],$workRequest);
+            return;
+        }
+        $this->workReceipt=null;
         $lookup=app(SecretariatDirectiveLookup::class)->request($data['question']);
         if ($lookup) {
             $this->askTarget($data['question'],$lookup);
@@ -174,7 +190,7 @@ class ManagementSecretariatAssistant extends Page
     private function askTarget(string $question,array $request): void
     {
         $this->authorizedCompany();
-        abort_unless(!$this->directiveDraft(),403);
+        abort_unless(!$this->directiveDraft()&&!$this->workDraft(),403);
         $this->resetDirectiveContext();
         $this->targetQuery=$request['reference'];
         $this->targetFollowup=$request['mode']==='followup';
@@ -196,7 +212,7 @@ class ManagementSecretariatAssistant extends Page
     public function chooseTargetDirective(string $id): void
     {
         $this->authorizedCompany();
-        abort_unless(!$this->directiveDraft() && $this->targetQuery!=='' && $this->askedCompany===$this->company,403);
+        abort_unless(!$this->directiveDraft() && !$this->workDraft() && $this->targetQuery!=='' && $this->askedCompany===$this->company,403);
         $rows=app(SecretariatDirectiveLookup::class)->find(Auth::user(),$this->company,$this->targetQuery);
         abort_unless($rows->contains(fn($row)=>$row->public_id===$id),404);
         $this->targetId=$id;
@@ -224,7 +240,7 @@ class ManagementSecretariatAssistant extends Page
     public function prepareTargetFollowup(): void
     {
         $this->authorizedCompany();
-        abort_unless(!$this->directiveDraft() && $this->targetId && $this->targetQuery && $this->askedCompany===$this->company,403);
+        abort_unless(!$this->directiveDraft() && !$this->workDraft() && $this->targetId && $this->targetQuery && $this->askedCompany===$this->company,403);
         $rows=app(SecretariatDirectiveLookup::class)->find(Auth::user(),$this->company,$this->targetQuery);
         abort_unless($rows->contains(fn($row)=>$row->public_id===$this->targetId),404);
         $this->targetPreview($this->targetId);
@@ -317,7 +333,7 @@ class ManagementSecretariatAssistant extends Page
     private function assertCurrentDraft(): array
     {
         $this->authorizedCompany();
-        abort_unless(app(SecretariatDirectiveAgent::class)->allowed(Auth::user(),$this->company),403);
+        abort_unless(!$this->workDraft()&&app(SecretariatDirectiveAgent::class)->allowed(Auth::user(),$this->company),403);
         $draft=$this->directiveDraft();
         if (!$draft || !hash_equals($draft['revision'],$this->directiveRevision)) {
             throw ValidationException::withMessages(['question'=>'پیش‌نویس منقضی یا در تب دیگری تغییر کرده است. صفحه را تازه‌سازی کنید؛ هیچ عملیات تازه‌ای انجام نشد.']);
@@ -328,6 +344,8 @@ class ManagementSecretariatAssistant extends Page
     public function startDirective(): void
     {
         $this->authorizedCompany();
+        if($this->workDraft()) { $this->reply='ابتدا پیش‌نویس عملیات کارتابل را تکمیل یا لغو کنید.';return; }
+        $this->workReceipt=null;
         $this->converseDirective('یک دستور ثبت کن');
     }
 
@@ -420,7 +438,7 @@ class ManagementSecretariatAssistant extends Page
     public function prepareFollowup(string $id): void
     {
         $this->authorizedCompany();
-        abort_unless(!$this->directiveDraft() && $this->askedCompany===$this->company,403);
+        abort_unless(!$this->directiveDraft() && !$this->workDraft() && $this->askedCompany===$this->company,403);
         $this->followupPreview=app(\App\Domain\ManagementSecretariat\SecretariatAgentFollowup::class)->preview(Auth::user(),$this->company,$id);
         $this->scheduleCompany=null;
         $this->dispatch('secretariat-agent-reply', state: 'waiting');
@@ -429,7 +447,7 @@ class ManagementSecretariatAssistant extends Page
     public function confirmFollowup(): void
     {
         $this->authorizedCompany();
-        abort_unless(!$this->directiveDraft() && $this->askedCompany===$this->company && $this->followupPreview,403);
+        abort_unless(!$this->directiveDraft() && !$this->workDraft() && $this->askedCompany===$this->company && $this->followupPreview,403);
         $sent=app(\App\Domain\ManagementSecretariat\SecretariatAgentFollowup::class)->send(Auth::user(),$this->company,$this->followupPreview);
         $this->followupPreview=[];
         $this->reply=$sent?'درخواست پیگیری در کارتابل مسئول ثبت شد و رویداد آن در تاریخچه دستور ذخیره شد. پیامک یا بله ارسال نشد.':'امروز برای همین دستور یادآوری داخلی ثبت شده؛ ارسال تکراری انجام نشد.';
@@ -447,7 +465,7 @@ class ManagementSecretariatAssistant extends Page
     public function confirmDailyReport(): void
     {
         $this->authorizedCompany();
-        abort_unless(!$this->directiveDraft() && $this->scheduleCompany===$this->company && ManagementSecretariatReports::canAccess(),403);
+        abort_unless(!$this->directiveDraft() && !$this->workDraft() && $this->scheduleCompany===$this->company && ManagementSecretariatReports::canAccess(),403);
         $user=Auth::user();
         $company=$this->company;
         $name='دبیر هوشمند: خلاصه روزانه';
@@ -517,7 +535,7 @@ class ManagementSecretariatAssistant extends Page
         $draftOptions=$draftStage?array_slice($agent->choices(Auth::user(),$this->company,$draftStage),0,30,true):[];
         $receipt=$canCreateDirective && $this->directiveReceipt
             ? app(DirectiveAccess::class)->visible(Auth::user())->where('company_id',$this->company)->where('issued_by',Auth::id())->where('public_id',$this->directiveReceipt)->first():null;
-        return compact('companies','choices','result','history','operations','scopeChanged','canFollowup','previewVisible','followupDesk','canCreateDirective','draft','draftStale','draftStage','draftRows','draftOptions','receipt','targetRows','targetPreviewVisible');
+        return compact('companies','choices','result','history','operations','scopeChanged','canFollowup','previewVisible','followupDesk','canCreateDirective','draft','draftStale','draftStage','draftRows','draftOptions','receipt','targetRows','targetPreviewVisible')+$this->workViewData((bool)$valid);
     }
 }
 

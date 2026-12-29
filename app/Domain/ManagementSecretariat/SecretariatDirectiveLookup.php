@@ -30,11 +30,12 @@ final class SecretariatDirectiveLookup
     }
 
     /** Bounded matching within the currently visible company; never probe global existence. */
-    public function find(User $actor,int $company,string $reference): Collection
+    public function find(User $actor,int $company,string $reference,bool $assignedOnly=false): Collection
     {
         abort_unless($actor->can('management-secretariat-assistant.access') && $this->access->membership($actor,$company),403);
         if ($reference==='' || mb_strlen($reference)>191) return new Collection;
         $base=$this->access->visible($actor)->where('company_id',$company);
+        if($assignedOnly)$base->where('assigned_to',$actor->id);
         if (Str::isUuid($reference)) {
             $base->where('public_id',$reference);
         } else {

@@ -55,17 +55,18 @@ final class DirectiveWorkflow
         });
     }
 
-    public function report(User $actor, ManagementDirective $directive, string $note, int $progress, bool $blocked = false): ManagementDirective
+    public function report(User $actor, ManagementDirective $directive, string $note, int $progress, bool $blocked = false, ?string $agentOperationId = null): ManagementDirective
     {
+        abort_unless($agentOperationId===null || \Illuminate\Support\Str::isUuid($agentOperationId),422);
         $input = Validator::make(compact('note', 'progress'), [
             'note' => ['required','string','max:12000'], 'progress' => ['required','integer','min:0','max:99'],
         ])->validate();
 
-        return $this->act($actor, $directive, function ($record) use ($actor, $input, $blocked): void {
+        return $this->act($actor, $directive, function ($record) use ($actor, $input, $blocked, $agentOperationId): void {
             $this->executor($actor, $record);
             abort_unless(in_array($record->status, [Status::InProgress, Status::Blocked, Status::Returned], true), 409);
             $record->forceFill(['status' => $blocked ? Status::Blocked : Status::InProgress, 'progress' => $input['progress']])->save();
-            $this->event($actor, $record, $blocked ? 'blocker_reported' : 'progress_reported', $input['note'], ['progress' => $input['progress']]);
+            $this->event($actor, $record, $blocked ? 'blocker_reported' : 'progress_reported', $input['note'], ['progress' => $input['progress']] + ($agentOperationId?['agent_operation_id'=>$agentOperationId]:[]));
         });
     }
 
@@ -84,15 +85,16 @@ final class DirectiveWorkflow
         });
     }
 
-    public function requestExtension(User $actor, ManagementDirective $directive, string $dueAt, string $note): ManagementDirective
+    public function requestExtension(User $actor, ManagementDirective $directive, string $dueAt, string $note, ?string $agentOperationId = null): ManagementDirective
     {
+        abort_unless($agentOperationId===null || \Illuminate\Support\Str::isUuid($agentOperationId),422);
         $input = Validator::make(compact('dueAt','note'), [
             'dueAt'=>['required','date','after:now'],'note'=>['required','string','max:4000'],
         ])->validate();
-        return $this->act($actor, $directive, function ($record) use ($actor, $input): void {
+        return $this->act($actor, $directive, function ($record) use ($actor, $input, $agentOperationId): void {
             $this->executor($actor, $record);
             abort_unless(in_array($record->status,[Status::Issued,Status::Received,Status::InProgress,Status::Blocked,Status::Returned],true),409);
-            $this->event($actor,$record,'extension_requested',$input['note'],['requested_due_at'=>$input['dueAt']]);
+            $this->event($actor,$record,'extension_requested',$input['note'],['requested_due_at'=>$input['dueAt']]+($agentOperationId?['agent_operation_id'=>$agentOperationId]:[]));
         });
     }
 

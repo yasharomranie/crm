@@ -25,18 +25,18 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
     <main class="sa-main">
         <header class="sa-header">
             <button type="button" class="sa-icon sa-mobile-history" x-on:click="rail = true" :aria-expanded="rail" aria-label="تاریخچه گفت‌وگو"><x-heroicon-o-bars-3 class="sa-header-icon" aria-hidden="true" /></button>
-            <div class="sa-avatar" aria-hidden="true" wire:key="secretariat-persistent-mascot" :data-mood="mood" wire:loading.class="sa-busy" wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport,startDirective,selectDirectiveOption,editDirectiveField,confirmDirective,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup">
+            <div class="sa-avatar" aria-hidden="true" wire:key="secretariat-persistent-mascot" :data-mood="mood" wire:loading.class="sa-busy" wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport,startDirective,selectDirectiveOption,editDirectiveField,confirmDirective,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup,chooseWorkDirective,editWorkField,confirmWork,cancelWork,startWorkAction">
                 <div class="sa-face-stack">
                     @foreach(['idle'=>'mascot-triangle-v1.webp','listening'=>'mascot-triangle-listening-v1.webp','thinking'=>'mascot-triangle-thinking-v1.webp','working'=>'mascot-triangle-working-v1.webp','success'=>'mascot-triangle-success-v1.webp','concerned'=>'mascot-triangle-concerned-v1.webp'] as $face=>$assetFile)
                     <img class="sa-face sa-face-{{ $face }}" src="{{ asset('icons/'.$assetFile) }}" alt="" width="84" height="84" loading="eager" decoding="async" wire:key="dabir-face-{{ $face }}">
                     @endforeach
-                    <span class="sa-work-flag" style="display:none" wire:loading wire:target="confirmFollowup,confirmDailyReport,confirmDirective"></span>
+                    <span class="sa-work-flag" style="display:none" wire:loading wire:target="confirmFollowup,confirmDailyReport,confirmDirective,confirmWork"></span>
                 </div>
             </div>
             <div class="sa-identity"><strong>دبیر هوشمند</strong>
-                <span wire:loading.remove wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport,startDirective,selectDirectiveOption,editDirectiveField,confirmDirective,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup" role="status"><i class="sa-online-dot"></i><span x-text="({idle:'آماده‌ام، در کنارتان هستم',listening:'گوش می‌دهم…',waiting:'منتظر تأیید شما',success:'انجام شد!',concerned:'نیاز به توجه شما',answered:'پاسخ آماده است'})[mood] || 'آماده‌ام'">آماده‌ام</span></span>
-                <span style="display:none" wire:loading wire:target="ask,quickQuestion,revisit,prepareFollowup,startDirective,selectDirectiveOption,editDirectiveField,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup" role="status">در حال بررسی درخواست…</span>
-                <span style="display:none" wire:loading wire:target="confirmFollowup,confirmDailyReport,confirmDirective" role="status">در حال انجام عملیات تأییدشده…</span>
+                <span wire:loading.remove wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport,startDirective,selectDirectiveOption,editDirectiveField,confirmDirective,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup,chooseWorkDirective,editWorkField,confirmWork,cancelWork,startWorkAction" role="status"><i class="sa-online-dot"></i><span x-text="({idle:'آماده‌ام، در کنارتان هستم',listening:'گوش می‌دهم…',waiting:'منتظر تأیید شما',success:'انجام شد!',concerned:'نیاز به توجه شما',answered:'پاسخ آماده است'})[mood] || 'آماده‌ام'">آماده‌ام</span></span>
+                <span style="display:none" wire:loading wire:target="ask,quickQuestion,revisit,prepareFollowup,startDirective,selectDirectiveOption,editDirectiveField,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup,chooseWorkDirective,editWorkField,confirmWork,cancelWork,startWorkAction" role="status">در حال بررسی درخواست…</span>
+                <span style="display:none" wire:loading wire:target="confirmFollowup,confirmDailyReport,confirmDirective,confirmWork" role="status">در حال انجام عملیات تأییدشده…</span>
             </div>
             <div class="sa-header-actions"><button class="sa-icon" type="button" x-on:click="settings = !settings; operationsOpen = false" :aria-expanded="settings" aria-label="تنظیمات و محدوده سازمان"><x-heroicon-o-cog-6-tooth class="sa-header-icon" aria-hidden="true" /></button><button class="sa-icon" type="button" x-on:click="operationsOpen = !operationsOpen; settings = false" :aria-expanded="operationsOpen" aria-label="میز عملیات دبیر"><x-heroicon-o-ellipsis-horizontal class="sa-header-icon" aria-hidden="true" /></button></div>
         </header>
@@ -59,9 +59,10 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
             <div class="sa-welcome">
                 <img src="{{ asset('icons/mascot-triangle-v1.webp') }}" alt="" class="sa-hero">
                 <span class="sa-greeting">سلام، خوش آمدید! ✨</span><h2>امروز چطور کمکتان کنم؟</h2>
-                <p>من کنار شما هستم تا کارها از قلم نیفتند. @if($canCreateDirective) دستور تازه‌تان را به زبان خودتان بگویید؛ من اطلاعات لازم را یک‌به‌یک می‌پرسم. @endif درباره پیگیری‌ها یا گزارش‌ها هم می‌توانید بپرسید؛ مثلاً «وضعیت دستور: عنوان دقیق» یا «پیگیری دستور: عنوان دقیق».</p>
+                <p>من کنار شما هستم تا کارها از قلم نیفتند. @if($canCreateDirective) دستور تازه‌تان را به زبان خودتان بگویید؛ من اطلاعات لازم را یک‌به‌یک می‌پرسم. @endif درباره پیگیری‌ها یا گزارش‌ها هم می‌توانید بپرسید؛ مثلاً «وضعیت دستور: عنوان دقیق» یا «پیگیری دستور: عنوان دقیق». @if($canWork) برای کارهای خودتان بنویسید «گزارش پیشرفت دستور: عنوان دقیق» یا «درخواست تمدید دستور: عنوان دقیق». @endif</p>
                 <div class="sa-quick">
                     @if($canCreateDirective)<button type="button" wire:click="startDirective" wire:loading.attr="disabled">＋ ثبت دستور با دبیر</button>@endif
+                    @foreach($workActionOptions as $kind=>$label)<button type="button" wire:click="startWorkAction('{{ $kind }}')" wire:loading.attr="disabled">{{ $label }}</button>@endforeach
                     @foreach(['overdue'=>'دستورهای عقب‌افتاده','review'=>'منتظر تصمیم من','without_report'=>'بدون گزارش','operations'=>'وضعیت پیگیری خودکار','commission'=>'وضعیت کمیسیون‌ها','all'=>'خلاصه عملکرد','daily'=>'برنامه گزارش روزانه'] as $key=>$label)
                     <button type="button" wire:click="quickQuestion('{{ $key }}')" wire:loading.attr="disabled" @disabled(!$validCompany)>{{ $label }} <x-heroicon-o-arrow-up-left class="sa-quick-icon" aria-hidden="true" /></button>
                     @endforeach
@@ -71,12 +72,12 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
             @if($validCompany && count($history)>1)
                 @foreach(array_slice($history,0,-1,true) as $index=>$previous)
                     <div class="sa-user-msg"><small>شما</small><p>{{ $previous['asked'] }}</p></div>
-                    <div class="sa-agent-msg sa-prior"><div class="sa-agent-label"><img src="{{ asset('icons/mascot-triangle-v1.webp') }}" alt=""> <strong>دبیر هوشمند</strong></div>@if(($previous['mode']??null)==='directive')<p>{{ $previous['reply'] ?? 'مرحله قبلی ثبت دستور؛ اجرای مجدد خودکار ندارد.' }}</p>@else<p class="sa-muted">گفت‌وگوی قبلی؛ برای مشاهده نتیجه با داده و مجوز فعلی دوباره بررسی کنید.</p><button class="sa-history" type="button" wire:click="revisit({{ $index }})" wire:loading.attr="disabled">بررسی دوباره</button>@endif</div>
+                    <div class="sa-agent-msg sa-prior"><div class="sa-agent-label"><img src="{{ asset('icons/mascot-triangle-v1.webp') }}" alt=""> <strong>دبیر هوشمند</strong></div>@if(in_array($previous['mode']??null,['directive','work'],true))<p>{{ $previous['reply'] ?? 'مرحله قبلی ثبت دستور؛ اجرای مجدد خودکار ندارد.' }}</p>@else<p class="sa-muted">گفت‌وگوی قبلی؛ برای مشاهده نتیجه با داده و مجوز فعلی دوباره بررسی کنید.</p><button class="sa-history" type="button" wire:click="revisit({{ $index }})" wire:loading.attr="disabled">بررسی دوباره</button>@endif</div>
                 @endforeach
             @endif
             @if($validCompany && $latest)
                 <div class="sa-user-msg"><small>شما</small><p>{{ $latest['asked'] }}</p></div>
-                @if(!$reply && ($latest['mode']??null)!=='directive')
+                @if(!$reply && !in_array($latest['mode']??null,['directive','work'],true))
                     <button class="sa-history" type="button" wire:click="revisit({{ count($history)-1 }})" wire:loading.attr="disabled">بررسی دوباره آخرین درخواست</button>
                 @endif
                 @if($reply)
@@ -85,6 +86,7 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
                     <p>{{ $reply }}</p>
                     @include('filament.pages.partials.secretariat-directive-chat')
                     @include('filament.pages.partials.secretariat-target-chat')
+                    @include('filament.pages.partials.secretariat-work-chat')
                     @if($scopeChanged)<p role="alert">محدوده دسترسی تغییر کرده است. گزارش تازه‌ای درخواست کنید.</p>@endif
                     @if($result)
                         <p>{{ $result['summary'] }}</p>
@@ -143,14 +145,14 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
                 </article>
                 @endif
             @endif
-            <div class="sa-loading" style="display:none" wire:loading wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport,startDirective,selectDirectiveOption,editDirectiveField,confirmDirective,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup" role="status"><i></i><i></i><i></i><span>در حال بررسی…</span></div>
+            <div class="sa-loading" style="display:none" wire:loading wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport,startDirective,selectDirectiveOption,editDirectiveField,confirmDirective,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup,chooseWorkDirective,editWorkField,confirmWork,cancelWork,startWorkAction" role="status"><i></i><i></i><i></i><span>در حال بررسی…</span></div>
         </section>
         <div class="sa-bottom">
-        @if($latest && $validCompany && !$draft)<div class="sa-suggestions">@if($canCreateDirective)<button type="button" wire:click="startDirective" wire:loading.attr="disabled">＋ دستور تازه</button>@endif<button type="button" wire:click="quickQuestion('overdue')" wire:loading.attr="disabled">کارهای عقب‌افتاده</button><button type="button" wire:click="quickQuestion('review')" wire:loading.attr="disabled">منتظر تصمیم من</button><button type="button" wire:click="quickQuestion('operations')" wire:loading.attr="disabled">پیگیری خودکار</button></div>@endif
+        @if($latest && $validCompany && !$draft && !$workDraft)<div class="sa-suggestions">@if($canCreateDirective)<button type="button" wire:click="startDirective" wire:loading.attr="disabled">＋ دستور تازه</button>@endif @foreach($workActionOptions as $kind=>$label)<button type="button" wire:click="startWorkAction('{{ $kind }}')" wire:loading.attr="disabled">{{ $label }}</button>@endforeach<button type="button" wire:click="quickQuestion('overdue')" wire:loading.attr="disabled">کارهای عقب‌افتاده</button><button type="button" wire:click="quickQuestion('review')" wire:loading.attr="disabled">منتظر تصمیم من</button><button type="button" wire:click="quickQuestion('operations')" wire:loading.attr="disabled">پیگیری خودکار</button></div>@endif
         <form wire:submit="ask" class="sa-composer">
             <label for="sa-question" class="sa-sr">پیام شما به دبیر</label>
-            <textarea id="sa-question" rows="1" wire:model="question" x-on:input="$dispatch('secretariat-agent-typing')" x-on:keydown.enter="if (!$event.shiftKey && !$event.isComposing && $el.value.trim() && !$el.form.querySelector('button[type=submit]').disabled) { $event.preventDefault(); $el.form.requestSubmit() }" maxlength="6000" placeholder="{{ $draftStage ? 'پاسخ یا اصلاح را بنویسید…' : 'از دبیر هوشمند بپرسید…' }}" @disabled(!$validCompany)></textarea>
-            <button type="submit" class="sa-send" wire:loading.attr="disabled" wire:target="ask,quickQuestion,revisit,confirmDirective,selectDirectiveOption,cancelDirective,startDirective" @disabled(!$validCompany) aria-label="ارسال پیام"><span aria-hidden="true">↑</span></button>
+            <textarea id="sa-question" rows="1" wire:model="question" x-on:input="$dispatch('secretariat-agent-typing')" x-on:keydown.enter="if (!$event.shiftKey && !$event.isComposing && $el.value.trim() && !$el.form.querySelector('button[type=submit]').disabled) { $event.preventDefault(); $el.form.requestSubmit() }" maxlength="6000" placeholder="{{ ($draftStage || $workStage) ? 'پاسخ یا اصلاح را بنویسید…' : 'از دبیر هوشمند بپرسید…' }}" @disabled(!$validCompany)></textarea>
+            <button type="submit" class="sa-send" wire:loading.attr="disabled" wire:target="ask,quickQuestion,revisit,confirmDirective,selectDirectiveOption,cancelDirective,startDirective,confirmWork,chooseWorkDirective,cancelWork" @disabled(!$validCompany) aria-label="ارسال پیام"><span aria-hidden="true">↑</span></button>
             @foreach($errors->all() as $error)<p role="alert" class="sa-warning">{{ $error }}</p>@endforeach
         </form>
         <p class="sa-muted sa-footer">از اطلاعات مجاز CRM استفاده می‌کنم؛ عملیات نیازمند تأیید شماست.</p>
