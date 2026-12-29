@@ -3,15 +3,14 @@
     <style>
     .sn-root,.sn-root *,.sn-layer,.sn-layer *{box-sizing:border-box}
     .sn-root{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:#392948;font-family:inherit;min-width:0}
+    .fi-topbar>.sn-root{margin-inline-start:8px}
     .dark .sn-root{color:#f4efff}
-    .sn-bell{appearance:none;display:inline-grid;place-items:center;position:relative;width:44px;height:44px;flex:0 0 44px;border:1px solid #e1d7ec;border-radius:13px;background:#fff;color:#654393;cursor:pointer;padding:0;line-height:1;isolation:isolate}
+    .sn-bell{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;position:relative;min-width:44px;height:44px;flex:0 0 auto;border:1px solid #e1d7ec;border-radius:13px;background:#fff;color:#654393;cursor:pointer;padding:0 9px;line-height:1;isolation:isolate;white-space:nowrap;direction:ltr}
     .sn-bell svg{display:block;width:23px;height:23px;flex:none}
     .dark .sn-bell{background:#292134;color:#e0c9ff;border-color:#554969}
     .sn-bell:hover,.sn-bell[aria-expanded=true]{background:#f2eafb}.dark .sn-bell:hover,.dark .sn-bell[aria-expanded=true]{background:#3d2c50}
     .sn-bell:focus-visible,.sn-action:focus-visible{outline:2px solid #7855b4;outline-offset:2px}
-    .sn-bell:has(.sn-badge) svg{transform:translate(-3px,3px)}
-    .sn-badge{position:absolute;inset-block-start:1px;inset-inline-start:1px;background:#c82d48;color:white;border:1.5px solid #fff;line-height:1;height:18px;min-width:18px;max-width:31px;padding:2px 3px;border-radius:999px;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:none;z-index:1}
-    .dark .sn-badge{border-color:#292134}
+    .sn-badge{position:static;flex:0 0 auto;background:#c82d48;color:white;border:0;line-height:1;height:20px;min-width:20px;padding:0 5px;border-radius:999px;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
     /* The teleported layer is outside sticky/overflowing Filament toolbar containers. */
     .sn-layer{position:fixed;inset:0;z-index:2147483002;pointer-events:none;color:#392948;direction:rtl;font-family:inherit}
     .dark .sn-layer,.dark .sn-layer .sn-head strong,.dark .sn-layer .sn-row p,.dark .sn-layer .sn-action:not(.sn-primary),.dark .sn-layer .sn-empty{color:#f5eef9!important}
@@ -32,7 +31,7 @@
         .sn-backdrop{background:#26163a32}.sn-pop{left:8px!important;right:8px!important;top:var(--sn-top,68px);width:auto!important;max-height:calc(100dvh - var(--sn-top,68px) - max(10px,env(safe-area-inset-bottom,0px)));border-radius:18px}
         .sn-list{padding:9px 10px calc(10px + env(safe-area-inset-bottom,0px))}.sn-head{padding:11px 12px}.sn-row{padding:10px 11px}
     }
-    @media(max-width:350px){.sn-head strong{font-size:15px}.sn-bell{width:42px;height:42px;flex-basis:42px}.sn-badge{font-size:9px}.sn-actions{gap:6px}.sn-action{font-size:12px}}
+    @media(max-width:350px){.sn-head strong{font-size:15px}.sn-bell{padding-inline:7px;gap:5px}.fi-topbar>.sn-root{margin-inline-start:6px}.sn-actions{gap:6px}.sn-action{font-size:12px}}
     </style>
     <button id="secretariat-notifications-trigger" class="sn-bell" type="button" wire:click="toggle" aria-expanded="{{ $open ? 'true':'false' }}" aria-controls="secretariat-notifications-popover" aria-label="اعلان‌های دبیرخانه، {{ $unread }} خوانده‌نشده" title="اعلان‌های دبیرخانه">
         <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
