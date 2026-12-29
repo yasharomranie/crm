@@ -1,9 +1,13 @@
 <x-filament-panels::page>
+    <div class="secretariat-app" dir="rtl" data-secretariat-page="reports">
+        @include('filament.pages.partials.secretariat-mobile-styles')
+        <div class="sm-content">
     <div dir="rtl" class="secretariat-management-ui">
         @include('filament.pages.partials.secretariat-management-styles')
-        <x-filament::section heading="برنامه گزارش شخصی">
+        <nav class="sm-section-jumps" aria-label="بخش‌های این صفحه"><a href="#sm-section-personal">برنامه گزارش</a><a href="#sm-section-proposals">پیشنهادها</a><a href="#sm-section-bale">بله</a><a href="#sm-section-sms">پیامک</a><a href="#sm-section-history">سوابق</a></nav>
+        <x-filament::section id="sm-section-personal" heading="برنامه گزارش شخصی">
             <p class="text-sm text-gray-500">برنامه فقط برای حساب خودتان است. گزارش در زمان تهران و با دسترسی معتبر همان زمان تولید می‌شود. اعلان داخل پنل ثبت می‌شود. ارسال گزارش در بله تنها با اتصال شخصی، رضایت جداگانه و گزینه خود برنامه انجام می‌شود.</p>
-            <form wire:submit="save" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:1rem;margin-top:1rem">
+            <form class="sm-single-column" wire:submit="save" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:1rem;margin-top:1rem">
                 <label>سازمان <span class="sm-required">الزامی</span> <select wire:model.live="company" @disabled($editing) class="rounded-md dark:bg-gray-800"><option value="">انتخاب</option>@foreach($companies as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
                 <label>نام گزارش <span class="sm-required">الزامی</span> <input wire:model="form.name" maxlength="100" class="rounded-md dark:bg-gray-800" placeholder="گزارش صبحگاهی مدیر"></label>
                 <label>نوع گزارش <span class="sm-required">الزامی</span> <select wire:model="form.focus" class="rounded-md dark:bg-gray-800">@foreach($focuses as $id=>$label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select></label>
@@ -30,7 +34,7 @@
                 </div>
             @endif
         </x-filament::section>
-        <x-filament::section heading="پیشنهادهای گزارش مدیریتی">
+        <x-filament::section id="sm-section-proposals" heading="پیشنهادهای گزارش مدیریتی">
             @forelse($proposals as $proposal)
                 <div style="padding-block:.75rem;border-bottom:1px solid #8883">
                     <strong>{{ $proposal->payload['name'] }}</strong> · {{ $proposal->company->name }} · {{ $proposal->proposer->name }}
@@ -41,7 +45,7 @@
             @empty<p class="text-sm text-gray-500">پیشنهاد در انتظار پاسخ ندارید.</p>@endforelse
             @if($sentProposals->isNotEmpty())<h3 class="font-semibold">پیشنهادهای اخیر ارسال‌شده</h3>@foreach($sentProposals as $proposal)<p class="text-sm">{{ $proposal->payload['name'] }} · {{ $proposal->recipient->name }} · {{ $proposal->company->name }} · {{ $proposal->state==='pending' && $proposal->expires_at->isPast()?'منقضی':(['pending'=>'در انتظار','accepted'=>'پذیرفته','declined'=>'رد شده'][$proposal->state]??'—') }}</p>@endforeach @endif
         </x-filament::section>
-        <x-filament::section heading="اتصال حساب شخصی به بازوی بله">
+        <x-filament::section id="sm-section-bale" heading="اتصال حساب شخصی به بازوی بله">
             <p class="text-sm text-gray-500">کد یک‌بارمصرف ۱۰ دقیقه اعتبار دارد. آن را فقط به بازوی اختصاصی سازمان در گفتگوی خصوصی ارسال کنید. سپس در همین صفحه اتصال را تأیید کنید. کد را برای هیچ فرد دیگری نفرستید.</p>
             @foreach($companies as $id=>$name)
                 @if(in_array((int)$id,$baleCompanies))
@@ -66,7 +70,7 @@
                 @endif
             @endforeach
         </x-filament::section>
-        <x-filament::section heading="رضایت دریافت پیامک">
+        <x-filament::section id="sm-section-sms" heading="رضایت دریافت پیامک">
             <p class="text-sm text-gray-500">پیامک حاوی اطلاعات محرمانه نیست؛ فقط یادآوری بررسی کارتابل است. شماره ثبت‌شده باید از قبل تأیید شده باشد.</p>
             @foreach($companies as $id=>$name)
                 <div style="padding-block:.5rem">{{ $name }}: {{ $preferences->get($id)?->consented_at ? 'رضایت ثبت شده' : 'خاموش' }}
@@ -75,7 +79,7 @@
                 </div>
             @endforeach
         </x-filament::section>
-        <x-filament::section heading="برنامه‌ها و تاریخچه اجرا">
+        <x-filament::section id="sm-section-history" heading="برنامه‌ها و تاریخچه اجرا">
             @forelse($schedules as $schedule)
                 <div style="border-bottom:1px solid #8883;padding-block:1rem">
                     <strong>{{ $schedule->name }}</strong> · {{ $schedule->company->name }} · {{ $schedule->time }} · {{ $schedule->is_active ? 'فعال' : 'غیرفعال' }}
@@ -93,4 +97,7 @@
         </x-filament::section>
     </div>
     @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'reports'])
+        </div>
+        @include('filament.pages.partials.secretariat-mobile-nav',['active'=>'reports'])
+    </div>
 </x-filament-panels::page>

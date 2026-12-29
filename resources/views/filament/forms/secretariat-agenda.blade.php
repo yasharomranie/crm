@@ -1,15 +1,16 @@
-<div dir="rtl" style="border:1px solid #d6d3d1;border-radius:12px;padding:1rem;overflow:auto">
+<div dir="rtl" class="secretariat-responsive-section" style="border:1px solid #d6d3d1;border-radius:12px;padding:1rem;min-width:0">
+    @include('filament.pages.partials.secretariat-mobile-styles')
     <h3 style="font-weight:700;font-size:1.1rem">دستورات ارجاع‌شده از مدیریت</h3>
     <p class="text-sm text-gray-500">دستورهای در صف جلسه با ذخیره پیش‌نویس به همین فرم متصل می‌شوند؛ تصمیم‌های ثبت‌نشده پس از تأیید جلسه برای جلسه بعد در صف می‌مانند.</p>
-    <table style="width:100%;text-align:right;margin-top:.75rem;min-width:540px">
-        <thead><tr><th>عنوان دستور</th><th>مرجع صدور</th><th>اولویت</th><th>وضعیت و تصمیم</th></tr></thead>
+    <div class="sm-table-wrap"><table role="table" class="sm-responsive-table" style="width:100%;text-align:right;margin-top:.75rem">
+        <thead><tr role="row"><th role="columnheader" scope="col">عنوان دستور</th><th role="columnheader" scope="col">مرجع صدور</th><th role="columnheader" scope="col">اولویت</th><th role="columnheader" scope="col">وضعیت و تصمیم</th></tr></thead>
         <tbody>
         @foreach ($this->agendaRows() as $agenda)
-            <tr wire:key="agenda-{{ $agenda->id }}" class="border-t border-gray-200 dark:border-gray-700">
-                <td style="padding:.5rem">{{ $agenda->snapshot['title'] ?? $agenda->directive->title }}<br><span class="text-xs">{{ $agenda->directive->public_id }}</span></td>
-                <td>{{ ($agenda->snapshot['issuer_role'] ?? $agenda->directive->issuer_role->value) === 'chair' ? 'رئیس هیئت‌مدیره' : 'مدیر داخلی' }}</td>
-                <td>{{ $agenda->snapshot['priority'] ?? $agenda->directive->priority }}</td>
-                <td style="padding:.5rem">
+            <tr role="row" wire:key="agenda-{{ $agenda->id }}" class="border-t border-gray-200 dark:border-gray-700">
+                <td role="cell" data-label="عنوان دستور" style="padding:.5rem">{{ $agenda->snapshot['title'] ?? $agenda->directive->title }}<br><span class="text-xs">{{ $agenda->directive->public_id }}</span></td>
+                <td role="cell" data-label="مرجع صدور">{{ ($agenda->snapshot['issuer_role'] ?? $agenda->directive->issuer_role->value) === 'chair' ? 'رئیس هیئت‌مدیره' : 'مدیر داخلی' }}</td>
+                <td role="cell" data-label="اولویت">{{ $agenda->snapshot['priority'] ?? $agenda->directive->priority }}</td>
+                <td role="cell" data-label="وضعیت و تصمیم" class="sm-card-full" style="padding:.5rem">
                     @if ($agenda->state === 'queued')
                         <span class="text-sm">در صف — ابتدا پیش‌نویس جلسه را ذخیره کنید.</span>
                     @else
@@ -32,5 +33,5 @@
             </tr>
         @endforeach
         </tbody>
-    </table>
+    </table></div>
 </div>

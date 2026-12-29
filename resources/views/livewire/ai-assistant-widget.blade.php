@@ -328,9 +328,9 @@
         >
             <textarea
                 wire:model="body"
-                x-init="try { $el.value = localStorage.getItem('ai_widget_draft') || ''; if ($el.value) { $el.dispatchEvent(new Event('input')) } } catch (e) {}"
-                x-on:input.debounce.400ms="try { localStorage.setItem('ai_widget_draft', $el.value) } catch (e) {}"
-                x-on:message-sent.window="try { localStorage.removeItem('ai_widget_draft') } catch (e) {}"
+                x-init="(() => { try { $el.value = localStorage.getItem('ai_widget_draft') || ''; if ($el.value) { $el.dispatchEvent(new Event('input')) } } catch (e) {} })()"
+                x-on:input.debounce.400ms="(() => { try { localStorage.setItem('ai_widget_draft', $el.value) } catch (e) {} })()"
+                x-on:message-sent.window="(() => { try { localStorage.removeItem('ai_widget_draft') } catch (e) {} })()"
                 aria-label="پیام شما"
                 x-on:input="autoGrow($event.target)"
                 x-on:keydown.enter="if (! $event.shiftKey) { $event.preventDefault(); $wire.send(window.location.href); }"

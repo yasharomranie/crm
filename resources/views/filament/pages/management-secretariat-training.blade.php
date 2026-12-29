@@ -1,4 +1,7 @@
 <x-filament-panels::page>
+    <div class="secretariat-app" dir="rtl" data-secretariat-page="training">
+        @include('filament.pages.partials.secretariat-mobile-styles')
+        <div class="sm-content">
     <div dir="rtl" class="secretariat-management-ui">
         @include('filament.pages.partials.secretariat-management-styles')
         <x-filament::section heading="فیلم‌های راه‌اندازی و استفاده">
@@ -6,6 +9,7 @@
             <p class="text-xs text-gray-500" dir="ltr">Powered by <a href="https://huggingface.co/mehdi-hf/tiny-ava" rel="noopener" target="_blank">tiny-ava (Mehdi Allahyari / OncillaAI)</a> · CC BY 4.0</p>
             <p class="text-sm">{{ collect($lessons)->where('ready',true)->count() }} فیلم آماده از {{ count($lessons) }} درس مجاز.</p>
         </x-filament::section>
+        <div class="sm-training-grid">
         @foreach($lessons as $id=>$lesson)
             <x-filament::section :heading="$id.' | '.$lesson['title']">
                 <div id="lesson-{{ $id }}">
@@ -20,5 +24,9 @@
                 </div>
             </x-filament::section>
         @endforeach
+        </div>
+    </div>
+        </div>
+        @include('filament.pages.partials.secretariat-mobile-nav',['active'=>'training'])
     </div>
 </x-filament-panels::page>

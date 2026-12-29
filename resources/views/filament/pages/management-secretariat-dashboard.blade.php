@@ -1,4 +1,7 @@
 <x-filament-panels::page>
+    <div class="secretariat-app" dir="rtl" data-secretariat-page="dashboard">
+        @include('filament.pages.partials.secretariat-mobile-styles')
+        <div class="sm-content">
     @if (! $hasMembership)
         <x-filament::section heading="راه‌اندازی دبیرخانه هوشمند مدیریت">
             <p>مجوز ورود به ماژول دارید. برای مشاهده و انجام کارهای یک سازمان، نقش دبیرخانه شما باید در همان سازمان توسط مدیر مجاز ثبت شود.</p>
@@ -7,12 +10,12 @@
             @endif
         </x-filament::section>
     @else
-    <div dir="rtl" class="{{ $employeeView ? '' : 'secretariat-management-ui' }}" style="display:grid;gap:1rem" x-data
+    <div dir="rtl" class="secretariat-management-ui" style="display:grid;gap:1rem" x-data
         x-on:secretariat-directive-opened.window="$nextTick(() => requestAnimationFrame(() => { const detail = document.getElementById('secretariat-directive-detail'); if (detail) { detail.focus({preventScroll:true}); detail.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}); } }))">
+        @include('filament.pages.partials.secretariat-management-styles')
         @if($employeeView)
             @include('filament.pages.partials.secretariat-employee-inbox')
         @else
-        @include('filament.pages.partials.secretariat-management-styles')
         <x-filament::section>
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem">
                 <div>
@@ -34,8 +37,10 @@
                 </div>
             </div>
         </x-filament::section>
-        <x-filament::section heading="فیلتر و خروجی گزارش">
-            <form wire:submit="applyFilters" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:.75rem">
+        <details class="sm-filter-panel" open x-data x-init="$el.open = !window.matchMedia('(max-width:767px)').matches">
+            <summary>فیلتر و خروجی گزارش</summary>
+            <x-filament::section>
+            <form class="sm-single-column" wire:submit="applyFilters" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:.75rem">
                 <label>بازه ثبت دستور <select wire:model="filterDraft.period" class="rounded-md dark:bg-gray-800"><option value="all">همه زمان‌ها</option><option value="today">امروز</option><option value="week">از شنبه</option><option value="month">ماه شمسی جاری</option><option value="custom">بازه دلخواه شمسی</option></select></label>
                 <label>از تاریخ شمسی <input wire:model="filterDraft.from" placeholder="۱۴۰۵/۱۰/۰۱" class="rounded-md dark:bg-gray-800"></label>
                 <label>تا تاریخ شمسی <input wire:model="filterDraft.to" placeholder="۱۴۰۵/۱۰/۳۰" class="rounded-md dark:bg-gray-800"></label>
@@ -54,10 +59,11 @@
             @error('from')<p class="text-danger-600">{{ $message }}</p>@enderror
             @error('to')<p class="text-danger-600">{{ $message }}</p>@enderror
         </x-filament::section>
+        </details>
         @if ($selected)
             @include('filament.pages.partials.secretariat-selected-directive', ['directive' => $selected])
         @endif
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.75rem">
+        <div class="sm-kpi-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.75rem">
             @foreach (['open'=>'فعال','new'=>'منتظر دریافت','in_progress'=>'در حال انجام','overdue'=>'معوق','critical'=>'بحرانی','review'=>'منتظر تأیید من','closed'=>'مختومه'] as $key => $label)
                 <x-filament::section>
                     <button class="sm-kpi w-full text-start" type="button" aria-pressed="{{ ($this->activeFilters['state']??'all')=== (['new'=>'issued','review'=>'review_mine','in_progress'=>'in_progress','closed'=>'closed'][$key]??$key) ? 'true':'false' }}" wire:click="filterState('{{ ['new'=>'issued','review'=>'review_mine'][$key] ?? $key }}')"><span class="sm-help">{{ $label }}</span><strong style="{{ in_array($key,['overdue','critical']) ? 'color:var(--sm-danger)' : '' }}">{{ \Illuminate\Support\Number::toPersian($snapshot[$key]) }}</strong></button>
@@ -73,7 +79,7 @@
             @endif
         </x-filament::section>
         <x-filament::section heading="کنترل کیفیت اجرا و زمان پاسخ">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.75rem">
+            <div class="sm-kpi-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.75rem">
                 @foreach(['registered'=>'ثبت‌شده','draft'=>'پیش‌نویس','cancelled'=>'لغوشده','blocked'=>'دارای مانع','awaiting_commission'=>'منتظر کمیسیون','awaiting_review'=>'منتظر بررسی','missing_assignee'=>'باز بدون مسئول','missing_deadline'=>'باز بدون مهلت','without_report'=>'فعال بدون گزارش','returned_events'=>'دفعات برگشت'] as $key=>$label)
                     <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-3"><span class="text-sm text-gray-500">{{ $label }}</span><div style="font-size:1.35rem;font-weight:700">{{ \Illuminate\Support\Number::format($snapshot[$key]) }}</div></div>
                 @endforeach
@@ -118,19 +124,19 @@
             </x-filament::section>
         @endif
         <x-filament::section heading="موارد معوق">
-            <div style="overflow:auto">
-                <table style="width:100%;text-align:right;white-space:nowrap;line-height:2.5">
-                    <thead><tr>@foreach (['دستور','واحد','مسئول','مهلت','وضعیت'] as $heading)<th style="padding-inline:.5rem">{{ $heading }}</th>@endforeach</tr></thead>
+            <div class="sm-table-wrap" style="overflow:auto">
+                <table role="table" class="sm-responsive-table" style="width:100%;text-align:right;white-space:nowrap;line-height:2.5">
+                    <thead><tr role="row">@foreach (['دستور','واحد','مسئول','مهلت','وضعیت'] as $heading)<th role="columnheader" scope="col" style="padding-inline:.5rem">{{ $heading }}</th>@endforeach</tr></thead>
                     <tbody>
                     @forelse ($snapshot['overdue_rows'] as $directive)
-                        <tr class="border-t border-gray-200 dark:border-gray-700">
-                            <td style="padding:.5rem;white-space:normal"><button type="button" class="text-primary-600 font-medium" wire:click="openDirective('{{ $directive->public_id }}')">{{ $directive->title }}</button></td>
-                            <td>{{ $directive->department?->name ?? '—' }}</td>
-                            <td>{{ $directive->assignee?->name ?? '—' }}</td>
-                            <td dir="ltr">{{ $directive->due_at?->toJalali() }}</td>
-                            <td>{{ $directive->status->label() }}</td>
+                        <tr role="row" class="border-t border-gray-200 dark:border-gray-700">
+                            <td data-label="دستور" role="cell" style="padding:.5rem;white-space:normal"><button type="button" class="text-primary-600 font-medium" wire:click="openDirective('{{ $directive->public_id }}')">{{ $directive->title }}</button></td>
+                            <td data-label="واحد" role="cell">{{ $directive->department?->name ?? '—' }}</td>
+                            <td data-label="مسئول" role="cell">{{ $directive->assignee?->name ?? '—' }}</td>
+                            <td data-label="مهلت" role="cell" dir="ltr">{{ $directive->due_at?->toJalali() }}</td>
+                            <td data-label="وضعیت" role="cell">{{ $directive->status->label() }}</td>
                         </tr>
-                    @empty <tr><td colspan="5" class="text-gray-500">دستور معوقی در محدوده مجاز شما یافت نشد.</td></tr>
+                    @empty <tr role="row"><td colspan="5" class="text-gray-500">دستور معوقی در محدوده مجاز شما یافت نشد.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -139,13 +145,13 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1rem">
             @foreach (['by_department'=>['عملکرد واحدها','department'],'by_assignee'=>['حجم کار مسئولان','assignee']] as $key => [$title,$relation])
                 <x-filament::section :heading="$title">
-                    <div style="overflow:auto">
-                        <table style="width:100%;text-align:right;line-height:2.5">
-                            <thead><tr><th>نام</th><th>باز</th><th>معوق</th><th>مختومه</th><th>به‌موقع</th></tr></thead>
+                    <div class="sm-table-wrap" style="overflow:auto">
+                        <table role="table" class="sm-responsive-table" style="width:100%;text-align:right;line-height:2.5">
+                            <thead><tr role="row"><th role="columnheader" scope="col">نام</th><th role="columnheader" scope="col">باز</th><th role="columnheader" scope="col">معوق</th><th role="columnheader" scope="col">مختومه</th><th role="columnheader" scope="col">به‌موقع</th></tr></thead>
                             <tbody>
                             @forelse ($snapshot[$key] as $entry)
-                                <tr class="border-t border-gray-200 dark:border-gray-700"><td>@if ($entry->{$relation})<button type="button" class="text-primary-600" wire:click="drilldown('{{ $relation }}',{{ $entry->{$relation}->id }})">{{ $entry->{$relation}->name }}</button>@else تعیین نشده @endif</td><td>{{ \Illuminate\Support\Number::format((int) $entry->open_count) }}</td><td>{{ \Illuminate\Support\Number::format((int) $entry->overdue_count) }}</td><td>{{ \Illuminate\Support\Number::format((int) $entry->closed_count) }}</td><td>{{ $entry->eligible_count ? \Illuminate\Support\Number::format(round(100*$entry->ontime_count/$entry->eligible_count,1)).'٪' : '—' }}</td></tr>
-                            @empty <tr><td colspan="3" class="text-gray-500">داده‌ای ثبت نشده است.</td></tr>
+                                <tr role="row" class="border-t border-gray-200 dark:border-gray-700"><td data-label="نام" role="cell">@if ($entry->{$relation})<button type="button" class="text-primary-600" wire:click="drilldown('{{ $relation }}',{{ $entry->{$relation}->id }})">{{ $entry->{$relation}->name }}</button>@else تعیین نشده @endif</td><td data-label="باز" role="cell">{{ \Illuminate\Support\Number::format((int) $entry->open_count) }}</td><td data-label="معوق" role="cell">{{ \Illuminate\Support\Number::format((int) $entry->overdue_count) }}</td><td data-label="مختومه" role="cell">{{ \Illuminate\Support\Number::format((int) $entry->closed_count) }}</td><td data-label="به‌موقع" role="cell">{{ $entry->eligible_count ? \Illuminate\Support\Number::format(round(100*$entry->ontime_count/$entry->eligible_count,1)).'٪' : '—' }}</td></tr>
+                            @empty <tr role="row"><td colspan="3" class="text-gray-500">داده‌ای ثبت نشده است.</td></tr>
                             @endforelse
                             </tbody>
                         </table>
@@ -155,9 +161,9 @@
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1rem">
             <x-filament::section heading="وضعیت کمیسیون‌ها">
-                <div style="overflow:auto"><table style="width:100%;text-align:right;line-height:2.5">
-                    <thead><tr><th>کمیسیون</th><th>صف</th><th>پیوست جلسه</th><th>سوابق نهایی</th></tr></thead>
-                    <tbody>@forelse ($snapshot['commissions'] as $entry)<tr><td>{{ $entry->commission?->name }}</td><td>{{ \Illuminate\Support\Number::format((int)$entry->queued_count) }}</td><td>{{ \Illuminate\Support\Number::format((int)$entry->attached_count) }}</td><td>{{ \Illuminate\Support\Number::format((int)$entry->final_count) }}</td></tr>@empty<tr><td colspan="4" class="text-gray-500">سابقه ارجاع مجاز وجود ندارد.</td></tr>@endforelse</tbody>
+                <div class="sm-table-wrap" style="overflow:auto"><table role="table" class="sm-responsive-table" style="width:100%;text-align:right;line-height:2.5">
+                    <thead><tr role="row"><th role="columnheader" scope="col">کمیسیون</th><th role="columnheader" scope="col">صف</th><th role="columnheader" scope="col">پیوست جلسه</th><th role="columnheader" scope="col">سوابق نهایی</th></tr></thead>
+                    <tbody>@forelse ($snapshot['commissions'] as $entry)<tr role="row"><td data-label="کمیسیون" role="cell">{{ $entry->commission?->name }}</td><td data-label="صف" role="cell">{{ \Illuminate\Support\Number::format((int)$entry->queued_count) }}</td><td data-label="پیوست جلسه" role="cell">{{ \Illuminate\Support\Number::format((int)$entry->attached_count) }}</td><td data-label="سوابق نهایی" role="cell">{{ \Illuminate\Support\Number::format((int)$entry->final_count) }}</td></tr>@empty<tr role="row"><td colspan="4" class="text-gray-500">سابقه ارجاع مجاز وجود ندارد.</td></tr>@endforelse</tbody>
                 </table></div>
             </x-filament::section>
             <x-filament::section heading="مهلت‌های هفت روز آینده">
@@ -166,13 +172,13 @@
         </div>
         <x-filament::section heading="دستورهای مطابق فیلتر">
             <p class="text-sm text-gray-500">تعداد کل: {{ \Illuminate\Support\Number::format($snapshot['matching']) }} · صفحه {{ \Illuminate\Support\Number::format($this->resultPage) }} · حداکثر ۵۰ ردیف در هر صفحه</p>
-            <div style="overflow:auto">
-                <table style="width:100%;text-align:right;line-height:2.5">
-                    <thead><tr><th>دستور</th><th>مسئول</th><th>وضعیت</th></tr></thead>
+            <div class="sm-table-wrap" style="overflow:auto">
+                <table role="table" class="sm-responsive-table" style="width:100%;text-align:right;line-height:2.5">
+                    <thead><tr role="row"><th role="columnheader" scope="col">دستور</th><th role="columnheader" scope="col">مسئول</th><th role="columnheader" scope="col">وضعیت</th></tr></thead>
                     <tbody>
                     @forelse ($snapshot['recent'] as $directive)
-                        <tr class="border-t border-gray-200 dark:border-gray-700"><td><button type="button" class="text-primary-600 font-medium" wire:click="openDirective('{{ $directive->public_id }}')">{{ $directive->title }}</button></td><td>{{ $directive->assignee?->name ?? '—' }}</td><td>{{ $directive->status->label() }}</td></tr>
-                    @empty <tr><td colspan="3" class="text-gray-500">دستوری در محدوده دسترسی شما وجود ندارد.</td></tr>
+                        <tr role="row" class="border-t border-gray-200 dark:border-gray-700"><td data-label="دستور" role="cell"><button type="button" class="text-primary-600 font-medium" wire:click="openDirective('{{ $directive->public_id }}')">{{ $directive->title }}</button></td><td data-label="مسئول" role="cell">{{ $directive->assignee?->name ?? '—' }}</td><td data-label="وضعیت" role="cell">{{ $directive->status->label() }}</td></tr>
+                    @empty <tr role="row"><td colspan="3" class="text-gray-500">دستوری در محدوده دسترسی شما وجود ندارد.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -186,4 +192,7 @@
     </div>
     @include('filament.pages.partials.secretariat-training-play',['trainingSection'=>'dashboard'])
     @endif
+        </div>
+        @include('filament.pages.partials.secretariat-mobile-nav',['active'=>'dashboard'])
+    </div>
 </x-filament-panels::page>
