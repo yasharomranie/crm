@@ -30,3 +30,14 @@
 @media(max-width:375px){.sa-header{gap:4px;padding-inline:6px}.sa-avatar{width:51px;height:51px}.sa-identity strong{font-size:14px}.sa-icon{min-width:36px;min-height:36px}.sa-header-actions{gap:1px}.sa-identity>span{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.sa-shell *, .sa-face-stack{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
+<style>
+/* Inline tool cards stay inside the existing transcript on phone and desktop. */
+.sa-directive-draft{min-width:0;width:min(100%,600px);margin-top:12px;padding:12px;border:1px solid var(--sa-border);border-radius:16px;background:var(--sa-panel);overflow-wrap:anywhere}
+.sa-draft-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--sa-accent);margin-bottom:10px;font-size:13px}
+.sa-draft-head span{font-size:11px;border:1px solid var(--sa-border);border-radius:999px;padding:3px 8px;color:var(--sa-muted)}
+.sa-draft-rows{display:grid;gap:1px;margin:0}.sa-draft-row{display:grid;grid-template-columns:minmax(66px,.55fr) minmax(0,1.45fr) auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--sa-border)}
+.sa-draft-row dt{font-size:11px;color:var(--sa-muted)}.sa-draft-row dd{margin:0;min-width:0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.sa-draft-options,.sa-draft-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.sa-draft-options button,.sa-draft-actions button,.sa-draft-actions a,.sa-draft-edit{min-height:44px;min-width:44px;max-width:100%;border:1px solid var(--sa-border);background:var(--sa-panel);color:var(--sa-accent);border-radius:12px;padding:8px 12px;line-height:1.55;font-size:12px;white-space:normal;overflow-wrap:anywhere;text-align:center;cursor:pointer}
+.sa-draft-options button{flex:1 1 130px}.sa-draft-edit{padding:5px;font-size:11px}.sa-draft-actions .sa-draft-confirm{background:var(--sa-purple);color:white;border-color:var(--sa-purple);font-weight:bold;flex:1 1 160px}.sa-shell .sa-draft-actions .sa-draft-confirm:hover{background:#49256f;color:white}.sa-draft-result{border-color:var(--sa-accent)}.sa-draft-result bdi{overflow-wrap:anywhere;font-size:10px}.sa-draft-result small{color:var(--sa-muted)}
+@media(max-width:375px){.sa-draft-row{grid-template-columns:minmax(0,1fr) auto;gap:4px}.sa-draft-row dt{grid-column:1/-1}.sa-draft-row dd{grid-column:1}.sa-directive-draft{padding:8px}.sa-draft-actions button,.sa-draft-actions a{width:100%}}
+</style>
