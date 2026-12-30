@@ -11,6 +11,7 @@ trait InteractsWithSecretariatWorkAgent
 {
     #[Locked] public string $workRevision='';
     #[Locked] public ?array $workReceipt=null;
+    public $workEvidence=null;
 
     private function workKey(): string
     {
@@ -76,7 +77,7 @@ trait InteractsWithSecretariatWorkAgent
     private function storeWork(array $draft): void
     {
         if($draft['cancelled']??false) {
-            session()->forget($this->workKey());$this->workRevision='';
+            session()->forget($this->workKey());$this->workRevision='';$this->workEvidence=null;
             $this->reply='پیش‌نویس عملیات لغو شد؛ هیچ گزارش یا تمدیدی ثبت نشد.';
             $this->rememberWorkReply(terminal:true);
             $this->dispatch('secretariat-agent-reply',state:'idle');return;
@@ -138,6 +139,14 @@ trait InteractsWithSecretariatWorkAgent
         $this->storeWork($next);
     }
 
+    public function chooseWorkAssignee(int $id): void
+    {
+        $draft=$this->assertWorkDraft();
+        $next=app(SecretariatWorkAgent::class)->chooseAssignee(Auth::user(),$this->company,$draft,$id);
+        $this->rememberWorkMessage('انتخاب مسئول جدید از سازمان');
+        $this->storeWork($next);
+    }
+
     public function editWorkField(string $field): void
     {
         $draft=$this->assertWorkDraft();$agent=app(SecretariatWorkAgent::class);
@@ -153,6 +162,24 @@ trait InteractsWithSecretariatWorkAgent
         $this->storeWork(app(SecretariatWorkAgent::class)->advance(Auth::user(),$this->company,$draft,'لغو'));
     }
 
+    public function attachWorkEvidence(): void
+    {
+        $draft=$this->assertWorkDraft();
+        abort_unless($draft['kind']==='submit',403);
+        $this->validate(['workEvidence'=>'required|file|max:10240|mimes:pdf,jpg,jpeg,png,webp,docx,xlsx,txt']);
+        $result=app(SecretariatWorkAgent::class)->attachEvidence(Auth::user(),$this->company,$draft,$this->workEvidence);
+        $this->workEvidence=null;
+        $this->rememberWorkMessage('ثبت مدرک خصوصی برای دستور');
+        if($result['draft']) {
+            $this->storeWork($result['draft']);
+        } else {
+            session()->forget($this->workKey());$this->workRevision='';
+            $this->reply='مدرک ثبت شد، اما وضعیت دستور تغییر کرده است. نتیجه هنوز ارسال نشده؛ عملیات تازه‌ای آغاز کنید.';
+            $this->rememberWorkReply(terminal:true);
+            $this->dispatch('secretariat-agent-reply',state:'concerned');
+        }
+    }
+
     public function confirmWork(): void
     {
         $draft=$this->assertWorkDraft();
@@ -162,8 +189,9 @@ trait InteractsWithSecretariatWorkAgent
             $this->reply='عملیات ثبت نشد: '.$error->validator->errors()->first();
             $this->dispatch('secretariat-agent-reply',state:'concerned');return;
         }
-        session()->forget($this->workKey());$this->workRevision='';
+        session()->forget($this->workKey());$this->workRevision='';$this->workEvidence=null;
         $this->workReceipt=['id'=>$result['record']->public_id,'kind'=>$draft['kind']];
+        $this->rememberDirectiveContext($result['record']->public_id);
         $this->rememberWorkMessage('تأیید نهایی عملیات کارتابل');
         $this->reply=!$result['created']?'این عملیات قبلاً ثبت شده است؛ ثبت تکراری انجام نشد.':match($draft['kind']) {
             'receive'=>'دریافت دستور در تاریخچه ثبت شد؛ اکنون می‌توانید کار را شروع کنید.',
@@ -171,6 +199,9 @@ trait InteractsWithSecretariatWorkAgent
             'submit'=>'نتیجه نهایی برای بررسی ثبت شد؛ دستور هنوز بسته نشده است.',
             'approve'=>'نتیجه تأیید و دستور به‌صورت نهایی بسته شد.',
             'return'=>'گزارش برای اصلاح برگشت داده شد؛ دستور بسته نشده است.',
+            'extension_approve'=>'درخواست تمدید پذیرفته شد و مهلت جدید ثبت شد.',
+            'extension_reject'=>'درخواست تمدید رد شد؛ مهلت فعلی تغییر نکرد.',
+            'reassign'=>'مسئول جدید ثبت شد و دستور منتظر دریافت اوست.',
             'extension'=>'درخواست تمدید در تاریخچه دستور ثبت شد؛ مهلت فعلی بدون تصمیم صادرکننده تغییر نکرد.',
             'blocker'=>'گزارش مانع و درصد پیشرفت ثبت شد و دستور در وضعیت دارای مانع قرار گرفت.',
             default=>'گزارش پیشرفت و درصد انجام در تاریخچه دستور ثبت شد.',
@@ -191,8 +222,10 @@ trait InteractsWithSecretariatWorkAgent
         $workCandidates=$workStage==='target'?$agent->candidates(Auth::user(),$this->company,$workDraft):collect();
         $workRecord=$workStage&&$workStage!=='target'?$agent->current(Auth::user(),$this->company,$workDraft):null;
         $workRecordStale=$workStage&&$workStage!=='target'&&$agent->stale($workRecord,$workDraft);
+        $workAssignees=$workStage&&$workDraft['kind']==='reassign'?$agent->assigneeOptions(Auth::user(),$this->company,$workDraft):[];
+        $workEvidenceCount=$workStage&&$workDraft['kind']==='submit'&&$workRecord&&!$workRecordStale?$workRecord->attachments()->count():0;
         $workReceiptRecord=$canWork&&$this->workReceipt
             ? $agent->receiptRecord(Auth::user(),$this->company,$this->workReceipt['id'],$this->workReceipt['kind']??''):null;
-        return compact('canWork','workActionOptions','workDraft','workStale','workStage','workRows','workCandidates','workRecord','workRecordStale','workReceiptRecord');
+        return compact('canWork','workActionOptions','workDraft','workStale','workStage','workRows','workCandidates','workRecord','workRecordStale','workAssignees','workEvidenceCount','workReceiptRecord');
     }
 }

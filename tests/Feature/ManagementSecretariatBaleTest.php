@@ -71,4 +71,49 @@ class ManagementSecretariatBaleTest extends TestCase
         $this->assertFalse($poller->process($setting,$msg(5,'private','/report')));
         Http::assertSentCount(2);
     }
+
+    public function test_bale_private_manager_can_preview_and_confirm_review_through_fake_transport(): void
+    {
+        $company=Company::factory()->create();
+        $chair=User::factory()->create(['is_active'=>true]);
+        $worker=User::factory()->create(['is_active'=>true]);
+        $dev=User::factory()->create(['is_active'=>true]);$dev->assignRole(Role::findOrCreate('developer'));
+        foreach([[$chair,SecretariatRole::Chair],[$worker,SecretariatRole::Executor]] as [$u,$role]){
+            SecretariatMembership::forceCreate(['company_id'=>$company->id,'user_id'=>$u->id,'role'=>$role,'is_active'=>true]);
+        }
+        Http::preventStrayRequests();
+        Http::fake(['https://tapi.bale.ai/*'=>Http::response(['ok'=>true,'result'=>['message_id'=>1]])]);
+        $binding=app(SecretariatBaleBinding::class);
+        $binding->configure($dev,$company->id,'123456789:synthetic_test_token',true);
+        $setting=SecretariatBaleSetting::sole();
+        $code=$binding->issue($chair,$company->id);
+        $poller=app(SecretariatBalePoller::class);
+        $msg=fn(int $id,string $text,int $sender=100)=>['update_id'=>$id,'message'=>['chat'=>['id'=>$sender,'type'=>'private'],'from'=>['id'=>$sender,'is_bot'=>false],'date'=>now()->timestamp,'text'=>$text]];
+        $this->assertTrue($poller->process($setting,$msg(100,'/link '.$code)));
+        $binding->confirm($chair,$company->id,true);
+        $record=app(\App\Domain\ManagementSecretariat\DirectiveCreator::class)->create($chair,['company_id'=>$company->id,'assigned_to'=>$worker->id,'title'=>'محتوای محرمانه نباید برگردد','description'=>'شرح','expected_result'=>'نتیجه','priority'=>'normal','due_at'=>now()->addDay()->toDateTimeString(),'confidential'=>true],true);
+        $flow=app(\App\Domain\ManagementSecretariat\DirectiveWorkflow::class);
+        $flow->receive($worker,$record);$flow->start($worker,$record);$flow->submit($worker,$record,'نتیجه');
+        $this->assertTrue($poller->process($setting,$msg(101,'/decisions')));
+        $this->assertTrue($poller->process($setting,$msg(102,'/approve '.$record->public_id.' تایید')));
+        $last=Http::recorded()->last()[0]->data()['text'];
+        $this->assertStringContainsString($record->public_id,$last);
+        $this->assertStringNotContainsString('محتوای محرمانه نباید برگردد',$last);
+        preg_match('/\/confirm ([a-f0-9]{24})/',$last,$m);
+        $this->assertSame('awaiting_review',$record->fresh()->status->value);
+        $this->assertFalse($poller->process($setting,$msg(103,'/confirm '.$m[1],200)));
+        $this->assertSame('awaiting_review',$record->fresh()->status->value);
+        $this->assertTrue($poller->process($setting,$msg(104,'/confirm '.$m[1])));
+        $this->assertSame('closed',$record->fresh()->status->value);
+        $this->assertFalse($poller->process($setting,$msg(104,'/confirm '.$m[1])));
+        $this->assertSame(1,$record->events()->where('event_type','closed')->count());
+        $this->assertTrue($poller->process($setting,$msg(105,'چه دستورهایی عقب افتاده‌اند؟')));
+        $answer=Http::recorded()->last()[0]->data()['text'];
+        $this->assertStringContainsString('آمار کل دستورهای مجاز سازمان',$answer);
+        $this->assertStringNotContainsString('محتوای محرمانه نباید برگردد',$answer);
+        $this->assertTrue($poller->process($setting,$msg(106,'به رضا بگو گزارش فروش را آماده کند')));
+        $this->assertStringContainsString('هیچ دستوری تغییر نکرد',Http::recorded()->last()[0]->data()['text']);
+        $this->assertSame(1,\App\Models\ManagementDirective::count());
+        Http::assertSentCount(6);
+    }
 }

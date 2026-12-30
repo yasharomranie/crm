@@ -55,6 +55,27 @@ final class SecretariatDirectiveAgent
         return (bool) preg_match('/(?:^|\s)(?:دستور(?:\s+(?:کار|جدید|مدیریت|کاری|را|رو))*\s+(?:ثبت|ایجاد|صادر|ابلاغ)(?:\s+(?:کن|بکن|بزن|کنی))?|(?:ثبت|ایجاد|صدور)\s+(?:یک\s+|یه\s+)?دستور|دستور\s+بده|(?:به|برای)\s+.{1,80}\s+دستور\s+(?:بده|ثبت کن)|دستور\s+(?:به|برای)\s+.{1,80}\s+(?:(?:ثبت|صادر|ایجاد|ابلاغ)\s+کن|بده))/u', $q);
     }
 
+    /**
+     * Local, conservative conversion of a natural delegation into a draft request.
+     * It never authorizes or sends a message; the existing preview still controls execution.
+     */
+    public function canonicalAssignment(string $message): ?string
+    {
+        $q=$this->normalize($message);
+        if(mb_strlen($q)>1500 || preg_match('/(ثبت نکن|دستور نده|واگذار نکن|نگو|نمی خوام|نمی خواهم|چطور|چگونه|چجوری|آیا|چرا|پیامک|واتس|تلگرام|ایمیل|در بله|توی بله|[؟?])/u',$q)) return null;
+        $q=preg_replace('/^(?:لطفا|لطفاً)\s+/u','',$q)??$q;
+        $person='';$work='';
+        if(preg_match('/^به\s+(.{2,100}?)\s+بگو(?:\s+که)?\s+(.{3,900})$/u',$q,$m)) {
+            [$person,$work]=[$m[1],$m[2]];
+        } elseif(preg_match('/^(.{3,900}?)\s+(?:رو|را)\s+به\s+(.{2,100}?)\s+(?:بسپار|واگذار کن)$/u',$q,$m)) {
+            [$work,$person]=[$m[1],$m[2]];
+        } elseif(preg_match('/^برای\s+(.{2,100}?)\s+(?:یه|یک)\s+کار\s+ثبت کن\s+(?:که\s+)?(.{3,900})$/u',$q,$m)) {
+            [$person,$work]=[$m[1],$m[2]];
+        }
+        if($person===''||$work===''||preg_match('/^(?:وضعیت|چی شد|چه شد|کی|چند|کجاست|بپرس)(?:\s|$)/u',$work)) return null;
+        return 'دستور ثبت کن برای '.trim($person).' که '.trim($work);
+    }
+
     public function begin(User $actor, int $company, string $question = ''): array
     {
         abort_unless($this->allowed($actor, $company), 403);

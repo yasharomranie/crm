@@ -90,15 +90,24 @@ final class DirectiveExtras
         });
     }
 
-    public function upload(User $actor, ManagementDirective $directive, UploadedFile $file): ManagementDirectiveAttachment
+    public function upload(User $actor, ManagementDirective $directive, UploadedFile $file,?string $agentOperationId=null,?int $expectedEventId=null): ManagementDirectiveAttachment
     {
+        abort_unless($agentOperationId===null|| (Str::isUuid($agentOperationId)&&$expectedEventId!==null),422);
         Validator::make(['attachment'=>$file],['attachment'=>['required','file','max:10240','mimes:pdf,jpg,jpeg,png,webp,docx,xlsx,txt']])->validate();
         $path=null;
         try {
-            return DB::transaction(function () use ($actor,$directive,$file,&$path): ManagementDirectiveAttachment {
+            return DB::transaction(function () use ($actor,$directive,$file,$agentOperationId,$expectedEventId,&$path): ManagementDirectiveAttachment {
                 $record=ManagementDirective::whereKey($directive->id)->lockForUpdate()->firstOrFail();
                 abort_unless($this->access->canView($actor,$record) && ((int)$record->assigned_to === (int)$actor->id || $this->canManage($actor,$record)),403);
                 abort_unless(! $record->status->isTerminal(),409);
+                if($agentOperationId!==null) {
+                    abort_unless((int)$record->assigned_to===(int)$actor->id && in_array($record->status,[Status::InProgress,Status::Returned],true),403);
+                    $existing=$record->events()->where('actor_id',$actor->id)->where('event_type','attachment_uploaded')
+                        ->where('metadata->agent_operation_id',$agentOperationId)->lockForUpdate()->first();
+                    if($existing) return $record->attachments()->whereKey($existing->metadata['attachment_id'])->where('uploaded_by',$actor->id)->firstOrFail();
+                    $last=(int)$record->events()->latest('id')->lockForUpdate()->value('id');
+                    if($last!==$expectedEventId)throw ValidationException::withMessages(['question'=>'وضعیت دستور تغییر کرده است. پیش از ثبت مدرک، پیش‌نویس را دوباره بررسی کنید.']);
+                }
                 $filename=(string)Str::uuid().'.'.$file->extension();
                 $path=Storage::disk('local')->putFileAs('management-secretariat/'.$record->public_id,$file,$filename);
                 if (! $path) { throw new \RuntimeException('Attachment storage failed.'); }
@@ -107,7 +116,7 @@ final class DirectiveExtras
                     'directive_id'=>$record->id,'uploaded_by'=>$actor->id,'file_path'=>$path,'original_name'=>$safeName,
                     'size'=>$file->getSize(),'sha256'=>hash_file('sha256',Storage::disk('local')->path($path)),
                 ]);
-                $record->events()->create(['actor_id'=>$actor->id,'event_type'=>'attachment_uploaded','occurred_at'=>now(),'metadata'=>['attachment_id'=>$attachment->id]]);
+                $record->events()->create(['actor_id'=>$actor->id,'event_type'=>'attachment_uploaded','occurred_at'=>now(),'metadata'=>['attachment_id'=>$attachment->id]+($agentOperationId?['agent_operation_id'=>$agentOperationId]:[])]);
                 return $attachment;
             });
         } catch (Throwable $e) {

@@ -377,3 +377,9 @@ Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\BaleReportDelivery::c
 Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\CommissionAgenda::class)->reconcile())
     ->name('management-secretariat-commission-reconcile')->everyFiveMinutes()
     ->when($packageIncludes('management-secretariat-dashboard'))->withoutOverlapping();
+
+
+// Retain only short-lived reference metadata; no history or business records are deleted.
+Schedule::call(fn()=>app(\App\Domain\ManagementSecretariat\SecretariatDirectiveContext::class)->pruneExpired())
+    ->name('management-secretariat-context-retention')->dailyAt('03:40')
+    ->when($packageIncludes('management-secretariat-assistant'))->withoutOverlapping();

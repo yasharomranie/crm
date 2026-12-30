@@ -225,4 +225,32 @@ class ManagementSecretariatDirectiveAgentTest extends TestCase
         foreach (['چطور دستور ثبت کنم؟','دستور ثبت نکن','کارهای معوق رو بگو','گزارش روزانه بده','آیا دستور ثبت شده؟'] as $s) $this->assertFalse($agent->recognizes($s),$s);
         foreach (['یک دستور ثبت کن','ثبت دستور','یه دستور جدید ایجاد کن','به رضا احمدی دستور بده'] as $s) $this->assertTrue($agent->recognizes($s),$s);
     }
+
+    public function test_natural_delegation_opens_confirmable_draft_without_contacting_employee(): void
+    {
+        $c=Company::factory()->create();
+        $chair=$this->member($c,SecretariatRole::Chair,'مدیر');
+        $worker=$this->member($c,SecretariatRole::Executor,'رضا احمدی');
+        Notification::fake();
+        $this->actingAs($chair);
+        $p=Livewire::test(ManagementSecretariatAssistant::class);
+        $this->say($p,'به رضا احمدی بگو گزارش فروش را آماده کند تا فردا ساعت ۱۶')
+            ->assertSee('برداشت من واگذاری یک دستور است')->assertSee('معیار تحویل')->assertSee('گزارش فروش را آماده کند');
+        $this->assertSame(0,ManagementDirective::count());
+        $this->say($p,'فایل اکسل فروش شعبه ها')->assertSee('اولویت دستور');
+        $p->call('selectDirectiveOption','priority','urgent')->assertSee('تأیید نهایی و ثبت دستور');
+        $this->assertSame(0,ManagementDirective::count());
+        $p->call('confirmDirective')->assertSee('دستور واقعاً صادر شد');
+        $this->assertSame($worker->id,ManagementDirective::sole()->assigned_to);
+        Notification::assertNothingSent();
+        $this->assertSame('دستور ثبت کن برای رضا احمدی که گزارش فروش',app(SecretariatDirectiveAgent::class)->canonicalAssignment('گزارش فروش رو به رضا احمدی بسپار'));
+    }
+
+    public function test_natural_assignment_never_converts_question_negation_or_external_channel(): void
+    {
+        $agent=app(SecretariatDirectiveAgent::class);
+        foreach (['به رضا احمدی بگو وضعیت کار چیست؟','به رضا احمدی بگو پیامک بفرست','به رضا احمدی نگو این کار را انجام دهد','به رضا احمدی بگو در بله گزارش بده','نمی خوام به رضا احمدی بگو گزارش بده'] as $message) {
+            $this->assertNull($agent->canonicalAssignment($message),$message);
+        }
+    }
 }

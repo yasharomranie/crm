@@ -70,7 +70,7 @@ final class SecretariatBalePoller
         } else {
             $user=$this->binding->recipient($setting,$chat,$sender);
             if ($user) {
-                if ($text==='/help' || $text==='/start') { $reply="دبیرخانه مدیریت\n/report گزارش کلی\n/overdue معوقات\n/critical موارد بحرانی\n/commission کمیسیون\n/ask پرسش آماری\n/analyze پرسش و تحلیل اختیاری مدل\n/my فهرست شناسه دستورهای من\n/receive شناسه\n/start شناسه\n/progress شناسه درصد توضیح\n/block شناسه درصد شرح مانع\n/submit شناسه گزارش نهایی\n/draft عنوان|شرح|خروجی\n/staff شناسه کارکنان مجاز\n/commissions شناسه کمیسیون‌های مجاز\n/issue شناسه‌کارمند تاریخ‌و‌ساعت‌شمسی|عنوان|شرح|خروجی\n/refer شناسه‌کمیسیون|عنوان|شرح|خروجی\n/task شناسه دستور (جزئیات با رضایت مستقل)\nتغییرات فقط با تأیید جداگانه ثبت می‌شوند."; }
+                if ($text==='/help' || $text==='/start') { $reply="دبیرخانه مدیریت\n/report گزارش کلی\n/overdue معوقات\n/critical موارد بحرانی\n/commission کمیسیون\n/ask پرسش آماری\n/analyze پرسش و تحلیل اختیاری مدل\n/my فهرست شناسه دستورهای من\n/receive شناسه\n/start شناسه\n/progress شناسه درصد توضیح\n/block شناسه درصد شرح مانع\n/submit شناسه گزارش نهایی\n/decisions تصمیم‌های مجاز\n/approve شناسه دلیل\n/return شناسه شرح اصلاح\n/extend شناسه تاریخ‌و‌ساعت‌شمسی|دلیل\n/approveextension شناسه تاریخ‌و‌ساعت‌درخواستی|دلیل\n/rejectextension شناسه تاریخ‌و‌ساعت‌درخواستی|دلیل\n/reassign شناسه‌دستور شناسه‌کارمند دلیل\n/draft عنوان|شرح|خروجی\n/staff شناسه کارکنان مجاز\n/commissions شناسه کمیسیون‌های مجاز\n/issue شناسه‌کارمند تاریخ‌و‌ساعت‌شمسی|عنوان|شرح|خروجی\n/refer شناسه‌کمیسیون|عنوان|شرح|خروجی\n/task شناسه دستور (جزئیات با رضایت مستقل)\nتغییرات فقط با تأیید جداگانه ثبت می‌شوند."; }
                 elseif (in_array($text,['/staff','/commissions'],true)) {
                     if (! $this->access->canIssue($user,(int)$setting->company_id)) { $reply='این فرمان مخصوص صادرکننده مجاز است.'; }
                     else {
@@ -98,6 +98,7 @@ final class SecretariatBalePoller
                         } else { $reply.="\nمتن و مستندات فقط در پنل CRM در دسترس است."; }
                     }
                 }
+                elseif ($text==='/decisions') { $reply=$this->actions->decisions($user,$setting); }
                 elseif ($text==='/my') {
                     $drafts=$this->access->visible($user)->where('company_id',$setting->company_id)->where('assigned_to',$user->id)->whereNotIn('status',['draft','closed','cancelled'])->latest('id')->limit(10)->get();
                     $reply=$drafts->isEmpty()?'دستور باز برای شما ثبت نشده است.':$drafts->map(fn($d)=>$d->public_id.' · '.$d->status->label())->implode("\n");
@@ -105,7 +106,7 @@ final class SecretariatBalePoller
                 elseif (str_starts_with($text,'/confirm ')) {
                     $reply=$this->actions->confirm($user,$setting,substr($text,9),$chat,$sender);
                 }
-                elseif (preg_match('/^\/(receive|start|progress|block|submit|draft|issue|refer) /',$text)) {
+                elseif (preg_match('/^\/(receive|start|progress|block|submit|draft|issue|refer|approve|return|extend|approveextension|rejectextension|reassign) /',$text)) {
                     try { $reply=$this->actions->propose($user,$setting,$text)??'قالب یا شناسه معتبر نیست.'; }
                     catch (\Throwable) { $reply='درخواست مجاز نیست یا قالب نادرست است.'; }
                 }
@@ -114,12 +115,28 @@ final class SecretariatBalePoller
                     if (str_starts_with($text,'/ask ')) { $question=mb_substr($text,5,500); }
                     $analyze=str_starts_with($text,'/analyze ');
                     if ($analyze) { $question=mb_substr($text,9,500); }
+                    $period='all';
+                    if($question===null&&!str_starts_with($text,'/')) {
+                        // Natural Persian queries are read-only. Free text never issues a command or calls the model.
+                        $intent=app(SecretariatConversation::class)->interpret($text,null,'all');
+                        if($intent['mode']==='report' && preg_match('/(چه|کدام|کدوم|چند|چقدر|وضعیت|خلاصه|گزارش|معوق|؟)/u',$text)) {
+                            $question=$intent['query'];$period=$intent['period'];
+                        } elseif($intent['mode']==='hello') {
+                            $reply='سلام، من دبیر پیگیری مدیریت هستم. درباره معوقات، موانع و وضعیت دستورها به فارسی بپرسید. برای اقدام /help را ببینید.';
+                        } elseif($intent['mode']==='operations') {
+                            $ops=app(SecretariatConversation::class)->operations($user,(int)$setting->company_id);
+                            $reply=($ops['enabled']?'سیاست پیگیری خودکار فعال است.':'سیاست پیگیری خودکار فعال نیست.')."\nپیگیری‌های مجاز امروز: ".array_sum($ops['counts'])."\nپذیرفته‌شده: ".($ops['counts']['accepted']??0)."\nدر انتظار: ".($ops['counts']['pending']??0)."\nپذیرش به معنی مشاهده کاربر نیست.";
+                        } elseif(in_array($intent['mode'],['action','followup','schedule'],true)||app(SecretariatDirectiveAgent::class)->canonicalAssignment($text)) {
+                            $reply='برای عملیات مشخص، فرمان‌های /help یا پنل گفتگو را استفاده کنید. هیچ دستوری تغییر نکرد و پیامی به کارکنان ارسال نشد.';
+                        }
+                    }
                     if ($question!==null) {
-                        $report=$analyze?$this->assistant->analyze($user,(int)$setting->company_id,$question):$this->assistant->evidence($user,(int)$setting->company_id,$question);
+                        $filters=['period'=>$period];
+                        $report=$analyze?$this->assistant->analyze($user,(int)$setting->company_id,$question,$filters):$this->assistant->evidence($user,(int)$setting->company_id,$question,$filters);
                         $reply=($report['scopeFiltered']?'آمار محدوده محدودشده در پرسش.':'آمار کل دستورهای مجاز سازمان.')."\n".$report['summary']."\nدارای مانع: ".$report['metrics']['blocked']."\nدر صف کمیسیون: ".$report['metrics']['agenda_queued']."\nبرای جزئیات وارد پنل شوید.";
                         if (!empty($report['scopeWarnings'])) { $reply.="\nنام واحد یا مسئول مبهم بود؛ برای محدود کردن دقیق از پنل استفاده کنید."; }
                         if (!empty($report['suggestion'])) { $reply.="\nپیشنهاد مدل (نیازمند بررسی):\n".$report['suggestion']; }
-                    } else { $reply='برای گزارش‌ها /help را ارسال کنید.'; }
+                    } elseif($reply===null) { $reply='برای گزارش‌ها /help را ارسال کنید یا پرسش دقیق فارسی بنویسید.'; }
                 }
             }
         }

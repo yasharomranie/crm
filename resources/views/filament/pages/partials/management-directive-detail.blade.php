@@ -136,7 +136,7 @@
         </details><details class="sm-card"><summary>تاریخچه و گزارش‌ها</summary>
         <ol style="display:grid;gap:.5rem">
             @foreach ($directive->events()->with('actor')->orderByDesc('id')->limit(100)->get() as $event)
-                <li class="border-t border-gray-200 dark:border-gray-700" style="padding-block:.5rem"><strong>{{ ['issued'=>'صدور دستور','draft_created'=>'ایجاد پیش‌نویس','received'=>'دریافت','started'=>'شروع','progress_reported'=>'گزارش پیشرفت','blocker_reported'=>'مانع','submitted_for_review'=>'ارسال گزارش','returned_for_correction'=>'برگشت برای اصلاح','closed'=>'تأیید و مختومه','due_changed'=>'تغییر مهلت','extension_requested'=>'درخواست تمدید','commission_queued'=>'ارجاع به کمیسیون','commission_decision'=>'تصمیم کمیسیون'][$event->event_type] ?? 'اقدام ثبت‌شده' }}</strong> · {{ $event->actor?->name ?? 'سامانه' }} · {{ $event->occurred_at->toJalali() }}<br>{{ $event->note }}</li>
+                <li class="border-t border-gray-200 dark:border-gray-700" style="padding-block:.5rem"><strong>{{ ['issued'=>'صدور دستور','draft_created'=>'ایجاد پیش‌نویس','received'=>'دریافت','started'=>'شروع','progress_reported'=>'گزارش پیشرفت','blocker_reported'=>'مانع','submitted_for_review'=>'ارسال گزارش','returned_for_correction'=>'برگشت برای اصلاح','closed'=>'تأیید و مختومه','due_changed'=>'تغییر مهلت','extension_requested'=>'درخواست تمدید','extension_rejected'=>'رد درخواست تمدید','commission_queued'=>'ارجاع به کمیسیون','commission_decision'=>'تصمیم کمیسیون'][$event->event_type] ?? 'اقدام ثبت‌شده' }}</strong> · {{ $event->actor?->name ?? 'سامانه' }} · {{ $event->occurred_at->toJalali() }}<br>{{ $event->note }}</li>
             @endforeach
         </ol></details>
     </div>

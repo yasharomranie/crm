@@ -177,7 +177,7 @@ final class ReminderEngine
         $response=$this->lastResponse($record,$lifecycle);
         $anchor=$response?->occurred_at ?? $lifecycle?->occurred_at ?? $record->issued_at;
         $stage=FollowupPolicy::stage($anchor,$now,(int)$setting->escalation_hours);
-        $extension=$record->events()->whereIn('event_type',['extension_requested','due_changed','reassigned','reopened','returned_for_correction','submitted_for_review'])
+        $extension=$record->events()->whereIn('event_type',DirectiveWorkflow::EXTENSION_EVENTS)
             ->when($lifecycle,fn($q)=>$q->where('id','>=',$lifecycle->id))->latest('id')->first();
         if ($extension?->event_type==='extension_requested' && $this->validManager($record,(int)$record->issued_by) && ($this->access->membership(User::find($record->issued_by),(int)$record->company_id)?->role===$record->issuer_role)) {
             $result[]=[$record->issued_by,'extension_review',$date];

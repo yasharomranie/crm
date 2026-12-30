@@ -101,6 +101,44 @@ final class DirectiveWorkflow
         });
     }
 
+    public const EXTENSION_EVENTS=['extension_requested','due_changed','extension_rejected','reassigned','reopened','returned_for_correction','submitted_for_review','issued','commission_decision'];
+
+    public function pendingExtension(ManagementDirective $record,bool $lock=false): ?\App\Models\ManagementDirectiveEvent
+    {
+        $query=$record->events()->whereIn('event_type',self::EXTENSION_EVENTS)->latest('id');
+        if($lock) $query->lockForUpdate();
+        $event=$query->first();
+        return $event?->event_type==='extension_requested'?$event:null;
+    }
+
+    /** Decide the exact latest request. A rejection records the decision without changing the deadline. */
+    public function decideExtension(User $actor,ManagementDirective $directive,int $requestId,bool $approve,string $note,?string $agentOperationId=null): ManagementDirective
+    {
+        abort_unless($agentOperationId===null||\Illuminate\Support\Str::isUuid($agentOperationId),422);
+        Validator::make(compact('note'),['note'=>'required|string|max:4000'])->validate();
+        return $this->act($actor,$directive,function($record)use($actor,$requestId,$approve,$note,$agentOperationId): void {
+            $this->issuer($actor,$record);
+            abort_unless(in_array($record->status,[Status::Issued,Status::Received,Status::InProgress,Status::Blocked,Status::Returned],true),409);
+            $request=$this->pendingExtension($record,true);
+            if(!$request||(int)$request->id!==$requestId||(int)$request->actor_id!==(int)$record->assigned_to) {
+                throw ValidationException::withMessages(['question'=>'درخواست تمدید تغییر کرده یا دیگر در انتظار تصمیم نیست.']);
+            }
+            $metadata=['request_event_id'=>$requestId]+($agentOperationId?['agent_operation_id'=>$agentOperationId]:[]);
+            if($approve) {
+                $requested=$request->metadata['requested_due_at']??null;
+                try {$date=is_string($requested)?\Illuminate\Support\Carbon::parse($requested):null;} catch(\Throwable){$date=null;}
+                if(!$date||!$date->isFuture()||($record->due_at&&$date->lte($record->due_at))) {
+                    throw ValidationException::withMessages(['question'=>'مهلت درخواست دیگر معتبر نیست؛ درخواست تازه ضرورت دارد.']);
+                }
+                $before=$record->due_at?->toIso8601String();
+                $record->forceFill(['due_at'=>$date])->save();
+                $this->event($actor,$record,'due_changed',$note,$metadata+['previous_due_at'=>$before,'due_at'=>$record->due_at?->toIso8601String(),'extension_decision'=>'approved']);
+            } else {
+                $this->event($actor,$record,'extension_rejected',$note,$metadata);
+            }
+        });
+    }
+
     public function changeDueDate(User $actor, ManagementDirective $directive, string $dueAt, string $note): ManagementDirective
     {
         $input = Validator::make(compact('dueAt','note'), [
@@ -143,10 +181,11 @@ final class DirectiveWorkflow
         });
     }
 
-    public function reassign(User $actor, ManagementDirective $directive, int $target, string $note): ManagementDirective
+    public function reassign(User $actor, ManagementDirective $directive, int $target, string $note, ?string $agentOperationId = null): ManagementDirective
     {
+        abort_unless($agentOperationId===null||\Illuminate\Support\Str::isUuid($agentOperationId),422);
         Validator::make(compact('note'),['note'=>'required|string|max:4000'])->validate();
-        return $this->act($actor,$directive,function ($record) use ($actor,$target,$note): void {
+        return $this->act($actor,$directive,function ($record) use ($actor,$target,$note,$agentOperationId): void {
             $member=$this->access->membership($actor,(int)$record->company_id);
             abort_unless($member?->role->canIssue() && ((int)$record->issued_by === (int)$actor->id || (int)$record->supervisor_id === (int)$actor->id),403);
             abort_unless(in_array($record->status,[Status::Issued,Status::Received,Status::InProgress,Status::Blocked,Status::Returned],true),409);
@@ -154,7 +193,7 @@ final class DirectiveWorkflow
             $before=$record->assigned_to;
             if ((int)$before === $target) { return; }
             $record->forceFill(['assigned_to'=>$target,'status'=>Status::Issued,'received_at'=>null,'submitted_at'=>null])->save();
-            $this->event($actor,$record,'reassigned',$note,['from'=>$before,'to'=>$target]);
+            $this->event($actor,$record,'reassigned',$note,['from'=>$before,'to'=>$target]+($agentOperationId?['agent_operation_id'=>$agentOperationId]:[]));
         });
     }
 

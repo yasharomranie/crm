@@ -342,4 +342,152 @@ class ManagementSecretariatWorkAgentTest extends TestCase
         $this->actingAs($chair);
         Livewire::test(ManagementSecretariatAssistant::class)->assertSee('نتیجه منتظر تأیید نهایی شما')->call('quickQuestion','operations')->assertSee('اقدامات مجاز این دستور');
     }
+
+    public function test_issuer_decides_actual_extension_request_via_chat_and_rejection_does_not_change_due(): void
+    {
+        $c=Company::factory()->create();
+        $chair=$this->member($c,SecretariatRole::Chair,'رئیس');
+        $worker=$this->member($c,SecretariatRole::Executor,'مسئول');
+        $other=$this->member($c,SecretariatRole::InternalManager,'مدیر داخلی');
+        $record=$this->directive($c,$chair,$worker,'درخواست تمدید واقعی');
+        $flow=app(DirectiveWorkflow::class);$agent=app(SecretariatWorkAgent::class);
+        $old=$record->due_at->toIso8601String();
+        $proposed=now()->addDays(3)->toDateTimeString();
+        $flow->requestExtension($worker,$record,$proposed,'دلیل مصنوعی');
+        $setting=\App\Models\SecretariatNotificationSetting::forceCreate(['company_id'=>$c->id,'is_enabled'=>true,'database_enabled'=>true,'quiet_ends_at'=>'00:00','quiet_starts_at'=>'23:59','working_days'=>[0,1,2,3,4,5,6]]);
+        $engine=app(\App\Domain\ManagementSecretariat\ReminderEngine::class);
+        $this->assertContains('extension_review',array_column($engine->candidates($record->fresh(),$setting,now()),1));
+        $this->assertArrayHasKey('extension_approve',$agent->availableKinds($chair,$c->id));
+        $this->assertArrayNotHasKey('extension_approve',$agent->availableKinds($other,$c->id));
+        $this->actingAs($chair);
+        $p=Livewire::test(ManagementSecretariatAssistant::class);
+        $this->say($p,'رد تمدید دستور: درخواست تمدید واقعی')->assertSee('دلیل مصنوعی')->assertSee('دلیل رد درخواست تمدید');
+        $this->say($p,'موعد فعلی باید حفظ شود.')->assertSee('تأیید و ثبت عملیات کارتابل');
+        $this->assertSame($old,$record->fresh()->due_at->toIso8601String());
+        $this->assertSame(0,$record->events()->where('event_type','extension_rejected')->count());
+        $p->call('confirmWork')->assertSee('درخواست تمدید رد شد');
+        $this->assertSame($old,$record->fresh()->due_at->toIso8601String());
+        $this->assertNull($flow->pendingExtension($record->fresh()));
+        $this->assertNotContains('extension_review',array_column($engine->candidates($record->fresh(),$setting,now()),1));
+        $this->assertArrayNotHasKey('extension_approve',$agent->availableKinds($chair,$c->id));
+        $this->assertSame(1,$record->events()->where('event_type','extension_rejected')->count());
+        $flow->requestExtension($worker,$record->fresh(),$proposed,'درخواست تازه');
+        $draft=$agent->begin($chair,$c->id,$agent->request('پذیرش تمدید دستور: '.$record->public_id.'؛ شرح: موافقم'));
+        $this->assertSame('ready',$agent->stage($draft));
+        $this->assertSame($old,$record->fresh()->due_at->toIso8601String());
+        $this->assertTrue($agent->execute($chair,$c->id,$draft)['created']);
+        $this->assertFalse($agent->execute($chair,$c->id,$draft)['created']);
+        $this->assertSame(\Illuminate\Support\Carbon::parse($proposed)->toIso8601String(),$record->fresh()->due_at->toIso8601String());
+        $this->assertSame(1,$record->events()->where('event_type','due_changed')->count());
+        $this->assertNull($flow->pendingExtension($record->fresh()));
+    }
+
+    public function test_deciding_extension_refuses_stale_preview_and_other_manager(): void
+    {
+        $c=Company::factory()->create();$chair=$this->member($c,SecretariatRole::Chair,'رئیس');
+        $worker=$this->member($c,SecretariatRole::Executor,'مسئول');$manager=$this->member($c,SecretariatRole::InternalManager,'مدیر داخلی');
+        $record=$this->directive($c,$chair,$worker,'تمدید حساس');
+        $flow=app(DirectiveWorkflow::class);$agent=app(SecretariatWorkAgent::class);
+        $flow->requestExtension($worker,$record,now()->addDays(3)->toDateTimeString(),'درخواست اول');
+        $wrong=$agent->begin($manager,$c->id,$agent->request('پذیرش تمدید دستور: '.$record->public_id.'؛ شرح: تأیید'));
+        $this->assertCount(0,$agent->candidates($manager,$c->id,$wrong));
+        $draft=$agent->begin($chair,$c->id,$agent->request('پذیرش تمدید دستور: '.$record->public_id.'؛ شرح: تأیید'));
+        $flow->requestExtension($worker,$record->fresh(),now()->addDays(4)->toDateTimeString(),'درخواست جایگزین');
+        try {$agent->execute($chair,$c->id,$draft);$this->fail('Old extension request accepted');}
+        catch(ValidationException $e){$this->assertArrayHasKey('question',$e->errors());}
+        $this->assertSame(0,$record->events()->where('event_type','due_changed')->count());
+        $this->assertSame('درخواست جایگزین',$flow->pendingExtension($record->fresh())->note);
+    }
+
+    public function test_manager_reassigns_from_chat_only_to_active_company_member_after_confirmation(): void
+    {
+        $c=Company::factory()->create();$foreign=Company::factory()->create();
+        $chair=$this->member($c,SecretariatRole::Chair,'رئیس');
+        $worker=$this->member($c,SecretariatRole::Executor,'مسئول فعلی');
+        $new=$this->member($c,SecretariatRole::Executor,'مسئول جدید');
+        $outsider=$this->member($foreign,SecretariatRole::Executor,'کارمند بیرون');
+        $record=$this->directive($c,$chair,$worker,'تغییر مسئول آزمایشی');
+        $this->actingAs($chair);
+        $p=Livewire::test(ManagementSecretariatAssistant::class);
+        $this->say($p,'تغییر مسئول دستور: تغییر مسئول آزمایشی')->assertSee('مسئول جدید را از کارکنان فعال')->assertSee($new->name)->assertDontSee($outsider->name);
+        $p->call('chooseWorkAssignee',$new->id)->assertSee('دلیل تغییر مسئول');
+        $this->say($p,'تقسیم کار جدید')->assertSee('تأیید و ثبت عملیات کارتابل')->assertSee($worker->name)->assertSee($new->name);
+        $this->assertSame($worker->id,$record->fresh()->assigned_to);
+        $due=$record->due_at->toIso8601String();
+        $p->call('confirmWork')->assertSee('مسئول جدید ثبت شد');
+        $this->assertSame($new->id,$record->fresh()->assigned_to);
+        $this->assertSame(ManagementDirectiveStatus::Issued,$record->fresh()->status);
+        $this->assertSame($due,$record->fresh()->due_at->toIso8601String());
+        $this->assertSame(1,$record->events()->where('event_type','reassigned')->count());
+        $this->assertTrue(\Illuminate\Support\Str::isUuid($record->events()->where('event_type','reassigned')->sole()->metadata['agent_operation_id']));
+    }
+
+    public function test_reassignment_refuses_foreign_inactive_and_stale_selection_and_is_idempotent(): void
+    {
+        $c=Company::factory()->create();$foreign=Company::factory()->create();
+        $chair=$this->member($c,SecretariatRole::Chair,'رئیس');
+        $worker=$this->member($c,SecretariatRole::Executor,'مسئول فعلی');
+        $new=$this->member($c,SecretariatRole::Executor,'مسئول جدید');
+        $outsider=$this->member($foreign,SecretariatRole::Executor,'کارمند بیرون');
+        $record=$this->directive($c,$chair,$worker,'کار قابل ارجاع');
+        $agent=app(SecretariatWorkAgent::class);
+        $draft=$agent->begin($chair,$c->id,$agent->request('تغییر مسئول دستور: '.$record->public_id));
+        $this->assertSame('new_assignee',$agent->stage($draft));
+        $this->assertArrayNotHasKey($outsider->id,$agent->assigneeOptions($chair,$c->id,$draft));
+        try {$agent->chooseAssignee($chair,$c->id,$draft,$outsider->id);$this->fail('Foreign assignment was accepted');}
+        catch(ValidationException $e){$this->assertArrayHasKey('question',$e->errors());}
+        $draft=$agent->chooseAssignee($chair,$c->id,$draft,$new->id);
+        $draft=$agent->advance($chair,$c->id,$draft,'ارجاع مجدد');
+        $new->forceFill(['is_active'=>false])->save();
+        try {$agent->execute($chair,$c->id,$draft);$this->fail('Inactive assignment was accepted');}
+        catch(ValidationException $e){$this->assertArrayHasKey('question',$e->errors());}
+        $this->assertSame($worker->id,$record->fresh()->assigned_to);
+        $new->forceFill(['is_active'=>true])->save();
+        $this->assertTrue($agent->execute($chair,$c->id,$draft)['created']);
+        $this->assertFalse($agent->execute($chair,$c->id,$draft)['created']);
+        $this->assertSame(1,$record->events()->where('event_type','reassigned')->count());
+    }
+
+    public function test_worker_saves_private_evidence_in_chat_then_submits_separately(): void
+    {
+        $c=Company::factory()->create();$chair=$this->member($c,SecretariatRole::Chair,'مدیر');$worker=$this->member($c,SecretariatRole::Executor,'مسئول');
+        $record=$this->directive($c,$chair,$worker,'مدرک تحویل');
+        \Illuminate\Support\Facades\Storage::fake('local');
+        Notification::fake();
+        $this->actingAs($worker);
+        $p=Livewire::test(ManagementSecretariatAssistant::class);
+        $this->say($p,'ارسال نتیجه دستور: مدرک تحویل')->assertSee('افزودن مدرک تحویل');
+        $p->set('workEvidence',\Illuminate\Http\UploadedFile::fake()->create('result.pdf',20,'application/pdf'))
+            ->assertSee('تأیید و ثبت مدرک خصوصی');
+        $this->assertSame(0,$record->attachments()->count());
+        $p->call('attachWorkEvidence')->assertSee('مدرک خصوصی ثبت شد')->assertSee('مدارک خصوصی ثبت‌شده: 1');
+        $attachment=$record->attachments()->sole();
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($attachment->file_path);
+        $this->assertSame(ManagementDirectiveStatus::InProgress,$record->fresh()->status);
+        $this->assertSame(0,$record->events()->where('event_type','submitted_for_review')->count());
+        $this->say($p,'مدرک پیوست شد و کار کامل است.')->assertSee('تأیید و ثبت عملیات کارتابل');
+        $p->call('confirmWork')->assertSee('نتیجه نهایی برای بررسی ثبت شد');
+        $this->assertSame(ManagementDirectiveStatus::AwaitingReview,$record->fresh()->status);
+        $this->assertSame(1,$record->attachments()->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_evidence_revision_replay_does_not_duplicate_private_file_and_stale_draft_is_rejected(): void
+    {
+        $c=Company::factory()->create();$chair=$this->member($c,SecretariatRole::Chair,'مدیر');$worker=$this->member($c,SecretariatRole::Executor,'مسئول');
+        $record=$this->directive($c,$chair,$worker,'مدرک و تکرار');
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $agent=app(SecretariatWorkAgent::class);
+        $draft=$agent->begin($worker,$c->id,$agent->request('ارسال نتیجه دستور: '.$record->public_id));
+        $file=\Illuminate\Http\UploadedFile::fake()->create('result.pdf',20,'application/pdf');
+        $first=$agent->attachEvidence($worker,$c->id,$draft,$file);
+        $second=$agent->attachEvidence($worker,$c->id,$draft,$file);
+        $this->assertSame($first['attachment']->id,$second['attachment']->id);
+        $this->assertSame(1,$record->attachments()->count());
+        $this->assertSame(1,$record->events()->where('event_type','attachment_uploaded')->count());
+        app(DirectiveWorkflow::class)->report($worker,$record,'تغییر پس از پیش‌نمایش',25);
+        try {$agent->attachEvidence($worker,$c->id,$first['draft'],$file);$this->fail('Stale evidence was uploaded');}
+        catch(ValidationException $e){$this->assertArrayHasKey('question',$e->errors());}
+        $this->assertSame(1,$record->attachments()->count());
+    }
 }
