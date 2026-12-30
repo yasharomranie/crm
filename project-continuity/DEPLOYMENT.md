@@ -36,3 +36,6 @@ Labels: CONFIRMED (code/session), UNKNOWN, NEEDS VERIFICATION. No secrets here.
 
 ## Release/rollback
 No documented rollback. Practical path: revert the merge on `main`, then press «دیپلوی سرور». Migrations are not auto-reverted — UNKNOWN policy; never `migrate:rollback` blindly on production.
+
+### Local secretary checkpoint 2026-12-30
+No production deployment: the private cumulative development checkpoint is not a release. The minimal reference-memory table and scheduled cleanup require separate migration review and approval. Review the unmerged PR303 base and resolve the public repository constraint before uploading or merging any new code. No real outbound message or provider call was made.

@@ -4,6 +4,7 @@ namespace App\Domain\ManagementSecretariat;
 
 use App\Enums\ManagementDirectiveStatus as Status;
 use App\Models\ManagementDirective;
+use App\Models\SecretariatMembership;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,11 +17,12 @@ use Morilog\Jalali\Jalalian;
 /** Employee's conversational progress, blocker and extension proposals. */
 final class SecretariatWorkAgent
 {
-    public const KINDS=['receive'=>'دریافت','start'=>'شروع','progress'=>'گزارش پیشرفت','blocker'=>'گزارش مانع','extension'=>'درخواست تمدید','submit'=>'ارسال نتیجه','approve'=>'تأیید نهایی','return'=>'برگشت برای اصلاح'];
+    public const KINDS=['receive'=>'دریافت','start'=>'شروع','progress'=>'گزارش پیشرفت','blocker'=>'گزارش مانع','extension'=>'درخواست تمدید','submit'=>'ارسال نتیجه','approve'=>'تأیید نهایی','return'=>'برگشت برای اصلاح','extension_approve'=>'پذیرش تمدید','extension_reject'=>'رد تمدید','reassign'=>'تغییر مسئول'];
 
     private const PROGRESS_KINDS=['progress','blocker'];
     private const SIMPLE_KINDS=['receive','start'];
-    private const REVIEW_KINDS=['approve','return'];
+    private const REVIEW_KINDS=['approve','return','extension_approve','extension_reject','reassign'];
+    private const EXTENSION_REVIEW=['extension_approve','extension_reject'];
 
     public function __construct(private readonly DirectiveAccess $access,private readonly SecretariatDirectiveLookup $lookup) {}
 
@@ -62,7 +64,7 @@ final class SecretariatWorkAgent
             'start'=>[Status::Received,Status::Returned,Status::Blocked],
             'submit'=>[Status::InProgress,Status::Returned],
             'approve','return'=>[Status::AwaitingReview],
-            'extension'=>[Status::Issued,Status::Received,Status::InProgress,Status::Blocked,Status::Returned],
+            'extension','extension_approve','extension_reject','reassign'=>[Status::Issued,Status::Received,Status::InProgress,Status::Blocked,Status::Returned],
             'progress','blocker'=>[Status::InProgress,Status::Blocked,Status::Returned],
             default=>[],
         };
@@ -74,8 +76,8 @@ final class SecretariatWorkAgent
         if(!in_array($kind,self::REVIEW_KINDS,true)) return (int)$record->assigned_to===(int)$actor->id;
         $role=$this->access->membership($actor,$company)?->role;
         if(!$role?->canIssue()) return false;
-        $issuer=(int)$record->issued_by===(int)$actor->id && $role===$record->issuer_role;
-        return $issuer || ($kind==='return' && (int)$record->supervisor_id===(int)$actor->id);
+        $issuer=(int)$record->issued_by===(int)$actor->id && ($kind==='reassign'||$role===$record->issuer_role);
+        return $issuer || (in_array($kind,['return','reassign'],true) && (int)$record->supervisor_id===(int)$actor->id);
     }
 
     /** Narrow an already-visible organization query to the actor's current action scope. */
@@ -89,9 +91,19 @@ final class SecretariatWorkAgent
         $role=$this->access->membership($actor,$company)?->role;
         if(!$role?->canIssue()) { $query->whereRaw('1 = 0'); return; }
         $query->where(function (Builder $q) use ($actor,$role,$kind): void {
-            $q->where(fn(Builder $issuer)=>$issuer->where('issued_by',$actor->id)->where('issuer_role',$role->value));
-            if($kind==='return') $q->orWhere('supervisor_id',$actor->id);
+            $q->where(fn(Builder $issuer)=>$issuer->where('issued_by',$actor->id)->when($kind!=='reassign',fn(Builder $r)=>$r->where('issuer_role',$role->value)));
+            if(in_array($kind,['return','reassign'],true)) $q->orWhere('supervisor_id',$actor->id);
         });
+        if(in_array($kind,self::EXTENSION_REVIEW,true)) {
+            $query->whereHas('events',function(Builder $event): void {
+                $event->where('event_type','extension_requested')->whereNotExists(function($new): void {
+                    $new->selectRaw('1')->from('management_directive_events as newer')
+                        ->whereColumn('newer.directive_id','management_directive_events.directive_id')
+                        ->whereColumn('newer.id','>','management_directive_events.id')
+                        ->whereIn('newer.event_type',DirectiveWorkflow::EXTENSION_EVENTS);
+                });
+            });
+        }
     }
 
     public function availableKinds(User $actor,int $company): array
@@ -109,7 +121,7 @@ final class SecretariatWorkAgent
     {
         if(!$this->allowed($actor,$company)) return [];
         $entries=[];
-        foreach(['receive'=>'دستور منتظر دریافت شما','start'=>'دستور آماده شروع شما','approve'=>'نتیجه منتظر تأیید نهایی شما'] as $kind=>$label) {
+        foreach(['receive'=>'دستور منتظر دریافت شما','start'=>'دستور آماده شروع شما','approve'=>'نتیجه منتظر تأیید نهایی شما','extension_approve'=>'درخواست تمدید منتظر تصمیم شما'] as $kind=>$label) {
             $q=$this->access->visible($actor)->where('company_id',$company);
             $this->narrow($q,$actor,$company,$kind);
             $count=$q->count();
@@ -122,7 +134,8 @@ final class SecretariatWorkAgent
     public function actionsFor(User $actor,int $company,ManagementDirective $record): array
     {
         return array_filter(self::KINDS,fn($kind)=>in_array($record->status,$this->statuses($kind),true)
-            && $this->actorEligible($actor,$company,$record,$kind),ARRAY_FILTER_USE_KEY);
+            && $this->actorEligible($actor,$company,$record,$kind)
+            && (!in_array($kind,self::EXTENSION_REVIEW,true)||app(DirectiveWorkflow::class)->pendingExtension($record)!==null),ARRAY_FILTER_USE_KEY);
     }
 
     public function candidates(User $actor,int $company,array $draft): Collection
@@ -174,7 +187,15 @@ final class SecretariatWorkAgent
     {
         $draft['target']=$record->public_id;
         $draft['version']=['status'=>$record->status->value,'progress'=>$record->progress,'due'=>$record->due_at?->toIso8601String(),
-            'event'=>(int)$record->events()->max('id'),'title'=>$record->title];
+            'event'=>(int)$record->events()->max('id'),'title'=>$record->title,'assignee'=>(int)$record->assigned_to];
+        if(in_array($draft['kind'],self::EXTENSION_REVIEW,true)) {
+            $request=app(DirectiveWorkflow::class)->pendingExtension($record);
+            abort_unless($request,409);
+            $requested=$request->metadata['requested_due_at']??null;
+            try {$display=is_string($requested)?Jalalian::fromCarbon(Carbon::parse($requested)->timezone('Asia/Tehran'))->format('Y/m/d H:i'):'ثبت نشده';}
+            catch(\Throwable){$display='نامعتبر';}
+            $draft['extension_request']=['id'=>(int)$request->id,'requested_display'=>$display];
+        }
         return $draft;
     }
 
@@ -196,11 +217,37 @@ final class SecretariatWorkAgent
         if(empty($draft['target'])) return 'target';
         if(in_array($draft['kind'],self::SIMPLE_KINDS,true)) return 'ready';
         if(isset($draft['editing'])) return $draft['editing'];
+        if($draft['kind']==='reassign'&&!isset($draft['values']['new_assignee'])) return 'new_assignee';
         if($draft['kind']==='extension' && !isset($draft['values']['due_at'])) return 'due_at';
         if(in_array($draft['kind'],self::PROGRESS_KINDS,true) && !array_key_exists('progress',$draft['values'])) return 'progress';
         if(empty($draft['values']['note'])) return 'note';
         if(!empty($draft['invalid'])) return (string)array_key_first($draft['invalid']);
         return 'ready';
+    }
+
+    /** Only active members of the selected organization, excluding issuer and current assignee. */
+    public function assigneeOptions(User $actor,int $company,array $draft): array
+    {
+        if(($draft['kind']??null)!=='reassign'||!$this->valid($actor,$company,$draft))return [];
+        $record=$this->current($actor,$company,$draft);
+        if(!$record||$this->stale($record,$draft))return [];
+        return SecretariatMembership::where('company_id',$company)->where('is_active',true)
+            ->whereNotIn('user_id',[(int)$record->issued_by,(int)$record->assigned_to])
+            ->whereHas('user',fn($q)=>$q->where('is_active',true))
+            ->with('user:id,name')->get()->sortBy(fn($m)=>$m->user->name)
+            ->mapWithKeys(fn($m)=>[$m->user_id=>$m->user->name])->all();
+    }
+
+    public function chooseAssignee(User $actor,int $company,array $draft,int $id): array
+    {
+        abort_unless($this->valid($actor,$company,$draft)&&$this->stage($draft)==='new_assignee',403);
+        if(!array_key_exists($id,$this->assigneeOptions($actor,$company,$draft))) {
+            throw ValidationException::withMessages(['question'=>'فقط مسئول فعال و مجاز همین سازمان انتخاب شود.']);
+        }
+        $draft['values']['new_assignee']=$id;
+        unset($draft['editing'],$draft['invalid']['new_assignee']);
+        $draft['notice']='';
+        return $this->revision($draft);
     }
 
     private function applyLabels(array $draft,string $text): array
@@ -233,6 +280,12 @@ final class SecretariatWorkAgent
             if($candidates->isEmpty())$draft['notice']='دستور قابل اقدام در کارتابل شما پیدا نشد.';
             return $this->revision($draft);
         }
+        if($this->stage($draft)==='new_assignee') {
+            $matches=array_keys(array_filter($this->assigneeOptions($actor,$company,$draft),fn($name)=>$this->normalize($name)===$q));
+            if(count($matches)===1)return $this->chooseAssignee($actor,$company,$draft,(int)$matches[0]);
+            $draft['notice']=count($matches)>1?'چند نفر هم‌نام‌اند؛ از گزینه‌ها انتخاب کنید.':'مسئول فعال با این نام پیدا نشد؛ از گزینه‌های مجاز انتخاب کنید.';
+            return $this->revision($draft);
+        }
         if(preg_match('/^(?:اصلاح\s+)?(?:درصد|پیشرفت|گزارش|شرح|دلیل|مهلت|موعد)\s*[:：]/u',$q)) {
             $draft=$this->applyLabels($draft,$text);
         } elseif($this->stage($draft)==='ready') {
@@ -261,7 +314,7 @@ final class SecretariatWorkAgent
                 unset($draft['date_hint']);
             } catch(ValidationException $e){$error=$e->validator->errors()->first();}
         } elseif($field==='note' && !in_array($draft['kind'],self::SIMPLE_KINDS,true)) {
-            $limit=$draft['kind']==='extension'?4000:12000;
+            $limit=in_array($draft['kind'],['extension','reassign'],true)||in_array($draft['kind'],self::EXTENSION_REVIEW,true)?4000:12000;
             if(trim($text)===''||mb_strlen($text)>$limit)$error='شرح یا دلیل معتبر لازم است.';
             else $value=trim($text);
         } else $error='این فیلد برای نوع عملیات انتخاب‌شده قابل استفاده نیست.';
@@ -275,7 +328,8 @@ final class SecretariatWorkAgent
         $fields=match($draft['kind']??null) {
             'extension'=>['due_at','note'],
             'progress','blocker'=>['progress','note'],
-            'submit','approve','return'=>['note'],
+            'submit','approve','return','extension_approve','extension_reject'=>['note'],
+            'reassign'=>['new_assignee','note'],
             default=>[],
         };
         abort_unless($this->valid($actor,$company,$draft)&&in_array($field,$fields,true),403);
@@ -287,6 +341,7 @@ final class SecretariatWorkAgent
     {
         $prompt=match($this->stage($draft)) {
             'target'=>'دستور درست را از کارتابل مجاز خود انتخاب کنید یا عنوان دقیق/شناسه را بنویسید.',
+            'new_assignee'=>'مسئول جدید را از کارکنان فعال همین سازمان انتخاب کنید یا نام دقیق او را بنویسید.',
             'progress'=>'درصد پیشرفت واقعی چند است؟ عددی بین ۰ تا ۹۹ وارد کنید.',
             'due_at'=>'مهلت پیشنهادی جدید را به شمسی یا با عبارت فردا ساعت ۱۶:۳۰ وارد کنید؛ تمدید باید بعد از مهلت فعلی باشد.',
             'note'=>match($draft['kind']) {
@@ -294,6 +349,9 @@ final class SecretariatWorkAgent
                 'submit'=>'نتیجه نهایی کار و مدرک یا توضیح تحویل چیست؟ شرح مستند بنویسید.',
                 'approve'=>'دلیل تأیید نهایی و بستن دستور را ثبت کنید.',
                 'return'=>'چه اصلاحی لازم است؟ توضیح مشخص برای مسئول اجرا بنویسید.',
+                'extension_approve'=>'دلیل پذیرش مهلت درخواستی را بنویسید.',
+                'extension_reject'=>'دلیل رد درخواست تمدید را بنویسید؛ مهلت فعلی تغییر نمی‌کند.',
+                'reassign'=>'دلیل تغییر مسئول را بنویسید.',
                 default=>'چه کاری انجام داده‌اید یا چه مانعی به وجود آمده؟ شرح مستند بنویسید.',
             },
             default=>'پیش‌نمایش عملیات آماده است. تا تأیید نهایی، هیچ تغییری ثبت نمی‌شود.',
@@ -319,7 +377,7 @@ final class SecretariatWorkAgent
         if($currentRead)$events->lockForUpdate();
         $lastEvent=(int)$events->value('id');
         return $record->status->value!==$v['status']||$record->progress!==$v['progress']||$record->due_at?->toIso8601String()!==$v['due']
-            ||$lastEvent!==$v['event']||$record->title!==$v['title'];
+            ||$lastEvent!==$v['event']||$record->title!==$v['title']||(int)$record->assigned_to!==($v['assignee']??(int)$record->assigned_to);
     }
 
     public function preview(array $draft): array
@@ -327,8 +385,37 @@ final class SecretariatWorkAgent
         $rows=[];$v=$draft['values'];
         if(isset($v['progress']))$rows[]=['field'=>'progress','label'=>'پیشرفت','value'=>$v['progress'].'٪'];
         if(isset($v['due_at']))$rows[]=['field'=>'due_at','label'=>'مهلت پیشنهادی','value'=>Jalalian::fromCarbon(Carbon::parse($v['due_at'])->timezone('Asia/Tehran'))->format('Y/m/d H:i')];
-        if(isset($v['note']))$rows[]=['field'=>'note','label'=>match($draft['kind']) {'extension'=>'دلیل تمدید','submit'=>'نتیجه نهایی','approve'=>'دلیل تأیید','return'=>'شرح اصلاح موردنیاز',default=>'شرح گزارش'},'value'=>$v['note']];
+        if(isset($v['note']))$rows[]=['field'=>'note','label'=>match($draft['kind']) {'extension'=>'دلیل تمدید','submit'=>'نتیجه نهایی','approve'=>'دلیل تأیید','return'=>'شرح اصلاح موردنیاز','extension_approve','extension_reject'=>'دلیل تصمیم تمدید','reassign'=>'دلیل تغییر مسئول',default=>'شرح گزارش'},'value'=>$v['note']];
         return $rows;
+    }
+
+    /** An explicit file-save action is separate from submitting or closing the directive. */
+    public function attachEvidence(User $actor,int $company,array $draft,\Illuminate\Http\UploadedFile $file): array
+    {
+        $fresh=User::findOrFail($actor->id);
+        abort_unless($this->valid($fresh,$company,$draft)&&$draft['kind']==='submit'&&in_array($this->stage($draft),['note','ready'],true),403);
+        $record=$this->current($fresh,$company,$draft);
+        abort_unless($record,403);
+        $attachment=app(DirectiveExtras::class)->upload($fresh,$record,$file,$draft['revision'],(int)$draft['version']['event']);
+        $record=$record->fresh();
+        $last=$record->events()->latest('id')->first();
+        $v=$draft['version'];
+        $unchanged=$record->status->value===$v['status']&&$record->progress===$v['progress']&&$record->due_at?->toIso8601String()===$v['due']&&$record->title===$v['title']&&(int)$record->assigned_to===$v['assignee'];
+        if(!$unchanged||$last?->event_type!=='attachment_uploaded'||($last->metadata['agent_operation_id']??null)!==$draft['revision']) {
+            return ['attachment'=>$attachment,'draft'=>null];
+        }
+        $next=$this->bind($draft,$record);
+        $next['notice']='مدرک خصوصی ثبت شد؛ نتیجه نهایی هنوز ارسال نشده است.';
+        return ['attachment'=>$attachment,'draft'=>$this->revision($next)];
+    }
+
+    private function executeReassignment(DirectiveWorkflow $workflow,User $actor,int $company,ManagementDirective $record,array $draft,string $operation): ManagementDirective
+    {
+        $id=(int)$draft['values']['new_assignee'];
+        if(!array_key_exists($id,$this->assigneeOptions($actor,$company,$draft))) {
+            throw ValidationException::withMessages(['question'=>'مسئول جدید دیگر قابل انتخاب نیست؛ پیش‌نویس را بازبینی کنید.']);
+        }
+        return $workflow->reassign($actor,$record,$id,$draft['values']['note'],$operation);
     }
 
     /** Serialize with the existing directive lock; an event token makes retry exactly-once. */
@@ -339,7 +426,7 @@ final class SecretariatWorkAgent
             $fresh=User::findOrFail($actor->id);
             $record=$this->access->visible($fresh)->where('company_id',$company)->where('public_id',$draft['target'])->lockForUpdate()->firstOrFail();
             abort_unless($this->actorEligible($fresh,$company,$record,$draft['kind']),403);
-            $kind=$draft['kind'];$event=['receive'=>'received','start'=>'started','submit'=>'submitted_for_review','approve'=>'closed','return'=>'returned_for_correction','progress'=>'progress_reported','blocker'=>'blocker_reported','extension'=>'extension_requested'][$kind];
+            $kind=$draft['kind'];$event=['receive'=>'received','start'=>'started','submit'=>'submitted_for_review','approve'=>'closed','return'=>'returned_for_correction','extension_approve'=>'due_changed','extension_reject'=>'extension_rejected','reassign'=>'reassigned','progress'=>'progress_reported','blocker'=>'blocker_reported','extension'=>'extension_requested'][$kind];
             $operation=$draft['id'];
             if($record->events()->where('actor_id',$fresh->id)->where('event_type',$event)->where('metadata->agent_operation_id',$operation)->lockForUpdate()->first())return ['record'=>$record,'created'=>false];
             if($this->stale($record,$draft,true)||!in_array($record->status,$this->statuses($kind),true))throw ValidationException::withMessages(['question'=>'وضعیت دستور پس از تهیه پیش‌نمایش تغییر کرده است. پیش‌نویس را لغو و دوباره وضعیت فعلی را بررسی کنید.']);
@@ -354,6 +441,8 @@ final class SecretariatWorkAgent
                     'start'=>$workflow->start($fresh,$record,$operation),
                     'submit'=>$workflow->submit($fresh,$record,$v['note'],$operation),
                     'approve','return'=>$workflow->review($fresh,$record,$kind==='approve',$v['note'],$operation),
+                    'extension_approve','extension_reject'=>$workflow->decideExtension($fresh,$record,$draft['extension_request']['id'],$kind==='extension_approve',$v['note'],$operation),
+                    'reassign'=>$this->executeReassignment($workflow,$fresh,$company,$record,$draft,$operation),
                     'progress','blocker'=>$workflow->report($fresh,$record,$v['note'],$v['progress'],$kind==='blocker',$operation),
                 };
             }

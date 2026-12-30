@@ -18,11 +18,13 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Locked;
+use Livewire\WithFileUploads;
 
 class ManagementSecretariatAssistant extends Page
 {
     use HasAccessControlledPage { canAccess as private moduleAccess; }
     use InteractsWithSecretariatWorkAgent;
+    use WithFileUploads;
 
     protected string $view='filament.pages.management-secretariat-assistant';
     protected static string|BackedEnum|null $navigationIcon=Heroicon::OutlinedSparkles;
@@ -63,6 +65,7 @@ class ManagementSecretariatAssistant extends Page
     public function updatedCompany(): void
     {
         $this->department=null; $this->assignee=null; $this->period='all';
+        $this->workEvidence=null;
         $this->reset('question','asked','askedCompany','askedPeriod','askedFilters','suggestion','reply','aiStatus','scheduleCompany','followupPreview','directiveRevision','directiveReceipt','targetQuery','targetId','targetFollowup','workRevision','workReceipt');
         $this->restoreDirectiveDraft();
         $this->restoreWork();
@@ -76,6 +79,7 @@ class ManagementSecretariatAssistant extends Page
     public function newConversation(): void
     {
         $this->authorizedCompany();
+        app(\App\Domain\ManagementSecretariat\SecretariatDirectiveContext::class)->forget(Auth::user(),$this->company);
         session()->forget([$this->historyKey(),$this->draftKey(),$this->workKey()]);
         $this->updatedCompany();
     }
@@ -138,6 +142,23 @@ class ManagementSecretariatAssistant extends Page
             return;
         }
         $this->workReceipt=null;
+        $context=app(\App\Domain\ManagementSecretariat\SecretariatDirectiveContext::class);
+        $contextIntent=$context->intent($data['question']);
+        if($contextIntent) {
+            $reference=$context->current(Auth::user(),$this->company);
+            if($reference) {
+                $this->askTarget($data['question'],['mode'=>$contextIntent,'reference'=>$reference]);
+            } else {
+                $this->resetDirectiveContext();
+                $this->reply='مرجع مشخص و قابل مشاهده‌ای برای «همان دستور» ندارم؛ لطفاً عنوان دقیق یا شناسه دستور را بفرمایید. هیچ عملیاتی انجام نشد.';
+                $history=session($this->historyKey(),[]);
+                $history[]=['asked'=>$data['question'],'mode'=>'clarify','query'=>'','period'=>'all'];
+                session()->put($this->historyKey(),array_slice($history,-12));
+                $this->question='';
+                $this->dispatch('secretariat-agent-reply',state:'concerned');
+            }
+            return;
+        }
         $lookup=app(SecretariatDirectiveLookup::class)->request($data['question']);
         if ($lookup) {
             $this->askTarget($data['question'],$lookup);
@@ -147,12 +168,18 @@ class ManagementSecretariatAssistant extends Page
             $this->converseDirective($data['question']);
             return;
         }
+        $canonical=$agent->canonicalAssignment($data['question']);
+        if($canonical) {
+            $this->converseDirective($data['question'],$canonical);
+            return;
+        }
         Validator::make(['question'=>$data['question']],['question'=>'required|string|max:500'])->validate();
         $this->reset('targetQuery','targetId','targetFollowup');
         $service=app(SecretariatAssistant::class);
         $history=session($this->historyKey(),[]);
         $conversation=app(\App\Domain\ManagementSecretariat\SecretariatConversation::class);
         $request=$conversation->interpret($data['question'],$history ? end($history) : null,$data['period']);
+        if(in_array($request['mode'],['report','followup','operations'],true)) $context->forget(Auth::user(),$this->company);
         $this->reset('suggestion','reply','asked','askedFilters','askedCompany','aiStatus','scheduleCompany','followupPreview','directiveReceipt');
         $this->reply=$request['reply'];
         $entry=['asked'=>$data['question'],'mode'=>$request['mode'],'query'=>$request['query'],'period'=>$request['period']];
@@ -196,10 +223,13 @@ class ManagementSecretariatAssistant extends Page
         $this->targetFollowup=$request['mode']==='followup';
         $this->askedCompany=$this->company;
         $rows=app(SecretariatDirectiveLookup::class)->find(Auth::user(),$this->company,$this->targetQuery);
+        $context=app(\App\Domain\ManagementSecretariat\SecretariatDirectiveContext::class);
+        $context->forget(Auth::user(),$this->company);
         $this->reply=$rows->isEmpty()?'دستور منطبق و قابل مشاهده در این سازمان پیدا نشد. عنوان دقیق یا شناسه دستور را بررسی کنید.'
             :($rows->count()>1?'چند دستور با این عنوان در دسترس است؛ دستور مورد نظر را انتخاب کنید.':'وضعیت فعلی این دستور را از CRM بررسی کردم.');
         if ($rows->count()===1) {
             $this->targetId=$rows->first()->public_id;
+            $this->rememberDirectiveContext($this->targetId);
             if ($this->targetFollowup) $this->targetPreview($this->targetId);
         }
         $history=session($this->historyKey(),[]);
@@ -216,6 +246,7 @@ class ManagementSecretariatAssistant extends Page
         $rows=app(SecretariatDirectiveLookup::class)->find(Auth::user(),$this->company,$this->targetQuery);
         abort_unless($rows->contains(fn($row)=>$row->public_id===$id),404);
         $this->targetId=$id;
+        $this->rememberDirectiveContext($id);
         $this->followupPreview=[];
         $this->reply='وضعیت فعلی دستور انتخاب‌شده را بررسی کردم.';
         if ($this->targetFollowup) $this->targetPreview($id);
@@ -307,6 +338,16 @@ class ManagementSecretariatAssistant extends Page
         session()->put($this->historyKey(),$history);
     }
 
+    private function rememberDirectiveContext(string $id): void
+    {
+        // A failure in the optional reference memory must not hide a successful domain operation.
+        try {
+            app(\App\Domain\ManagementSecretariat\SecretariatDirectiveContext::class)->remember(Auth::user(),$this->company,$id);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
     private function resetDirectiveContext(): void
     {
         $this->reset('suggestion','asked','askedFilters','askedCompany','aiStatus','scheduleCompany','followupPreview','directiveReceipt','targetQuery','targetId','targetFollowup');
@@ -349,7 +390,7 @@ class ManagementSecretariatAssistant extends Page
         $this->converseDirective('یک دستور ثبت کن');
     }
 
-    private function converseDirective(string $message): void
+    private function converseDirective(string $message,?string $canonical=null): void
     {
         $this->authorizedCompany();
         $agent=app(SecretariatDirectiveAgent::class);
@@ -373,7 +414,8 @@ class ManagementSecretariatAssistant extends Page
             }
             $draft=$agent->advance(Auth::user(),$this->company,$draft,$message);
         } else {
-            $draft=$agent->begin(Auth::user(),$this->company,$message);
+            $draft=$agent->begin(Auth::user(),$this->company,$canonical??$message);
+            if($canonical) $draft['notice']='برداشت من واگذاری یک دستور است، نه ارسال پیام. پیش‌نویس را بررسی کنید؛ '.($draft['notice']??'');
         }
         $this->question='';
         $this->storeDirectiveDraft($draft);
@@ -429,6 +471,7 @@ class ManagementSecretariatAssistant extends Page
         session()->forget($this->draftKey());
         $this->directiveRevision='';
         $this->directiveReceipt=$directive->public_id;
+        $this->rememberDirectiveContext($directive->public_id);
         $this->rememberDirectiveMessage('تأیید نهایی ثبت دستور');
         $this->reply=$draft['values']['route']==='commission'?'دستور ثبت شد و در صف کمیسیون قرار گرفت.':'دستور واقعاً صادر شد و در کارتابل مسئول قرار گرفت.';
         $this->rememberDirectiveReply($directive->public_id);

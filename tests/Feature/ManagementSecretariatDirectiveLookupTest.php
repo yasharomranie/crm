@@ -78,4 +78,60 @@ class ManagementSecretariatDirectiveLookupTest extends TestCase
         $this->assertNull($lookup->request('پیگیری دستور: نمونه؛ پیامک بفرست'));
         $this->assertSame('status',$lookup->request('وضعیت دستور «گزارش فروش» چیست؟')['mode']);
     }
+
+    public function test_context_persists_across_sessions_and_never_automatically_sends_followup(): void
+    {
+        $c=Company::factory()->create();
+        $chair=$this->member($c,SecretariatRole::Chair,'مدیر');
+        $worker=$this->member($c,SecretariatRole::Executor,'مسئول');
+        $own=$this->directive($c,$chair,$worker,'دستور نمونه حافظه');
+        SecretariatNotificationSetting::forceCreate(['company_id'=>$c->id,'is_enabled'=>true,'database_enabled'=>true,'quiet_ends_at'=>'00:00','quiet_starts_at'=>'23:59','working_days'=>[0,1,2,3,4,5,6]]);
+        Notification::fake();
+        $this->actingAs($chair);
+        Livewire::test(ManagementSecretariatAssistant::class)->set('question','وضعیت دستور: دستور نمونه حافظه')->call('ask')->assertSee($own->public_id);
+        $this->assertDatabaseHas('secretariat_directive_contexts',['user_id'=>$chair->id,'company_id'=>$c->id,'directive_id'=>$own->id]);
+        session()->flush();
+        $this->actingAs($chair);
+        $p=Livewire::test(ManagementSecretariatAssistant::class)->set('question','همون کار چی شد؟')->call('ask')->assertSee($own->public_id);
+        $p->set('question','همون دستور رو پیگیری کن')->call('ask')->assertSee('پیش‌نمایش پیگیری داخلی');
+        Notification::assertNothingSent();
+        $this->assertSame(0,$own->events()->where('event_type','manual_followup_requested')->count());
+        $p->call('newConversation');
+        $this->assertDatabaseMissing('secretariat_directive_contexts',['user_id'=>$chair->id,'company_id'=>$c->id]);
+        $p->set('question','همون کار چی شد؟')->call('ask')->assertSee('مرجع مشخص و قابل مشاهده‌ای');
+    }
+
+    public function test_recent_reference_is_separated_by_organization_user_expiry_and_current_permissions(): void
+    {
+        $c=Company::factory()->create();$other=Company::factory()->create();
+        $chair=$this->member($c,SecretariatRole::Chair,'مدیر');$worker=$this->member($c,SecretariatRole::Executor,'مسئول');$new=$this->member($c,SecretariatRole::Executor,'دیگری');
+        SecretariatMembership::forceCreate(['company_id'=>$other->id,'user_id'=>$worker->id,'role'=>SecretariatRole::Executor,'is_active'=>true]);
+        $own=$this->directive($c,$chair,$worker,'دستور محرمانه',true);
+        $memory=app(\App\Domain\ManagementSecretariat\SecretariatDirectiveContext::class);
+        $memory->remember($worker,$c->id,$own->public_id);
+        $this->assertSame($own->public_id,$memory->current($worker,$c->id));
+        $this->assertNull($memory->current($worker,$other->id));
+        $this->assertNull($memory->current($new,$c->id));
+        $memory->remember($new,$c->id,$own->public_id);
+        $this->assertNull($memory->current($new,$c->id));
+        $this->travel(8)->days();
+        $this->assertSame(1,$memory->pruneExpired());
+        $this->assertNull($memory->current($worker,$c->id));
+        $this->travelBack();
+        $memory->remember($worker,$c->id,$own->public_id);
+        app(\App\Domain\ManagementSecretariat\DirectiveWorkflow::class)->reassign($chair,$own,$new->id,'تغییر مسئول');
+        $this->assertNull($memory->current($worker,$c->id));
+        $this->assertDatabaseMissing('secretariat_directive_contexts',['user_id'=>$worker->id,'company_id'=>$c->id]);
+    }
+
+    public function test_ambiguous_lookup_does_not_leave_an_old_reference_for_pronouns(): void
+    {
+        $c=Company::factory()->create();$chair=$this->member($c,SecretariatRole::Chair,'مدیر');$worker=$this->member($c,SecretariatRole::Executor,'مسئول');
+        $a=$this->directive($c,$chair,$worker,'تنها');
+        $b=$this->directive($c,$chair,$worker,'مشترک');$d=$this->directive($c,$chair,$worker,'مشترک');
+        $this->actingAs($chair);
+        $p=Livewire::test(ManagementSecretariatAssistant::class)->set('question','وضعیت دستور: تنها')->call('ask')->assertSee($a->public_id);
+        $p->set('question','وضعیت دستور: مشترک')->call('ask')->assertSee('چند دستور با این عنوان');
+        $p->set('question','وضعیت همون دستور')->call('ask')->assertSee('مرجع مشخص و قابل مشاهده‌ای');
+    }
 }

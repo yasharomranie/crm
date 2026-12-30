@@ -14,6 +14,37 @@ final class SecretariatBaleActions
 {
     public function __construct(private readonly DirectiveAccess $access,private readonly DirectiveWorkflow $workflow,private readonly DirectiveCreator $creator,private readonly CommissionAgenda $agenda) {}
 
+    private const NEW_KINDS=['approve','return','extend','approveextension','rejectextension','reassign'];
+
+    private function webKind(string $kind): string
+    {
+        return match($kind) {'extend'=>'extension','approveextension'=>'extension_approve','rejectextension'=>'extension_reject',default=>$kind};
+    }
+
+    private function allowNew(User $user,Setting $setting,ManagementDirective $directive,string $kind): bool
+    {
+        return array_key_exists($this->webKind($kind),app(SecretariatWorkAgent::class)->actionsFor($user,(int)$setting->company_id,$directive));
+    }
+
+    /** IDs only; no directive title, employee name or content is disclosed. */
+    public function decisions(User $user,Setting $setting): string
+    {
+        if(!$setting->is_enabled)return 'دسترسی ندارید.';
+        $agent=app(SecretariatWorkAgent::class);
+        $items=[];
+        foreach(['approve'=>'بررسی نهایی','return'=>'برگشت برای اصلاح','extension_approve'=>'تصمیم تمدید'] as $kind=>$label) {
+            foreach($agent->candidates($user,(int)$setting->company_id,['kind'=>$kind,'reference'=>'']) as $row) {
+                $items[$row->public_id][$kind]=$label;
+            }
+        }
+        if(!$items)return 'مورد مجاز منتظر تصمیم در دسترس نیست.';
+        $lines=[];
+        foreach(array_slice($items,0,20,true) as $id=>$labels)$lines[]=$id.' · '.implode('، ',$labels);
+        return "موارد مجاز منتظر اقدام (شناسه، بدون جزئیات):
+".implode("
+",$lines);
+    }
+
     /** An unambiguous exact UUID and same active organization are required. No AI writes. */
     public function propose(User $user,Setting $setting,string $command): ?string
     {
@@ -25,6 +56,12 @@ final class SecretariatBaleActions
             $kind=$match[1];$uuid=$match[2];$payload=['progress'=>(int)$match[3],'note'=>$match[4]];
         } elseif (preg_match('/^\/submit ([a-f0-9-]{36}) (.{1,350})$/usD',$command,$match)) {
             $kind='submit';$uuid=$match[1];$payload=['note'=>trim($match[2])];
+        } elseif (preg_match('/^\/(approve|return) ([a-f0-9-]{36}) (.{1,350})$/usD',$command,$match)) {
+            $kind=$match[1];$uuid=$match[2];$payload=['note'=>trim($match[3])];
+        } elseif (preg_match('/^\/(extend|approveextension|rejectextension) ([a-f0-9-]{36}) ([^|]{1,35})\|(.{1,350})$/usD',$command,$match)) {
+            $kind=$match[1];$uuid=$match[2];$payload=['due_at'=>DirectiveDates::parse(trim($match[3])),'note'=>trim($match[4])];
+        } elseif (preg_match('/^\/reassign ([a-f0-9-]{36}) (\d{1,10}) (.{1,350})$/usD',$command,$match)) {
+            $kind='reassign';$uuid=$match[1];$payload=['target'=>(int)$match[2],'note'=>trim($match[3])];
         } elseif (preg_match('/^\/issue (\d{1,10}) ([^|]{1,25})\|([^|]{1,100})\|([^|]{1,150})\|([^|]{1,150})$/uD',$command,$match)) {
             abort_unless($this->access->canIssue($user,(int)$setting->company_id),403);
             $target=User::find((int)$match[1]);
@@ -45,8 +82,25 @@ final class SecretariatBaleActions
             foreach(['title','description','expected_result'] as $required) { if (trim((string)($payload[$required]??''))==='') { return null; } }
         } else {
             if (! Str::isUuid($uuid)) { return null; }
-            $directive=$this->access->visible($user)->where('company_id',$setting->company_id)->where('public_id',$uuid)->where('assigned_to',$user->id)->first();
-            if (! $directive) { return null; }
+            $new=in_array($kind,self::NEW_KINDS,true);
+            $directive=$this->access->visible($user)->where('company_id',$setting->company_id)->where('public_id',$uuid)
+                ->when(!$new,fn($q)=>$q->where('assigned_to',$user->id))->first();
+            if (!$directive||($new&&!$this->allowNew($user,$setting,$directive,$kind))) return null;
+            if($new&&trim($payload['note']??'')==='')return null;
+            if($kind==='extend') {
+                $due=\Illuminate\Support\Carbon::parse($payload['due_at']);
+                if(!$due->isFuture()||($directive->due_at&&$due->lte($directive->due_at)))return null;
+            }
+            if(in_array($kind,['approveextension','rejectextension'],true)) {
+                $request=$this->workflow->pendingExtension($directive);
+                $requested=$request?->metadata['requested_due_at']??null;
+                if(!is_string($requested)||!\Illuminate\Support\Carbon::parse($requested)->equalTo(\Illuminate\Support\Carbon::parse($payload['due_at'])))return null;
+                $payload['request_id']=$request->id;
+            }
+            if($kind==='reassign') {
+                $target=User::find($payload['target']);
+                if(!$target||!$target->is_active||!$this->access->membership($target,(int)$setting->company_id)||in_array((int)$target->id,[(int)$directive->issued_by,(int)$directive->assigned_to],true))return null;
+            }
         }
         $code=bin2hex(random_bytes(12));
         Action::forceCreate(['company_id'=>$setting->company_id,'user_id'=>$user->id,'directive_id'=>$directive?->id,
@@ -57,8 +111,15 @@ final class SecretariatBaleActions
             'submit'=>'ارسال گزارش برای بررسی (نه مختومه‌کردن)','draft'=>'ایجاد پیش‌نویس محرمانه (نه صدور و نه ارجاع)',
             'issue'=>'صدور دستور محرمانه برای شناسه کارمند '.$payload['assigned_to'].' تا '.\Morilog\Jalali\Jalalian::fromCarbon(\Illuminate\Support\Carbon::parse($payload['due_at']))->format('Y/m/d H:i'),
             'refer'=>'ارجاع دستور محرمانه به شناسه کمیسیون '.$payload['commission_id'],
+            'approve'=>'تأیید نهایی و مختومه‌کردن دستور','return'=>'برگشت نتیجه برای اصلاح',
+            'extend'=>'ثبت درخواست تمدید بدون تغییر مهلت','approveextension'=>'پذیرش همان درخواست تمدید','rejectextension'=>'رد همان درخواست بدون تغییر مهلت',
+            'reassign'=>'تغییر مسئول به شناسه '.$payload['target'].' بدون تغییر مهلت',
         };
         if (isset($payload['title'])) { $label.="؛ عنوان: ".$payload['title']; }
+        if(in_array($kind,self::NEW_KINDS,true)) {
+            $label.='؛ شناسه دستور: '.$directive->public_id;
+            if(isset($payload['due_at']))$label.='؛ مهلت واردشده: '.\Morilog\Jalali\Jalalian::fromCarbon(\Illuminate\Support\Carbon::parse($payload['due_at'])->timezone('Asia/Tehran'))->format('Y/m/d H:i');
+        }
         return "درخواست {$label} دریافت شد. اگر همین اقدام را تأیید می‌کنید، تا پنج دقیقه پیام زیر را ارسال کنید:\n/confirm {$code}\nدر غیر این صورت هیچ اقدامی انجام نمی‌شود.";
     }
 
@@ -86,13 +147,20 @@ final class SecretariatBaleActions
                         $this->agenda->queue($user,$record,$commission);
                     }
                 } else {
-                    $record=$this->access->visible($user)->whereKey($action->directive_id)->where('company_id',$setting->company_id)->where('assigned_to',$user->id)->lockForUpdate()->firstOrFail();
-                    if ((int)$record->events()->max('id')!==(int)$action->event_version) { return 'دستور تغییر کرده است؛ درخواست جدید بسازید.'; }
+                    $new=in_array($action->kind,self::NEW_KINDS,true);
+                    $record=$this->access->visible($user)->whereKey($action->directive_id)->where('company_id',$setting->company_id)
+                        ->when(!$new,fn($q)=>$q->where('assigned_to',$user->id))->lockForUpdate()->firstOrFail();
+                    if($new) abort_unless($this->allowNew(User::findOrFail($user->id),$current,$record,$action->kind),403);
+                    if ((int)$record->events()->latest('id')->lockForUpdate()->value('id')!==(int)$action->event_version) { return 'دستور تغییر کرده است؛ درخواست جدید بسازید.'; }
                     $record=match($action->kind) {
                         'receive'=>$this->workflow->receive($user,$record),'start'=>$this->workflow->start($user,$record),
                         'progress'=>$this->workflow->report($user,$record,$payload['note'],$payload['progress']),
                         'block'=>$this->workflow->report($user,$record,$payload['note'],$payload['progress'],true),
                         'submit'=>$this->workflow->submit($user,$record,$payload['note']),
+                        'approve','return'=>$this->workflow->review($user,$record,$action->kind==='approve',$payload['note']),
+                        'extend'=>$this->workflow->requestExtension($user,$record,$payload['due_at'],$payload['note']),
+                        'approveextension','rejectextension'=>$this->workflow->decideExtension($user,$record,$payload['request_id'],$action->kind==='approveextension',$payload['note']),
+                        'reassign'=>$this->workflow->reassign($user,$record,$payload['target'],$payload['note']),
                         default=>throw new \RuntimeException('Unsupported action'),
                     };
                 }

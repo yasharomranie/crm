@@ -87,4 +87,64 @@ final class ManagementSecretariatAutonomousFollowupTest extends TestCase
         Notification::assertNotSentTo($worker,SecretariatDirectiveReminder::class);
         $this->travelBack();
     }
+
+    public function test_full_secretary_pilot_from_natural_delegation_through_autonomous_followup_to_manager_close(): void
+    {
+        $at=Carbon::parse('2026-12-28 08:00:00','Asia/Tehran');
+        $this->travelTo($at);
+        Notification::fake();
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $company=Company::factory()->create();
+        $chair=$this->member($company,SecretariatRole::Chair);
+        $worker=$this->member($company,SecretariatRole::Executor);
+        $worker->forceFill(['name'=>'رضا احمدی'])->save();
+        SecretariatNotificationSetting::forceCreate(['company_id'=>$company->id,'is_enabled'=>true,'database_enabled'=>true,'push_enabled'=>false,'sms_enabled'=>false,'escalation_hours'=>8,'quiet_ends_at'=>'00:00','quiet_starts_at'=>'23:59','working_days'=>[0,1,2,3,4,5,6]]);
+        $this->actingAs($chair);
+        $p=\Livewire\Livewire::test(\App\Filament\Pages\ManagementSecretariatAssistant::class);
+        $p->set('question','به رضا احمدی بگو گزارش تجهیزات را آماده کند تا پس فردا ساعت ۱۶')->call('ask')->assertSee('معیار تحویل');
+        $p->set('question','فایل گزارش تجهیزات با بررسی کامل')->call('ask')->assertSee('اولویت دستور');
+        $p->call('selectDirectiveOption','priority','normal')->assertSee('تأیید نهایی و ثبت دستور');
+        $this->assertSame(0,\App\Models\ManagementDirective::count());
+        $p->call('confirmDirective')->assertSee('دستور واقعاً صادر شد');
+        $record=\App\Models\ManagementDirective::sole();
+        $engine=app(ReminderEngine::class);
+        $this->assertSame(1,$engine->scan(now()));
+        $this->assertSame(0,$engine->scan(now()));
+        $this->assertSame(1,$engine->dispatch(now()));
+        Notification::assertSentTo($worker,SecretariatDirectiveReminder::class,fn($n)=>$n->kind==='assigned');
+        $this->actingAs($worker);
+        $w=\Livewire\Livewire::test(\App\Filament\Pages\ManagementSecretariatAssistant::class);
+        $w->set('question','دریافت دستور: '.$record->public_id)->call('ask')->call('confirmWork');
+        $w->set('question','شروع دستور: '.$record->public_id)->call('ask')->call('confirmWork');
+        $this->assertSame('in_progress',$record->fresh()->status->value);
+        // No manager prompt is needed for either the follow-up or escalation.
+        $this->travelTo($at->copy()->addHours(4));
+        $this->assertSame(1,$engine->scan(now()));
+        $this->assertSame(0,$engine->scan(now()));
+        $this->assertSame(1,$engine->dispatch(now()));
+        Notification::assertSentTo($worker,SecretariatDirectiveReminder::class,fn($n)=>$n->kind==='stale_report');
+        $this->travelTo($at->copy()->addHours(8));
+        $this->assertSame(1,$engine->scan(now()));
+        $this->assertSame(1,$engine->dispatch(now()));
+        Notification::assertSentTo($chair,SecretariatDirectiveReminder::class,fn($n)=>$n->kind==='stale_report_escalation');
+        $w->set('question','گزارش پیشرفت دستور: '.$record->public_id.'؛ درصد: ۸۰؛ گزارش: بررسی انجام شد')->call('ask')->call('confirmWork');
+        $w->set('question','ارسال نتیجه دستور: '.$record->public_id)->call('ask');
+        $w->set('workEvidence',\Illuminate\Http\UploadedFile::fake()->create('result.pdf',20,'application/pdf'))->call('attachWorkEvidence');
+        $w->set('question','نتیجه مستند آماده است')->call('ask')->call('confirmWork');
+        $this->assertSame('awaiting_review',$record->fresh()->status->value);
+        $this->assertSame(1,$record->attachments()->count());
+        $this->assertSame(1,$engine->scan(now()));
+        $this->assertSame(1,$engine->dispatch(now()));
+        Notification::assertSentTo($chair,SecretariatDirectiveReminder::class,fn($n)=>$n->kind==='review');
+        $this->actingAs($chair);
+        $m=\Livewire\Livewire::test(\App\Filament\Pages\ManagementSecretariatAssistant::class);
+        $m->set('question','تأیید نهایی دستور: '.$record->public_id.'؛ شرح: بررسی و تأیید شد')->call('ask')->call('confirmWork');
+        $this->assertSame('closed',$record->fresh()->status->value);
+        $this->assertSame(0,$engine->scan(now()));
+        $this->assertSame(0,$engine->dispatch(now()));
+        $this->assertSame(4,SecretariatNotificationOutbox::where('directive_id',$record->id)->count());
+        $this->assertSame(0,SecretariatNotificationOutbox::where('directive_id',$record->id)->where('channel','!=','database')->count());
+        foreach(['issued','received','started','progress_reported','attachment_uploaded','submitted_for_review','closed'] as $event)$this->assertSame(1,$record->events()->where('event_type',$event)->count(),$event);
+        $this->travelBack();
+    }
 }
