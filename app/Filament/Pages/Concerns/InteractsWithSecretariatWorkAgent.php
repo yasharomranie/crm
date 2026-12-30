@@ -2,7 +2,6 @@
 
 namespace App\Filament\Pages\Concerns;
 
-use App\Domain\ManagementSecretariat\DirectiveAccess;
 use App\Domain\ManagementSecretariat\SecretariatWorkAgent;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -41,13 +40,12 @@ trait InteractsWithSecretariatWorkAgent
         if(($last['mode']??null)!=='work')return;
         if(is_array($last['receipt']??null)) {
             $id=$last['receipt']['id']??'';
-            if(app(SecretariatWorkAgent::class)->allowed(Auth::user(),$this->company)
-                && app(DirectiveAccess::class)->visible(Auth::user())->where('company_id',$this->company)->where('assigned_to',Auth::id())->where('public_id',$id)->exists()) {
+            if(app(SecretariatWorkAgent::class)->receiptRecord(Auth::user(),$this->company,$id,$last['receipt']['kind']??'')) {
                 $this->workReceipt=$last['receipt'];
                 $this->reply='عملیات در تاریخچه دستور ثبت شده است. وضعیت فعلی را در کارت زیر ببینید.';
             }
         } elseif(is_string($last['reply']??null)&&($last['terminal']??false)) $this->reply=$last['reply'];
-        else $this->reply='پیش‌نویس گزارش یا تمدید دیگر فعال نیست. عملیات تازه‌ای آغاز کنید.';
+        else $this->reply='پیش‌نویس عملیات دیگر فعال نیست. عملیات تازه‌ای آغاز کنید.';
     }
 
     private function rememberWorkMessage(string $message): void
@@ -104,7 +102,7 @@ trait InteractsWithSecretariatWorkAgent
         } elseif($draft) {
             $this->assertWorkDraft();
             if($request) {
-                $this->reply='ابتدا پیش‌نویس گزارش یا تمدید فعلی را تکمیل یا لغو کنید.';
+                $this->reply='ابتدا پیش‌نویس عملیات فعلی را تکمیل یا لغو کنید.';
                 $this->rememberWorkReply();
             } else $this->storeWork($agent->advance(Auth::user(),$this->company,$draft,$message));
         } elseif($request) $this->storeWork($agent->begin(Auth::user(),$this->company,$request));
@@ -119,6 +117,17 @@ trait InteractsWithSecretariatWorkAgent
             $this->reply='ابتدا پیش‌نویس عملیات فعلی را تکمیل یا لغو کنید.';return;
         }
         $this->converseWork(SecretariatWorkAgent::KINDS[$kind].' دستور',['kind'=>$kind,'reference'=>'','parts'=>[]]);
+    }
+
+    /** Start a proposal from a role-scoped evidence card; never acts immediately. */
+    public function startWorkActionFor(string $kind,string $id): void
+    {
+        $this->authorizedCompany();
+        abort_unless(isset(SecretariatWorkAgent::KINDS[$kind])&&\Illuminate\Support\Str::isUuid($id),422);
+        if($this->directiveDraft()||$this->workDraft()) {
+            $this->reply='ابتدا پیش‌نویس عملیات فعلی را تکمیل یا لغو کنید.';return;
+        }
+        $this->converseWork(SecretariatWorkAgent::KINDS[$kind].' دستور',['kind'=>$kind,'reference'=>$id,'parts'=>[]]);
     }
 
     public function chooseWorkDirective(string $id): void
@@ -157,6 +166,11 @@ trait InteractsWithSecretariatWorkAgent
         $this->workReceipt=['id'=>$result['record']->public_id,'kind'=>$draft['kind']];
         $this->rememberWorkMessage('تأیید نهایی عملیات کارتابل');
         $this->reply=!$result['created']?'این عملیات قبلاً ثبت شده است؛ ثبت تکراری انجام نشد.':match($draft['kind']) {
+            'receive'=>'دریافت دستور در تاریخچه ثبت شد؛ اکنون می‌توانید کار را شروع کنید.',
+            'start'=>'شروع اجرای دستور ثبت شد؛ وضعیت اکنون در حال انجام است.',
+            'submit'=>'نتیجه نهایی برای بررسی ثبت شد؛ دستور هنوز بسته نشده است.',
+            'approve'=>'نتیجه تأیید و دستور به‌صورت نهایی بسته شد.',
+            'return'=>'گزارش برای اصلاح برگشت داده شد؛ دستور بسته نشده است.',
             'extension'=>'درخواست تمدید در تاریخچه دستور ثبت شد؛ مهلت فعلی بدون تصمیم صادرکننده تغییر نکرد.',
             'blocker'=>'گزارش مانع و درصد پیشرفت ثبت شد و دستور در وضعیت دارای مانع قرار گرفت.',
             default=>'گزارش پیشرفت و درصد انجام در تاریخچه دستور ثبت شد.',
@@ -178,7 +192,7 @@ trait InteractsWithSecretariatWorkAgent
         $workRecord=$workStage&&$workStage!=='target'?$agent->current(Auth::user(),$this->company,$workDraft):null;
         $workRecordStale=$workStage&&$workStage!=='target'&&$agent->stale($workRecord,$workDraft);
         $workReceiptRecord=$canWork&&$this->workReceipt
-            ? app(DirectiveAccess::class)->visible(Auth::user())->where('company_id',$this->company)->where('assigned_to',Auth::id())->where('public_id',$this->workReceipt['id'])->first():null;
+            ? $agent->receiptRecord(Auth::user(),$this->company,$this->workReceipt['id'],$this->workReceipt['kind']??''):null;
         return compact('canWork','workActionOptions','workDraft','workStale','workStage','workRows','workCandidates','workRecord','workRecordStale','workReceiptRecord');
     }
 }

@@ -26,6 +26,13 @@
                 <span>مرحله پیگیری: {{ ['waiting'=>'در مهلت پاسخ','followup'=>'نیازمند پیگیری','escalate'=>'نیازمند ارجاع','unknown'=>'زمان مبنا ثبت نشده'][$case['stage']]??'نامشخص' }}</span>
                 <span>اقدامات قابل بررسی طبق سیاست: {{ $case['planned'] ? implode('، ',$case['planned']) : ($desk['policy_enabled']?'در حال حاضر اقدام منطبق ثبت نشده':'پیگیری خودکار خاموش') }}</span>
                 <small>شناسه: {{ $case['public_id'] }}</small>
+                @if(!empty($case['actions']))
+                    <div class="sa-quick" aria-label="اقدامات مجاز این دستور">
+                    @foreach($case['actions'] as $kind=>$label)
+                        <button type="button" wire:click="startWorkActionFor('{{ $kind }}','{{ $case['public_id'] }}')" wire:loading.attr="disabled">{{ $label }}</button>
+                    @endforeach
+                    </div>
+                @endif
             </article>
         @empty <p>دستور باز قابل مشاهده‌ای وجود ندارد.</p> @endforelse
     </details>

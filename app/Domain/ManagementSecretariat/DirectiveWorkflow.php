@@ -35,23 +35,25 @@ final class DirectiveWorkflow
         $record->events()->create(['actor_id' => $actor->id, 'event_type' => $kind, 'note' => $note, 'metadata' => $metadata, 'occurred_at' => now()]);
     }
 
-    public function receive(User $actor, ManagementDirective $directive): ManagementDirective
+    public function receive(User $actor, ManagementDirective $directive, ?string $agentOperationId = null): ManagementDirective
     {
-        return $this->act($actor, $directive, function ($record) use ($actor): void {
+        abort_unless($agentOperationId===null || \Illuminate\Support\Str::isUuid($agentOperationId),422);
+        return $this->act($actor, $directive, function ($record) use ($actor, $agentOperationId): void {
             $this->executor($actor, $record);
             abort_unless($record->status === Status::Issued, 409);
             $record->forceFill(['status' => Status::Received, 'received_at' => now()])->save();
-            $this->event($actor, $record, 'received');
+            $this->event($actor, $record, 'received', null, $agentOperationId ? ['agent_operation_id'=>$agentOperationId] : []);
         });
     }
 
-    public function start(User $actor, ManagementDirective $directive): ManagementDirective
+    public function start(User $actor, ManagementDirective $directive, ?string $agentOperationId = null): ManagementDirective
     {
-        return $this->act($actor, $directive, function ($record) use ($actor): void {
+        abort_unless($agentOperationId===null || \Illuminate\Support\Str::isUuid($agentOperationId),422);
+        return $this->act($actor, $directive, function ($record) use ($actor, $agentOperationId): void {
             $this->executor($actor, $record);
             abort_unless(in_array($record->status, [Status::Received, Status::Returned, Status::Blocked], true), 409);
             $record->forceFill(['status' => Status::InProgress])->save();
-            $this->event($actor, $record, 'started');
+            $this->event($actor, $record, 'started', null, $agentOperationId ? ['agent_operation_id'=>$agentOperationId] : []);
         });
     }
 
@@ -70,10 +72,11 @@ final class DirectiveWorkflow
         });
     }
 
-    public function submit(User $actor, ManagementDirective $directive, string $note): ManagementDirective
+    public function submit(User $actor, ManagementDirective $directive, string $note, ?string $agentOperationId = null): ManagementDirective
     {
+        abort_unless($agentOperationId===null || \Illuminate\Support\Str::isUuid($agentOperationId),422);
         $input = Validator::make(compact('note'), ['note' => ['required','string','max:12000']])->validate();
-        return $this->act($actor, $directive, function ($record) use ($actor, $input): void {
+        return $this->act($actor, $directive, function ($record) use ($actor, $input, $agentOperationId): void {
             $this->executor($actor, $record);
             abort_unless(in_array($record->status, [Status::InProgress, Status::Returned], true), 409);
             app(DirectiveTaskLink::class)->requireCompletion($record);
@@ -81,7 +84,7 @@ final class DirectiveWorkflow
                 throw ValidationException::withMessages(['note'=>'ابتدا چک‌لیست و زیرکارهای باز را تکمیل کنید.']);
             }
             $record->forceFill(['status' => Status::AwaitingReview,'progress' => 100,'submitted_at' => now()])->save();
-            $this->event($actor, $record, 'submitted_for_review', $input['note']);
+            $this->event($actor, $record, 'submitted_for_review', $input['note'], $agentOperationId ? ['agent_operation_id'=>$agentOperationId] : []);
         });
     }
 
@@ -185,10 +188,11 @@ final class DirectiveWorkflow
         });
     }
 
-    public function review(User $actor, ManagementDirective $directive, bool $close, string $note): ManagementDirective
+    public function review(User $actor, ManagementDirective $directive, bool $close, string $note, ?string $agentOperationId = null): ManagementDirective
     {
+        abort_unless($agentOperationId===null || \Illuminate\Support\Str::isUuid($agentOperationId),422);
         $input = Validator::make(compact('note'), ['note' => ['required','string','max:12000']])->validate();
-        return $this->act($actor, $directive, function ($record) use ($actor, $close, $input): void {
+        return $this->act($actor, $directive, function ($record) use ($actor, $close, $input, $agentOperationId): void {
             $member = $this->access->membership($actor,(int)$record->company_id);
             $issuer = $member && $member->role->canIssue() && $member->role === $record->issuer_role && (int)$record->issued_by === (int)$actor->id;
             $supervisor = $member && $member->role->canIssue() && (int)$record->supervisor_id === (int)$actor->id;
@@ -201,7 +205,7 @@ final class DirectiveWorkflow
             } else {
                 $record->forceFill(['status'=>Status::Returned,'progress'=>min($record->progress,99)])->save();
             }
-            $this->event($actor,$record,$close ? 'closed' : 'returned_for_correction',$input['note']);
+            $this->event($actor,$record,$close ? 'closed' : 'returned_for_correction',$input['note'],$agentOperationId ? ['agent_operation_id'=>$agentOperationId] : []);
         });
     }
 }

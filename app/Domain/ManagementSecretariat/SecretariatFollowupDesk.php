@@ -80,6 +80,7 @@ final class SecretariatFollowupDesk
                 'response_at'=>$response?->occurred_at,'response_kind'=>$response?->event_type,
                 'last_kind'=>$last?->kind,'last_state'=>$last?->state,'last_at'=>$last?->resolved_at??$last?->created_at,
                 'stage'=>FollowupPolicy::stage($anchor,$now,$hours),'planned'=>$labels,
+                'actions'=>app(SecretariatWorkAgent::class)->actionsFor($user,$company,$record),
             ];
         }
         return ['counts'=>$counts,'cases'=>$cases,'open_total'=>$total,'heartbeat'=>$heartbeat,'policy_enabled'=>(bool)$setting?->is_enabled,

@@ -34,8 +34,8 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
                 </div>
             </div>
             <div class="sa-identity"><strong>دبیر هوشمند</strong>
-                <span wire:loading.remove wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport,startDirective,selectDirectiveOption,editDirectiveField,confirmDirective,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup,chooseWorkDirective,editWorkField,confirmWork,cancelWork,startWorkAction" role="status"><i class="sa-online-dot"></i><span x-text="({idle:'آماده‌ام، در کنارتان هستم',listening:'گوش می‌دهم…',waiting:'منتظر تأیید شما',success:'انجام شد!',concerned:'نیاز به توجه شما',answered:'پاسخ آماده است'})[mood] || 'آماده‌ام'">آماده‌ام</span></span>
-                <span style="display:none" wire:loading wire:target="ask,quickQuestion,revisit,prepareFollowup,startDirective,selectDirectiveOption,editDirectiveField,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup,chooseWorkDirective,editWorkField,confirmWork,cancelWork,startWorkAction" role="status">در حال بررسی درخواست…</span>
+                <span wire:loading.remove wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport,startDirective,selectDirectiveOption,editDirectiveField,confirmDirective,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup,chooseWorkDirective,editWorkField,confirmWork,cancelWork,startWorkAction,startWorkActionFor" role="status"><i class="sa-online-dot"></i><span x-text="({idle:'آماده‌ام، در کنارتان هستم',listening:'گوش می‌دهم…',waiting:'منتظر تأیید شما',success:'انجام شد!',concerned:'نیاز به توجه شما',answered:'پاسخ آماده است'})[mood] || 'آماده‌ام'">آماده‌ام</span></span>
+                <span style="display:none" wire:loading wire:target="ask,quickQuestion,revisit,prepareFollowup,startDirective,selectDirectiveOption,editDirectiveField,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup,chooseWorkDirective,editWorkField,confirmWork,cancelWork,startWorkAction,startWorkActionFor" role="status">در حال بررسی درخواست…</span>
                 <span style="display:none" wire:loading wire:target="confirmFollowup,confirmDailyReport,confirmDirective,confirmWork" role="status">در حال انجام عملیات تأییدشده…</span>
             </div>
             <div class="sa-header-actions"><button class="sa-icon" type="button" x-on:click="settings = !settings; operationsOpen = false" :aria-expanded="settings" aria-label="تنظیمات و محدوده سازمان"><x-heroicon-o-cog-6-tooth class="sa-header-icon" aria-hidden="true" /></button><button class="sa-icon" type="button" x-on:click="operationsOpen = !operationsOpen; settings = false" :aria-expanded="operationsOpen" aria-label="میز عملیات دبیر"><x-heroicon-o-ellipsis-horizontal class="sa-header-icon" aria-hidden="true" /></button></div>
@@ -60,6 +60,17 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
                 <img src="{{ asset('icons/mascot-triangle-v1.webp') }}" alt="" class="sa-hero">
                 <span class="sa-greeting">سلام، خوش آمدید! ✨</span><h2>امروز چطور کمکتان کنم؟</h2>
                 <p>من کنار شما هستم تا کارها از قلم نیفتند. @if($canCreateDirective) دستور تازه‌تان را به زبان خودتان بگویید؛ من اطلاعات لازم را یک‌به‌یک می‌پرسم. @endif درباره پیگیری‌ها یا گزارش‌ها هم می‌توانید بپرسید؛ مثلاً «وضعیت دستور: عنوان دقیق» یا «پیگیری دستور: عنوان دقیق». @if($canWork) برای کارهای خودتان بنویسید «گزارش پیشرفت دستور: عنوان دقیق» یا «درخواست تمدید دستور: عنوان دقیق». @endif</p>
+                @if($entryBriefing)
+                <div class="sa-evidence" aria-label="اولویت‌های فعلی شما">
+                    <strong>در کارتابل فعلی شما این موارد نیازمند اقدام‌اند:</strong>
+                    <div class="sa-quick">
+                        @foreach($entryBriefing as $entry)
+                        <button type="button" wire:click="startWorkAction('{{ $entry['kind'] }}')" wire:loading.attr="disabled">{{ $entry['count'] }} {{ $entry['label'] }}</button>
+                        @endforeach
+                    </div>
+                    <small class="sa-muted">شمارش زنده از وضعیت مجاز شما؛ هنوز هیچ عملیاتی انجام نشده است.</small>
+                </div>
+                @endif
                 <div class="sa-quick">
                     @if($canCreateDirective)<button type="button" wire:click="startDirective" wire:loading.attr="disabled">＋ ثبت دستور با دبیر</button>@endif
                     @foreach($workActionOptions as $kind=>$label)<button type="button" wire:click="startWorkAction('{{ $kind }}')" wire:loading.attr="disabled">{{ $label }}</button>@endforeach
@@ -145,14 +156,14 @@ $questions = \App\Domain\ManagementSecretariat\SecretariatConversation::QUESTION
                 </article>
                 @endif
             @endif
-            <div class="sa-loading" style="display:none" wire:loading wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport,startDirective,selectDirectiveOption,editDirectiveField,confirmDirective,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup,chooseWorkDirective,editWorkField,confirmWork,cancelWork,startWorkAction" role="status"><i></i><i></i><i></i><span>در حال بررسی…</span></div>
+            <div class="sa-loading" style="display:none" wire:loading wire:target="ask,quickQuestion,revisit,prepareFollowup,confirmFollowup,confirmDailyReport,startDirective,selectDirectiveOption,editDirectiveField,confirmDirective,cancelDirective,deferDirectiveDue,chooseTargetDirective,prepareTargetFollowup,chooseWorkDirective,editWorkField,confirmWork,cancelWork,startWorkAction,startWorkActionFor" role="status"><i></i><i></i><i></i><span>در حال بررسی…</span></div>
         </section>
         <div class="sa-bottom">
         @if($latest && $validCompany && !$draft && !$workDraft)<div class="sa-suggestions">@if($canCreateDirective)<button type="button" wire:click="startDirective" wire:loading.attr="disabled">＋ دستور تازه</button>@endif @foreach($workActionOptions as $kind=>$label)<button type="button" wire:click="startWorkAction('{{ $kind }}')" wire:loading.attr="disabled">{{ $label }}</button>@endforeach<button type="button" wire:click="quickQuestion('overdue')" wire:loading.attr="disabled">کارهای عقب‌افتاده</button><button type="button" wire:click="quickQuestion('review')" wire:loading.attr="disabled">منتظر تصمیم من</button><button type="button" wire:click="quickQuestion('operations')" wire:loading.attr="disabled">پیگیری خودکار</button></div>@endif
         <form wire:submit="ask" class="sa-composer">
             <label for="sa-question" class="sa-sr">پیام شما به دبیر</label>
             <textarea id="sa-question" rows="1" wire:model="question" x-on:input="$dispatch('secretariat-agent-typing')" x-on:keydown.enter="if (!$event.shiftKey && !$event.isComposing && $el.value.trim() && !$el.form.querySelector('button[type=submit]').disabled) { $event.preventDefault(); $el.form.requestSubmit() }" maxlength="6000" placeholder="{{ ($draftStage || $workStage) ? 'پاسخ یا اصلاح را بنویسید…' : 'از دبیر هوشمند بپرسید…' }}" @disabled(!$validCompany)></textarea>
-            <button type="submit" class="sa-send" wire:loading.attr="disabled" wire:target="ask,quickQuestion,revisit,confirmDirective,selectDirectiveOption,cancelDirective,startDirective,confirmWork,chooseWorkDirective,cancelWork" @disabled(!$validCompany) aria-label="ارسال پیام"><span aria-hidden="true">↑</span></button>
+            <button type="submit" class="sa-send" wire:loading.attr="disabled" wire:target="ask,quickQuestion,revisit,confirmDirective,selectDirectiveOption,cancelDirective,startDirective,confirmWork,chooseWorkDirective,cancelWork,startWorkActionFor" @disabled(!$validCompany) aria-label="ارسال پیام"><span aria-hidden="true">↑</span></button>
             @foreach($errors->all() as $error)<p role="alert" class="sa-warning">{{ $error }}</p>@endforeach
         </form>
         <p class="sa-muted sa-footer">از اطلاعات مجاز CRM استفاده می‌کنم؛ عملیات نیازمند تأیید شماست.</p>

@@ -514,6 +514,7 @@ class ManagementSecretariatAssistant extends Page
         $history=$valid?session($this->historyKey(),[]):[];
         $operations=$valid?app(\App\Domain\ManagementSecretariat\SecretariatConversation::class)->operations(Auth::user(),$this->company):null;
         $last=$history?end($history):null;
+        $entryBriefing=$valid&&!$last?app(\App\Domain\ManagementSecretariat\SecretariatWorkAgent::class)->briefing(Auth::user(),$this->company):[];
         $followupDesk=$valid && ($last['mode']??null)==='operations'
             ? app(\App\Domain\ManagementSecretariat\SecretariatFollowupDesk::class)->snapshot(Auth::user(),$this->company):null;
         $canFollowup=$valid && app(DirectiveAccess::class)->canIssue(Auth::user(),$this->company);
@@ -535,7 +536,7 @@ class ManagementSecretariatAssistant extends Page
         $draftOptions=$draftStage?array_slice($agent->choices(Auth::user(),$this->company,$draftStage),0,30,true):[];
         $receipt=$canCreateDirective && $this->directiveReceipt
             ? app(DirectiveAccess::class)->visible(Auth::user())->where('company_id',$this->company)->where('issued_by',Auth::id())->where('public_id',$this->directiveReceipt)->first():null;
-        return compact('companies','choices','result','history','operations','scopeChanged','canFollowup','previewVisible','followupDesk','canCreateDirective','draft','draftStale','draftStage','draftRows','draftOptions','receipt','targetRows','targetPreviewVisible')+$this->workViewData((bool)$valid);
+        return compact('companies','choices','result','history','operations','scopeChanged','canFollowup','previewVisible','followupDesk','entryBriefing','canCreateDirective','draft','draftStale','draftStage','draftRows','draftOptions','receipt','targetRows','targetPreviewVisible')+$this->workViewData((bool)$valid);
     }
 }
 

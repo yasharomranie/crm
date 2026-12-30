@@ -22,7 +22,15 @@
         </dl>
     @endif
     @if($workStage==='ready'&&!$workRecordStale)
-        <p class="sa-muted">{{ $workDraft['kind']==='extension'?'فقط درخواست تمدید ثبت می‌شود؛ مهلت فعلی تا تصمیم صادرکننده تغییر نمی‌کند.':'گزارش و درصد پیشرفت در تاریخچه واقعی دستور ثبت می‌شود.' }} پیام خارجی ارسال نمی‌شود.</p>
+        <p class="sa-muted">{{ match($workDraft['kind']) {
+            'extension'=>'فقط درخواست تمدید ثبت می‌شود؛ مهلت فعلی تا تصمیم صادرکننده تغییر نمی‌کند.',
+            'receive'=>'دریافت دستور ثبت می‌شود؛ هنوز اجرای کار شروع نمی‌شود.',
+            'start'=>'وضعیت دستور به در حال انجام تغییر می‌کند.',
+            'submit'=>'نتیجه برای بررسی مقام مجاز ثبت می‌شود؛ دستور خودکار بسته نمی‌شود. چک‌لیست و زیرکارهای باز باید کامل باشند.',
+            'approve'=>'با تأیید مقام صادرکننده، دستور به‌صورت نهایی بسته می‌شود.',
+            'return'=>'گزارش برای اصلاح به مسئول اجرا برمی‌گردد؛ دستور بسته نمی‌شود.',
+            default=>'گزارش و درصد پیشرفت در تاریخچه واقعی دستور ثبت می‌شود.',
+        } }} از همین گفتگو پیام خارجی مستقیم ارسال نمی‌شود؛ یادآوری‌های زمان‌بندی‌شده ممکن است طبق تنظیمات سازمان ارسال شوند.</p>
         <div class="sa-draft-actions"><button type="button" class="sa-draft-confirm" wire:click="confirmWork" wire:loading.attr="disabled">تأیید و ثبت عملیات کارتابل</button><button type="button" wire:click="cancelWork" wire:loading.attr="disabled">لغو پیش‌نویس</button></div>
     @else
         <div class="sa-draft-actions"><button type="button" wire:click="cancelWork" wire:loading.attr="disabled">لغو پیش‌نویس</button></div>
