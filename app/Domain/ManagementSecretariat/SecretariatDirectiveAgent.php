@@ -285,7 +285,7 @@ final class SecretariatDirectiveAgent
             }
             if ($draft['date_hint'] && preg_match('/^(?:ساعت\s*)?\d{1,2}(?::\d{2})?$/u',$q)) $q=$draft['date_hint'].' '.$q;
             try {
-                $due=$this->date($q);
+                $due=$this->parseDueDate($q);
                 if (!Carbon::parse($due)->isFuture()) throw ValidationException::withMessages(['due_at'=>'مهلت باید در آینده باشد.']);
                 $v[$field]=$due; $draft['date_hint']='';
             } catch (ValidationException $e) { $draft['notice']=$e->validator->errors()->first(); }
@@ -312,8 +312,9 @@ final class SecretariatDirectiveAgent
         }
     }
 
-    private function date(string $q): string
+    public function parseDueDate(string $q): string
     {
+        $q=$this->normalize($q);
         $q=preg_replace('/\s+ساعت\s*/u',' ',$q)??$q;
         if (preg_match('/^(امروز|فردا|پس فردا)\s+(\d{1,2})(?::(\d{2}))?$/u',$q,$m)) {
             $hour=(int)$m[2];$min=(int)($m[3]??0);

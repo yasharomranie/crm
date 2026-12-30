@@ -106,3 +106,6 @@ AI provider (OpenAI-compatible), Google Search Console/Analytics/PageSpeed/OAuth
 On an approved submission's detail page, the current assignee can complete an open generated task if they can view the submission and edit the task. The task remains the source of truth for status and completion time.
 
 The main dashboard shows up to ten of the signed-in user's own open, urgent-and-important tasks with deadlines. The existing task list permission controls access.
+
+### Management Secretariat — چرخه دستور در نسخه محلی 2026-12-30
+SecretariatWorkAgent پیشنهاد عملیات دریافت/شروع/تحویل و بررسی مدیر را به گردش کار موجود ارسال می‌کند؛ بدون تغییر schema. پیش‌نمایش و مجوز مجدداً هنگام تأیید کنترل می‌شوند. این تغییر هنوز روی main یا سرور منتشر نشده است.

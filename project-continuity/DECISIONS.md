@@ -184,3 +184,7 @@ Dates before 2026-10-28 are not recoverable from this snapshot (**UNKNOWN**); or
 ### Word report grids with fixed labels
 
 - Preserve report tables with fixed row labels. Recognized input cells get ordered fields and merge tags in their original cells. Keep whole-table and individual-cell overrides in the preview without changing the task-table schema.
+
+### 2026-12-30 — چرخه دبیر در گفتگو (محلی)
+دریافت، شروع، تحویل برای بررسی، برگشت و تأیید نهایی از سرویس موجود DirectiveWorkflow با ثبت رویداد اتمیک و کلید عدم تکرار استفاده می‌کنند. مدیر فقط تحت نقش واقعی خودش عمل می‌کند؛ گردش کار فرم قدیمی مسیر مستقل دیگری ایجاد نمی‌کند. مخزن فعلاً عمومی و توسعه محلی است.
+- اولویت‌های شروع گفتگو و پرونده پیگیری از داده زنده مجاز و ReminderEngine موجود، بدون افزودن زمان‌بند موازی یا ارسال بیرونی ساخته شد.

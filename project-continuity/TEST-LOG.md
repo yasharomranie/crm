@@ -162,3 +162,9 @@ Tests that pin fixed calendar dates (`Carbon::setTestNow('2026-…')`) can silen
 ### Dashboard widget order
 
 - PHP 8.5.13 passed 50 dashboard and system guide tests (277 assertions). The dashboard discovery test verifies that both charts precede urgent tasks and today's follow-ups immediately follow them.
+
+### 2026-12-30 — چرخه محلی کارمند/مدیر دبیر هوشمند
+- PHP 8.4.29، SQLite مصنوعی: مرحله کارمند، 71 آزمون دبیرخانه / 940 assertion؛ بعد از افزودن بررسی مدیر، 13 آزمون اختصاصی WorkAgent / 137 assertion موفق.
+- سه عملیات کارمند و دو عملیات مدیر، تأیید صریح، عدم تکرار، محدودیت ناظر، جلوگیری از تحویل با چک‌لیست باز، و ثبت نتیجه بدون بستن خودکار بررسی شدند.
+- CI خارجی و تولید واقعی انجام نشده‌اند.
+- اولویت‌های شروع گفتگو و اقدامات مجاز پرونده: 74 آزمون دبیرخانه / 986 assertion با تنظیمات فارسی تأیید شد. اجرای کامل نخست بدون APP_LOCALE=fa پنج خطای مربوط به محیط تنظیمات زبان داشت؛ بازآزمایی 19 تست همان ماژول‌ها با locale موجود در .env.example همگی موفق (210 assertion). اجرای کامل نسخه نهایی با تنظیم صحیح فارسی در جریان است.
